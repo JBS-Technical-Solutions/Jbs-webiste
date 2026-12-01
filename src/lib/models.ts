@@ -1,5 +1,5 @@
 export type EquipmentModel = {
-  slug: "heat-exchanger" | "methanol-reformer" | "pump";
+  slug: "heat-exchanger" | "methanol-reformer" | "pump" | "compressor";
   name: string;
   category: string;
   summary: string;
@@ -69,6 +69,27 @@ export const models: EquipmentModel[] = [
       "Cut pumping energy by running closer to BEP",
       "Avoid unplanned trips and seal failures",
       "Maintain based on real wear, not run-hours",
+    ],
+  },
+  {
+    slug: "compressor",
+    name: "Compressor",
+    category: "Rotating equipment",
+    summary: "Healthy performance twin with fouling vs seal-leak diagnosis.",
+    description:
+      "The centrifugal compressor twin predicts healthy power, outlet temperature, discharge pressure and polytropic efficiency from today's speed, flows and gas properties — then fingerprints residuals against measured outputs to tell impeller fouling from seal leakage, with a continuous deterioration rate.",
+    tracks: [
+      "Power, outlet temperature & discharge pressure",
+      "Polytropic efficiency",
+      "Healthy-twin residuals vs measured outputs",
+      "Impeller fouling vs seal leakage diagnosis",
+      "Continuous deterioration rate",
+      "Flow / ΔP characteristic curves",
+    ],
+    outcomes: [
+      "Separate fouling from seal recycle before tearing down",
+      "Quantify how far the machine has drifted from healthy",
+      "Compare live points against fresh, fouled and leak curves",
     ],
   },
 ];

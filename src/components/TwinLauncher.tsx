@@ -29,7 +29,12 @@ const MethanolTwin = dynamic(() => import("./meoh/MethanolTwin"), {
   loading: LoadingSimulation,
 });
 
-type SimKind = "heat-exchanger" | "methanol-reformer" | "pump";
+const CompressorTwin = dynamic(() => import("./compressor/CompressorTwin"), {
+  ssr: false,
+  loading: LoadingSimulation,
+});
+
+type SimKind = "heat-exchanger" | "methanol-reformer" | "pump" | "compressor";
 
 type ActiveSimulation = {
   kind: SimKind;
@@ -40,9 +45,10 @@ type ActiveSimulation = {
 const SIMULATIONS: Partial<Record<SimKind, typeof HeatExchangerTwin>> = {
   "heat-exchanger": HeatExchangerTwin,
   "methanol-reformer": MethanolTwin,
+  compressor: CompressorTwin,
 };
 
-const order: EquipmentModel["slug"][] = ["heat-exchanger", "pump", "methanol-reformer"];
+const order: EquipmentModel["slug"][] = ["heat-exchanger", "pump", "methanol-reformer", "compressor"];
 const launchModels = order.map((slug) => models.find((m) => m.slug === slug)!);
 
 export default function TwinLauncher() {
@@ -57,7 +63,7 @@ export default function TwinLauncher() {
 
   return (
     <>
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         {launchModels.map((model, i) => (
           <motion.div
             key={model.slug}

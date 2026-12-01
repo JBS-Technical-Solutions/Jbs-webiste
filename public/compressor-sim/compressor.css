@@ -1,0 +1,454 @@
+/* Compressor twin — builds on hx.css, scoped to .comp-app */
+.hx-app [hidden],
+.comp-app [hidden] {
+  display: none !important;
+}
+
+.comp-app .brand-header.topbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem 1.25rem;
+  min-height: 3.5rem;
+  margin-bottom: clamp(1.5rem, 4vw, 2.75rem);
+  padding: 0.15rem 0 1.05rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.comp-app .brand-header .topbar-logo {
+  position: relative;
+  z-index: 1;
+  justify-content: center;
+}
+
+.comp-app .brand-header .top-meta {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(calc(-50% - 0.4rem));
+  z-index: 2;
+}
+
+@media (max-width: 640px) {
+  .comp-app .brand-header.topbar {
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .comp-app .brand-header .top-meta {
+    position: static;
+    transform: none;
+  }
+}
+
+.comp-app .logo-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(0.65rem, 1.6vw, 1.1rem);
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+
+.comp-app .brand-mark {
+  display: block;
+  height: clamp(2.8rem, 5.8vw, 4rem);
+  width: auto;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.comp-app .logo-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.28rem;
+  min-width: 0;
+  line-height: 1;
+}
+
+.comp-app .logo-name {
+  color: #ffffff;
+  font-family: Georgia, "Times New Roman", Times, serif;
+  font-size: clamp(1.05rem, 2.2vw, 1.55rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.comp-app .logo-tag {
+  color: #c47a3a;
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: clamp(0.58rem, 1.1vw, 0.72rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .comp-app .logo-name {
+    white-space: normal;
+  }
+  .comp-app .logo-tag {
+    letter-spacing: 0.1em;
+  }
+}
+
+.comp-app .metrics-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.comp-app .field-group {
+  margin: 1rem 0 0.35rem;
+  color: var(--cool);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.comp-app .inputs-scroll {
+  max-height: min(58vh, 520px);
+  overflow-y: auto;
+  padding-right: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.comp-app .inputs-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.comp-app .inputs-scroll::-webkit-scrollbar-thumb {
+  background: rgba(232, 238, 246, 0.18);
+  border-radius: 999px;
+}
+
+.comp-app .cx-stage {
+  display: grid;
+  grid-template-columns: 8.75rem minmax(0, 1fr) 8.75rem;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.comp-app .cx-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.comp-app .cx-kicker {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.comp-app .cx-stream.in {
+  text-align: right;
+}
+.comp-app .cx-stream.out {
+  text-align: left;
+}
+
+.comp-app .cx-chip {
+  padding: 0.38rem 0.55rem 0.42rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(8, 12, 18, 0.72);
+}
+
+.comp-app .cx-stream.in .cx-chip {
+  border-right: 2px solid #3ecfcf;
+}
+.comp-app .cx-stream.out .cx-chip {
+  border-left: 2px solid #ff8a3d;
+}
+
+.comp-app .cx-chip span {
+  display: block;
+  color: var(--ink-dim);
+  font-size: 0.58rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.comp-app .cx-chip strong {
+  display: block;
+  margin-top: 0.06rem;
+  color: var(--ink);
+  font-family: var(--hx-mono), monospace;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.comp-app .cx-chip em {
+  margin-left: 0.22rem;
+  color: var(--ink-dim);
+  font-size: 0.62rem;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.comp-app .cx-diagram {
+  margin: 0;
+}
+
+.comp-app .cx-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.comp-app .cx-skid {
+  fill: rgba(154, 172, 192, 0.28);
+  stroke: rgba(232, 238, 246, 0.22);
+  stroke-width: 1;
+}
+
+.comp-app .cx-flange {
+  fill: rgba(27, 40, 55, 0.95);
+  stroke: rgba(232, 238, 246, 0.4);
+  stroke-width: 1.5;
+}
+
+.comp-app .cx-inner-case {
+  fill: rgba(11, 17, 24, 0.55);
+  stroke: rgba(232, 238, 246, 0.22);
+  stroke-width: 1.25;
+}
+
+.comp-app .cx-impeller-hub {
+  stroke: rgba(255, 138, 61, 0.55);
+  stroke-width: 1.5;
+}
+
+.comp-app .cx-impeller-vanes path {
+  fill: rgba(255, 138, 61, 0.28);
+  stroke: #ff8a3d;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.comp-app .cx-hub-core {
+  fill: #0b1118;
+  stroke: rgba(232, 238, 246, 0.45);
+  stroke-width: 1.5;
+}
+
+.comp-app .cx-diffuser {
+  fill: none;
+  stroke: rgba(62, 207, 207, 0.35);
+  stroke-width: 1.25;
+  stroke-dasharray: 3 4;
+}
+
+.comp-app .cx-shaft-line {
+  stroke: rgba(232, 238, 246, 0.55);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.comp-app .cx-seal {
+  fill: rgba(240, 199, 94, 0.16);
+  stroke: #f0c75e;
+  stroke-width: 1.4;
+}
+
+.comp-app .cx-probe {
+  stroke: rgba(232, 238, 246, 0.35);
+  stroke-width: 1.2;
+  stroke-dasharray: 2 3;
+}
+
+.comp-app .cx-caption {
+  fill: var(--ink-dim);
+  font-family: var(--hx-mono), monospace;
+  font-size: 11px;
+}
+
+.comp-app .cx-diagram.is-live .cx-impeller-vanes {
+  transform-origin: 310px 130px;
+  animation: cx-spin 5s linear infinite;
+}
+
+@keyframes cx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.comp-app .conclusion-box {
+  margin-top: 0.85rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cool);
+  border-radius: 12px;
+  background: rgba(8, 12, 18, 0.45);
+  color: var(--ink-dim);
+}
+
+.comp-app .conclusion-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem 0.75rem;
+}
+
+.comp-app .conclusion-cell {
+  min-width: 0;
+}
+
+.comp-app .conclusion-cell span {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: var(--ink-dim);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.comp-app .conclusion-cell strong {
+  display: block;
+  color: var(--ink);
+  font-size: 0.98rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.comp-app .conclusion-note {
+  margin: 0.55rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-dim);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.comp-app .conclusion-box.foul {
+  border-left-color: var(--heat);
+}
+.comp-app .conclusion-box.seal {
+  border-left-color: #4da3ff;
+}
+
+@media (max-width: 560px) {
+  .comp-app .conclusion-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .comp-app .cx-stage {
+    grid-template-columns: 1fr;
+  }
+  .comp-app .cx-stream {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .comp-app .cx-kicker {
+    flex-basis: 100%;
+  }
+  .comp-app .cx-chip {
+    flex: 1 1 7.2rem;
+  }
+  .comp-app .cx-stream.in .cx-chip,
+  .comp-app .cx-stream.out .cx-chip {
+    text-align: left;
+    border-right: 1px solid var(--line);
+    border-left: 2px solid #3ecfcf;
+  }
+  .comp-app .cx-stream.out .cx-chip {
+    border-left-color: #ff8a3d;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comp-app .cx-diagram.is-live .cx-impeller-vanes {
+    animation: none;
+  }
+}
+
+.comp-app .chart-panel {
+  margin-top: 1rem;
+}
+
+.comp-app .chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.85rem 1.25rem;
+}
+
+.comp-app .chart-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--ink-dim);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.comp-app .chart-control select {
+  min-width: 7.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(8, 12, 18, 0.85);
+  color: var(--ink);
+  font-family: var(--hx-mono), monospace;
+  font-size: 0.85rem;
+}
+
+.comp-app .chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.1rem;
+  margin: 0.35rem 0 0.75rem;
+}
+
+.comp-app .chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink-dim);
+  font-size: 0.78rem;
+}
+
+.comp-app .chart-legend i {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+.comp-app .chart-frame {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(18, 27, 38, 0.92), rgba(8, 12, 18, 0.96));
+  padding: 0.65rem 0.55rem 0.35rem;
+  overflow: hidden;
+}
+
+.comp-app .chart-frame canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+}
+
+.comp-app .chart-note {
+  margin: 0.55rem 0 0;
+  color: var(--ink-dim);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}

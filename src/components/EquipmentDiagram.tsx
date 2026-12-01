@@ -146,10 +146,46 @@ function Pump() {
   );
 }
 
+function Compressor() {
+  const vanes = Array.from({ length: 6 }, (_, i) => {
+    const a = (i * Math.PI) / 3 - Math.PI / 2;
+    const p = (r: number, off: number) =>
+      `${(200 + r * Math.cos(a + off)).toFixed(1)} ${(150 + r * Math.sin(a + off)).toFixed(1)}`;
+    return `M${p(10, 0)} L${p(38, 0.08)} L${p(48, 0.55)}`;
+  });
+
+  return (
+    <>
+      <Line d="M40 150 H118" />
+      <Line d="M40 138 H72 V162 H40" delay={0.15} />
+      <Line d="M118 150 A70 48 0 1 0 200 102" delay={0.25} />
+      <Line d="M130 150 A58 36 0 1 0 200 114" delay={0.35} />
+      <Line d="M200 102 V48 M186 48 H214" delay={0.45} />
+      <Line d="M248 150 H280" delay={0.5} />
+      <Line d="M280 138 H300 V162 H280 Z" delay={0.55} />
+      <Line d="M300 150 H330 M318 126 H370 A8 8 0 0 1 378 134 V166 A8 8 0 0 1 370 174 H318 Z" delay={0.6} />
+      <Line d="M120 210 H320 M150 198 V210 M250 198 V210" delay={0.7} />
+      <motion.g
+        style={{ transformBox: "fill-box", transformOrigin: "center" }}
+        animate={{ rotate: 360 }}
+        transition={{ duration: 5, repeat: Infinity, ease: "linear" }}
+      >
+        <Line d="M200 140 A10 10 0 1 1 199.9 140" delay={0.75} accent />
+        {vanes.map((d, i) => (
+          <Line key={i} d={d} delay={0.85 + i * 0.05} accent />
+        ))}
+      </motion.g>
+      <Flow d="M40 150 H118" />
+      <Flow d="M200 102 V48" delay={0.25} />
+    </>
+  );
+}
+
 const diagrams: Record<Kind, () => React.JSX.Element> = {
   "heat-exchanger": HeatExchanger,
   "methanol-reformer": MethanolReformer,
   pump: Pump,
+  compressor: Compressor,
 };
 
 export default function EquipmentDiagram({ kind, label }: { kind: Kind; label: string }) {

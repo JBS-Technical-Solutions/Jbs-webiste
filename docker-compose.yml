@@ -15,11 +15,13 @@ services:
       MEOH_API_URL: http://methanol-reformer:8000
       MEOH_HEAT_API_URL: http://methanol-heating-media:8000
       PUMP_API_URL: http://water-pump:8000
+      COMPRESSOR_API_URL: http://compressor:8000
     depends_on:
       - heat-exchanger
       - methanol-reformer
       - methanol-heating-media
       - water-pump
+      - compressor
     restart: unless-stopped
     logging: *logging
 
@@ -40,6 +42,11 @@ services:
 
   water-pump:
     build: ./simulators/water-pump
+    restart: unless-stopped
+    logging: *logging
+
+  compressor:
+    build: ./simulators/compressor
     restart: unless-stopped
     logging: *logging
 

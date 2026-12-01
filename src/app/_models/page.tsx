@@ -10,7 +10,7 @@ import { models } from "@/lib/models";
 export const metadata: Metadata = {
   title: "Models",
   description:
-    "Digital twin models built by JBS Technical Solutions for heat exchangers, methanol reformers and centrifugal pumps.",
+    "Digital twin models built by JBS Technical Solutions for heat exchangers, methanol reformers, centrifugal pumps and compressors.",
 };
 
 const label = "text-xs font-semibold uppercase tracking-[0.3em] text-accent-deep";

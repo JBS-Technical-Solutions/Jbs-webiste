@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Compressor · Digital twin simulation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./hx.css" />
+    <link rel="stylesheet" href="./compressor.css" />
+  </head>
+  <body style="margin: 0; background: #0b1118">
+    <div class="hx-app comp-app" id="app">
+      <div class="atmosphere" aria-hidden="true"></div>
+      <div class="grid-glow" aria-hidden="true"></div>
+
+      <header class="topbar brand-header">
+        <div class="logo-lockup topbar-logo" aria-label="JBS Technical Solutions">
+          <img class="brand-mark" src="./logo-mark.png" alt="" />
+          <span class="logo-copy">
+            <span class="logo-name">JBS Technical Solutions</span>
+            <span class="logo-tag">Intelligence behind the process</span>
+          </span>
+        </div>
+        <div class="top-meta">
+          <span class="pill status checking" id="statusPill">
+            <i aria-hidden="true"></i>
+            <span id="statusText">Connecting…</span>
+          </span>
+        </div>
+      </header>
+
+      <div class="stage">
+        <section class="hero-copy">
+          <p class="eyebrow">Compressor Model</p>
+          <h2 class="hero-title">
+            Feed the machine.
+            <br />
+            <em>Watch the twin diagnose.</em>
+          </h2>
+          <p class="lede">
+            Centrifugal compressor digital twin — healthy performance prediction plus residual fingerprinting
+            to conclude impeller fouling vs seal leakage, with a continuous deterioration rate, live from the
+            Python models.
+          </p>
+        </section>
+
+        <div class="banner error" id="offlineBanner" hidden>
+          <strong>The simulation models are offline.</strong>
+          <span>They may still be starting up. Please retry in a moment.</span>
+          <button type="button" class="preset" id="retryBtn">Retry connection</button>
+        </div>
+
+        <div class="workspace">
+          <form class="panel inputs" id="inputForm">
+            <div class="panel-head">
+              <h3>Operating inputs</h3>
+              <p>Speed · flows · gas properties · inlet conditions · measured outputs</p>
+            </div>
+            <div class="inputs-scroll" id="fields"></div>
+            <div class="banner error compact" id="formError" hidden></div>
+            <button type="submit" class="cta" id="runBtn">Run digital twin</button>
+          </form>
+
+          <section class="panel results" id="resultsPanel">
+            <div class="panel-head">
+              <h3 id="resultTitle">Outputs</h3>
+              <p id="resultBlurb">Run the twin to see diagnosis and residuals.</p>
+            </div>
+            <div id="resultsBody">
+              <div class="banner warn" style="list-style: none; margin-top: 0">
+                Load an example case or enter inputs, then run the twin.
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel compare" id="comparePanel" hidden>
+          <div class="panel-head">
+            <h3>Healthy twin vs measured</h3>
+            <p>Residuals (Measured − Expected) drive fouling vs seal diagnosis.</p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Parameter</th>
+                  <th>Healthy twin</th>
+                  <th>Measured</th>
+                  <th>Delta</th>
+                  <th>Deviation %</th>
+                </tr>
+              </thead>
+              <tbody id="compareBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel chart-panel" id="flowPowerPanel">
+          <div class="panel-head chart-head">
+            <div>
+              <h3>Actual flow vs power</h3>
+              <p id="flowPowerBlurb">
+                Constant RPM · constant pressure rise (ΔP) · Fresh vs 100% fouling vs 10% seal leak
+              </p>
+            </div>
+            <label class="chart-control">
+              <span>RPM</span>
+              <select id="flowPowerRpm" aria-label="Compressor speed for flow-power curve"></select>
+            </label>
+          </div>
+          <div class="chart-legend" id="flowPowerLegend"></div>
+          <div class="chart-frame">
+            <canvas id="flowPowerCanvas" width="960" height="420" aria-label="Flow versus power chart"></canvas>
+          </div>
+          <p class="chart-note" id="flowPowerNote"></p>
+        </section>
+
+        <section class="panel chart-panel" id="flowEffPanel">
+          <div class="panel-head chart-head">
+            <div>
+              <h3>Actual flow vs efficiency</h3>
+              <p id="flowEffBlurb">
+                Constant RPM · constant pressure rise (ΔP) · Fresh vs 100% fouling vs 10% seal leak
+              </p>
+            </div>
+            <label class="chart-control">
+              <span>RPM</span>
+              <select id="flowEffRpm" aria-label="Compressor speed for flow-efficiency curve"></select>
+            </label>
+          </div>
+          <div class="chart-legend" id="flowEffLegend"></div>
+          <div class="chart-frame">
+            <canvas id="flowEffCanvas" width="960" height="420" aria-label="Flow versus efficiency chart"></canvas>
+          </div>
+          <p class="chart-note" id="flowEffNote"></p>
+        </section>
+
+        <section class="panel chart-panel" id="dpPowerPanel">
+          <div class="panel-head chart-head">
+            <div>
+              <h3>Differential pressure vs power</h3>
+              <p id="dpPowerBlurb">
+                Constant RPM · constant actual flow · Fresh vs 100% fouling vs 10% seal leak
+              </p>
+            </div>
+            <label class="chart-control">
+              <span>RPM</span>
+              <select id="dpPowerRpm" aria-label="Compressor speed for delta-P versus power curve"></select>
+            </label>
+          </div>
+          <div class="chart-legend" id="dpPowerLegend"></div>
+          <div class="chart-frame">
+            <canvas id="dpPowerCanvas" width="960" height="420" aria-label="Differential pressure versus power chart"></canvas>
+          </div>
+          <p class="chart-note" id="dpPowerNote"></p>
+        </section>
+
+        <section class="panel chart-panel" id="dpEffPanel">
+          <div class="panel-head chart-head">
+            <div>
+              <h3>Differential pressure vs efficiency</h3>
+              <p id="dpEffBlurb">
+                Constant RPM · constant actual flow · Fresh vs 100% fouling vs 10% seal leak
+              </p>
+            </div>
+            <label class="chart-control">
+              <span>RPM</span>
+              <select id="dpEffRpm" aria-label="Compressor speed for delta-P versus efficiency curve"></select>
+            </label>
+          </div>
+          <div class="chart-legend" id="dpEffLegend"></div>
+          <div class="chart-frame">
+            <canvas id="dpEffCanvas" width="960" height="420" aria-label="Differential pressure versus efficiency chart"></canvas>
+          </div>
+          <p class="chart-note" id="dpEffNote"></p>
+        </section>
+
+        <section class="panel chart-panel" id="dpTempPanel">
+          <div class="panel-head chart-head">
+            <div>
+              <h3>Differential pressure vs temperature</h3>
+              <p id="dpTempBlurb">
+                Constant RPM · constant actual flow · Fresh vs 100% fouling vs 10% seal leak
+              </p>
+            </div>
+            <label class="chart-control">
+              <span>RPM</span>
+              <select id="dpTempRpm" aria-label="Compressor speed for delta-P versus temperature curve"></select>
+            </label>
+          </div>
+          <div class="chart-legend" id="dpTempLegend"></div>
+          <div class="chart-frame">
+            <canvas id="dpTempCanvas" width="960" height="420" aria-label="Differential pressure versus temperature chart"></canvas>
+          </div>
+          <p class="chart-note" id="dpTempNote"></p>
+        </section>
+      </div>
+    </div>
+    <script src="./app.js"></script>
+  </body>
+</html>
