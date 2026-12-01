@@ -29,11 +29,6 @@ const MethanolTwin = dynamic(() => import("./meoh/MethanolTwin"), {
   loading: LoadingSimulation,
 });
 
-const CompressorTwin = dynamic(() => import("./compressor/CompressorTwin"), {
-  ssr: false,
-  loading: LoadingSimulation,
-});
-
 type SimKind = "heat-exchanger" | "methanol-reformer" | "pump" | "compressor";
 
 type ActiveSimulation = {
@@ -45,7 +40,6 @@ type ActiveSimulation = {
 const SIMULATIONS: Partial<Record<SimKind, typeof HeatExchangerTwin>> = {
   "heat-exchanger": HeatExchangerTwin,
   "methanol-reformer": MethanolTwin,
-  compressor: CompressorTwin,
 };
 
 const order: EquipmentModel["slug"][] = ["heat-exchanger", "pump", "methanol-reformer", "compressor"];
