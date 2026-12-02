@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import CtaBanner from "@/components/CtaBanner";
+import EquipmentDiagram from "@/components/EquipmentDiagram";
 import RevealLines from "@/components/motion/RevealLines";
 import Reveal from "@/components/motion/Reveal";
+import { models } from "@/lib/models";
 
 export const metadata: Metadata = {
   title: "Predictive Maintenance",
   description:
     "Condition-based and predictive maintenance for process plants — rotating equipment, heat exchangers, and critical assets that keep refining, chemicals, and energy facilities running.",
 };
+
+const compressor = models.find((m) => m.slug === "compressor")!;
+const compressorHref = "/digital-twins/compressor";
 
 const signals = [
   {
@@ -176,6 +182,89 @@ export default function PredictiveMaintenancePage() {
       </section>
 
       <section className="border-t border-line bg-soft/40">
+        <div className="mx-auto max-w-7xl px-6 py-28 lg:px-12">
+          <div className="grid gap-8 lg:grid-cols-2 lg:items-end">
+            <div>
+              <RevealLines as="p" className={label} lines={["Live model"]} />
+              <RevealLines
+                as="h2"
+                delay={0.1}
+                className={`mt-5 text-[clamp(2rem,4.5vw,3.75rem)] ${heading}`}
+                lines={[
+                  "Compressor",
+                  <span key="twin" className="text-accent">
+                    twin
+                  </span>,
+                ]}
+              />
+            </div>
+            <Reveal delay={0.2}>
+              <p className="max-w-lg leading-relaxed text-muted">
+                Open the centrifugal compressor model to see predictive maintenance in action — healthy performance
+                residuals, fouling vs seal-leak diagnosis, and a continuous deterioration rate.
+              </p>
+            </Reveal>
+          </div>
+
+          <div className="mt-14 grid overflow-hidden rounded-3xl border border-line bg-paper lg:grid-cols-2">
+            <Reveal className="bg-soft">
+              <div className="relative flex aspect-[4/3] items-center px-8 py-10 lg:aspect-auto lg:min-h-[420px] lg:p-12">
+                <span className="absolute left-6 top-6 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted sm:left-8 sm:top-8">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+                  </span>
+                  Predictive model · live
+                </span>
+                <EquipmentDiagram kind="compressor" label={`${compressor.name} schematic`} />
+              </div>
+            </Reveal>
+
+            <Reveal delay={0.15} className="flex flex-col p-8 sm:p-10 lg:p-12">
+              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-deep">{compressor.category}</p>
+              <h3 className="mt-4 text-[clamp(2rem,4vw,3rem)] font-semibold uppercase leading-[0.92] tracking-[-0.035em]">
+                {compressor.name}
+              </h3>
+              <p className="mt-5 leading-relaxed text-muted">{compressor.description}</p>
+
+              <h4 className="mt-8 text-xs font-semibold uppercase tracking-[0.25em]">What it tracks</h4>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {compressor.tracks.map((item) => (
+                  <li key={item} className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px]">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+
+              <h4 className="mt-8 text-xs font-semibold uppercase tracking-[0.25em]">What you get</h4>
+              <ul className="mt-3 space-y-1.5">
+                {compressor.outcomes.map((item) => (
+                  <li key={item} className="flex gap-3 text-[15px]">
+                    <span aria-hidden="true" className="text-accent">
+                      →
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-10">
+                <Link
+                  href={compressorHref}
+                  className="inline-flex items-center gap-3 rounded-full bg-accent px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors hover:bg-accent-deep"
+                >
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
+                    <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" />
+                  </svg>
+                  Open compressor model
+                </Link>
+              </div>
+            </Reveal>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-line">
         <div className="mx-auto max-w-7xl px-6 py-28 lg:px-12">
           <RevealLines as="p" className={label} lines={["Where it applies"]} />
           <RevealLines
