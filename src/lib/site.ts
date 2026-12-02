@@ -9,14 +9,13 @@ export const site = {
 export type NavItem = {
   href: string;
   label: string;
-  /** Full page load — used for apps served outside the main Next.js app (e.g. HAZOP Studio). */
+  /** Full page load — used for apps served outside the main Next.js app. */
   external?: boolean;
 };
 
 export const nav: NavItem[] = [
   { href: "/about", label: "About" },
   { href: "/digital-twins", label: "Digital Twins" },
-  { href: "/hazop", label: "HAZOP", external: true },
 ];
 
 export const contactHref = "/contact";

@@ -50,40 +50,6 @@ services:
     restart: unless-stopped
     logging: *logging
 
-  hazop-web:
-    build:
-      context: ./hazop/frontend
-      args:
-        NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY: ${NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY:-}
-    depends_on:
-      - hazop-api
-    restart: unless-stopped
-    logging: *logging
-
-  hazop-api:
-    build: ./hazop/backend
-    environment:
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      TRUST_PROXY: "1"
-      RATE_JOBS_PER_HOUR: ${HAZOP_RATE_JOBS_PER_HOUR:-10}
-      RATE_DOCS_PER_HOUR: ${HAZOP_RATE_DOCS_PER_HOUR:-40}
-      RATE_EXPORTS_PER_HOUR: ${HAZOP_RATE_EXPORTS_PER_HOUR:-60}
-      AI_JOBS_PER_DAY: ${HAZOP_AI_JOBS_PER_DAY:-50}
-      MAX_QUEUED_JOBS: ${HAZOP_MAX_QUEUED_JOBS:-6}
-      JOB_TTL_HOURS: ${HAZOP_JOB_TTL_HOURS:-24}
-      SIGNUP_REQUIRED: ${HAZOP_SIGNUP_REQUIRED:-1}
-      SIGNUP_VERIFY_EMAIL: ${HAZOP_SIGNUP_VERIFY_EMAIL:-0}
-      SMTP_HOST: ${HAZOP_SMTP_HOST:-}
-      SMTP_PORT: ${HAZOP_SMTP_PORT:-587}
-      SMTP_USER: ${HAZOP_SMTP_USER:-}
-      SMTP_PASSWORD: ${HAZOP_SMTP_PASSWORD:-}
-      SMTP_FROM: ${HAZOP_SMTP_FROM:-}
-      ADMIN_KEY: ${HAZOP_ADMIN_KEY:-}
-    volumes:
-      - hazop_data:/app/data
-    restart: unless-stopped
-    logging: *logging
-
   caddy:
     image: caddy:2
     ports:
@@ -98,11 +64,9 @@ services:
       - caddy_config:/config
     depends_on:
       - web
-      - hazop-web
     restart: unless-stopped
     logging: *logging
 
 volumes:
   caddy_data:
   caddy_config:
-  hazop_data:
