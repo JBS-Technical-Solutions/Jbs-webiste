@@ -124,6 +124,36 @@
   border-radius: 999px;
 }
 
+html.comp-embed [data-full-ui] {
+  display: none !important;
+}
+
+html.comp-embed #embedSim {
+  display: block !important;
+}
+
+.comp-app.is-embed {
+  min-height: 100%;
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+}
+
+.comp-app.is-embed .stage {
+  max-width: none;
+  margin: 0;
+}
+
+.comp-app.is-embed .embed-sim {
+  display: block;
+  margin: 0;
+}
+
+.comp-app.is-embed .cx-stage {
+  margin: 0;
+  min-height: min(52vh, 420px);
+  grid-template-columns: minmax(7.5rem, 9.5rem) minmax(0, 1fr) minmax(7.5rem, 9.5rem);
+  gap: 0.75rem 1rem;
+}
+
 .comp-app .cx-stage {
   display: grid;
   grid-template-columns: 8.75rem minmax(0, 1fr) 8.75rem;

@@ -18,7 +18,7 @@
       <div class="atmosphere" aria-hidden="true"></div>
       <div class="grid-glow" aria-hidden="true"></div>
 
-      <header class="topbar brand-header">
+      <header class="topbar brand-header" data-full-ui>
         <div class="logo-lockup topbar-logo" aria-label="JBS Technical Solutions">
           <img class="brand-mark" src="./logo-mark.png" alt="" />
           <span class="logo-copy">
@@ -35,7 +35,7 @@
       </header>
 
       <div class="stage">
-        <section class="hero-copy">
+        <section class="hero-copy" data-full-ui>
           <p class="eyebrow">Compressor Model</p>
           <h2 class="hero-title">
             Feed the machine.
@@ -49,13 +49,18 @@
           </p>
         </section>
 
-        <div class="banner error" id="offlineBanner" hidden>
+        <div class="banner error" id="offlineBanner" hidden data-full-ui>
           <strong>The simulation models are offline.</strong>
           <span>They may still be starting up. Please retry in a moment.</span>
           <button type="button" class="preset" id="retryBtn">Retry connection</button>
         </div>
 
-        <div class="workspace">
+        <!-- Predictive Maintenance embed: process schematic only -->
+        <section class="embed-sim" id="embedSim" hidden>
+          <div id="embedBody"></div>
+        </section>
+
+        <div class="workspace" data-full-ui>
           <form class="panel inputs" id="inputForm">
             <div class="panel-head">
               <h3>Operating inputs</h3>
@@ -79,7 +84,7 @@
           </section>
         </div>
 
-        <section class="panel compare" id="comparePanel" hidden>
+        <section class="panel compare" id="comparePanel" hidden data-full-ui>
           <div class="panel-head">
             <h3>Healthy baseline vs measured</h3>
             <p>Residuals (Measured − Expected) drive fouling vs seal diagnosis.</p>
@@ -100,7 +105,7 @@
           </div>
         </section>
 
-        <section class="panel chart-panel" id="flowPowerPanel">
+        <section class="panel chart-panel" id="flowPowerPanel" data-full-ui>
           <div class="panel-head chart-head">
             <div>
               <h3>Actual flow vs power</h3>
@@ -120,7 +125,7 @@
           <p class="chart-note" id="flowPowerNote"></p>
         </section>
 
-        <section class="panel chart-panel" id="flowEffPanel">
+        <section class="panel chart-panel" id="flowEffPanel" data-full-ui>
           <div class="panel-head chart-head">
             <div>
               <h3>Actual flow vs efficiency</h3>
@@ -140,7 +145,7 @@
           <p class="chart-note" id="flowEffNote"></p>
         </section>
 
-        <section class="panel chart-panel" id="dpPowerPanel">
+        <section class="panel chart-panel" id="dpPowerPanel" data-full-ui>
           <div class="panel-head chart-head">
             <div>
               <h3>Differential pressure vs power</h3>
@@ -160,7 +165,7 @@
           <p class="chart-note" id="dpPowerNote"></p>
         </section>
 
-        <section class="panel chart-panel" id="dpEffPanel">
+        <section class="panel chart-panel" id="dpEffPanel" data-full-ui>
           <div class="panel-head chart-head">
             <div>
               <h3>Differential pressure vs efficiency</h3>
@@ -180,7 +185,7 @@
           <p class="chart-note" id="dpEffNote"></p>
         </section>
 
-        <section class="panel chart-panel" id="dpTempPanel">
+        <section class="panel chart-panel" id="dpTempPanel" data-full-ui>
           <div class="panel-head chart-head">
             <div>
               <h3>Differential pressure vs temperature</h3>
@@ -201,6 +206,11 @@
         </section>
       </div>
     </div>
+    <script>
+      if (new URLSearchParams(location.search).get("embed") === "1") {
+        document.documentElement.classList.add("comp-embed");
+      }
+    </script>
     <script src="./app.js"></script>
   </body>
 </html>

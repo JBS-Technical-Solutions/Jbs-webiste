@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import CtaBanner from "@/components/CtaBanner";
-import CompressorSimPreview from "@/components/compressor/CompressorSimPreview";
+import CompressorTwin from "@/components/compressor/CompressorTwin";
 import RevealLines from "@/components/motion/RevealLines";
 import Reveal from "@/components/motion/Reveal";
 import { models } from "@/lib/models";
@@ -207,37 +207,48 @@ export default function PredictiveMaintenancePage() {
             </Reveal>
           </div>
 
-          <div className="mt-14 grid overflow-hidden rounded-3xl border border-line bg-paper lg:grid-cols-2">
-            <Reveal className="min-h-0">
-              <CompressorSimPreview />
-            </Reveal>
-
-            <Reveal delay={0.15} className="flex flex-col p-8 sm:p-10 lg:p-12">
-              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-deep">{compressor.category}</p>
-              <h3 className="mt-4 text-[clamp(2rem,4vw,3rem)] font-semibold uppercase leading-[0.92] tracking-[-0.035em]">
-                {compressor.name}
-              </h3>
-              <p className="mt-5 leading-relaxed text-muted">{compressor.description}</p>
-
-              <h4 className="mt-8 text-xs font-semibold uppercase tracking-[0.25em]">What it tracks</h4>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {compressor.tracks.map((item) => (
-                  <li key={item} className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px]">
-                    {item}
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-10">
+          <div className="mt-14 overflow-hidden rounded-3xl border border-line bg-paper">
+            <Reveal className="bg-[#0b1118]">
+              <div className="flex items-center justify-between gap-4 border-b border-white/10 px-6 py-3 sm:px-8">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-white/50">
+                  Failure detection model
+                </p>
                 <Link
                   href={compressorHref}
-                  className="inline-flex items-center gap-3 rounded-full bg-accent px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors hover:bg-accent-deep"
+                  className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#ff8a3d] transition-colors hover:text-white"
                 >
-                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
-                    <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" />
-                  </svg>
-                  Open compressor model
+                  Open full screen →
                 </Link>
+              </div>
+              <div className="relative h-[min(92svh,1200px)] min-h-[820px] w-full">
+                <CompressorTwin embedded className="absolute inset-0" />
+              </div>
+            </Reveal>
+
+            <Reveal delay={0.1} className="p-8 sm:p-10 lg:p-12">
+              <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-deep">
+                    {compressor.category}
+                  </p>
+                  <h3 className="mt-4 text-[clamp(2rem,4vw,3rem)] font-semibold uppercase leading-[0.92] tracking-[-0.035em]">
+                    {compressor.name}
+                  </h3>
+                  <p className="mt-5 max-w-2xl leading-relaxed text-muted">{compressor.description}</p>
+                </div>
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-[0.25em]">What it tracks</h4>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {compressor.tracks.map((item) => (
+                      <li
+                        key={item}
+                        className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px]"
+                      >
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </Reveal>
           </div>

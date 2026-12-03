@@ -1,6 +1,7 @@
 /* Compressor twin frontend — methanol-style shell without case chips / confidence. */
 (() => {
   const API_BASE = "/api/compressor";
+  const EMBED = new URLSearchParams(window.location.search).get("embed") === "1";
 
   /** Shown in the form. Molar Flow + Gas Actual Flow stay in state for the API but are not user inputs. */
   const INPUT_META = [
@@ -130,15 +131,19 @@
   function setStatus(status) {
     state.status = status;
     const pill = $("statusPill");
-    pill.className = `pill status ${status}`;
-    $("statusText").textContent =
-      status === "online"
-        ? "Python models online"
-        : status === "checking"
-          ? "Connecting…"
-          : "Backend offline";
-    $("offlineBanner").hidden = status !== "offline";
-    $("runBtn").disabled = state.running || status === "offline";
+    if (pill) {
+      pill.className = `pill status ${status}`;
+      $("statusText").textContent =
+        status === "online"
+          ? "Python models online"
+          : status === "checking"
+            ? "Connecting…"
+            : "Backend offline";
+    }
+    if (!EMBED) {
+      $("offlineBanner").hidden = status !== "offline";
+      $("runBtn").disabled = state.running || status === "offline";
+    }
   }
 
   function fieldHtml(meta, group) {
@@ -186,7 +191,7 @@
         state.outputs[m.key] = state.info?.output_ranges?.[m.key]?.median ?? 0;
       }
     }
-    renderFields();
+    if (!EMBED) renderFields();
   }
 
   function tempColorF(t) {
@@ -312,11 +317,43 @@
       </div>`;
   }
 
+  function ensureDemoInputs() {
+    if (state.inputs["Compressor Speed"] != null) return;
+    state.inputs = {
+      "Compressor Speed": 5500,
+      "Molar Flow": 12000,
+      "Gas MW": 18.5,
+      "Inlet Gas Mass Density": 0.55,
+      "Inlet Temp": 80,
+      "Inlet Pressure": 214.7,
+      "Gas STD Flow": 48.2,
+      "Gas Actual Flow": 6200,
+    };
+    state.outputs = {
+      Power: 1842,
+      "Outlet Temp": 168,
+      "Outlet Press": 812.4,
+      "Polytropic Efficiency": 78.4,
+    };
+  }
+
+  function renderEmbed() {
+    ensureDemoInputs();
+    const host = $("embedBody");
+    if (!host) return;
+    host.innerHTML = compressorDiagram(state.status === "online");
+  }
+
   function renderResult() {
     const r = state.result;
     if (!r) return;
     const fault = FAULT[r.fault_type] || FAULT.Healthy;
     const rate = r.severity_continuous ?? r.severity ?? 0;
+
+    if (EMBED) {
+      renderEmbed();
+      return;
+    }
 
     $("resultTitle").textContent = fault.title;
     $("resultBlurb").textContent = fault.blurb;
@@ -628,6 +665,11 @@
       setStatus("online");
       loadDefaults();
       const rpm0 = state.inputs["Compressor Speed"] ?? 5500;
+      if (EMBED) {
+        await runTwin();
+        renderEmbed();
+        return;
+      }
       await Promise.all([
         runTwin(),
         loadFlowPowerCurve(rpm0),
@@ -639,36 +681,52 @@
     } catch (e) {
       setStatus("offline");
       state.error = e.message || String(e);
+      if (EMBED) renderEmbed();
     }
   }
 
-  $("inputForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    runTwin();
-  });
-  $("retryBtn").addEventListener("click", connect);
-  $("flowPowerRpm").addEventListener("change", (e) => {
-    loadFlowPowerCurve(Number(e.target.value));
-  });
-  $("flowEffRpm").addEventListener("change", (e) => {
-    loadFlowEffCurve(Number(e.target.value));
-  });
-  $("dpPowerRpm").addEventListener("change", (e) => {
-    loadDpPowerCurve(Number(e.target.value));
-  });
-  $("dpEffRpm").addEventListener("change", (e) => {
-    loadDpEffCurve(Number(e.target.value));
-  });
-  $("dpTempRpm").addEventListener("change", (e) => {
-    loadDpTempCurve(Number(e.target.value));
-  });
-  window.addEventListener("resize", () => {
-    if (state.flowPower) drawFlowCurveChart("flowPowerCanvas", state.flowPower);
-    if (state.flowEff) drawFlowCurveChart("flowEffCanvas", state.flowEff);
-    if (state.dpPower) drawFlowCurveChart("dpPowerCanvas", state.dpPower);
-    if (state.dpEff) drawFlowCurveChart("dpEffCanvas", state.dpEff);
-    if (state.dpTemp) drawFlowCurveChart("dpTempCanvas", state.dpTemp);
-  });
+  function initEmbedMode() {
+    if (!EMBED) return;
+    document.documentElement.classList.add("comp-embed");
+    $("app")?.classList.add("is-embed");
+    document.querySelectorAll("[data-full-ui]").forEach((el) => {
+      el.hidden = true;
+    });
+    const embed = $("embedSim");
+    if (embed) embed.hidden = false;
+    renderEmbed();
+  }
 
+  if (!EMBED) {
+    $("inputForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      runTwin();
+    });
+    $("retryBtn").addEventListener("click", connect);
+    $("flowPowerRpm").addEventListener("change", (e) => {
+      loadFlowPowerCurve(Number(e.target.value));
+    });
+    $("flowEffRpm").addEventListener("change", (e) => {
+      loadFlowEffCurve(Number(e.target.value));
+    });
+    $("dpPowerRpm").addEventListener("change", (e) => {
+      loadDpPowerCurve(Number(e.target.value));
+    });
+    $("dpEffRpm").addEventListener("change", (e) => {
+      loadDpEffCurve(Number(e.target.value));
+    });
+    $("dpTempRpm").addEventListener("change", (e) => {
+      loadDpTempCurve(Number(e.target.value));
+    });
+    window.addEventListener("resize", () => {
+      if (state.flowPower) drawFlowCurveChart("flowPowerCanvas", state.flowPower);
+      if (state.flowEff) drawFlowCurveChart("flowEffCanvas", state.flowEff);
+      if (state.dpPower) drawFlowCurveChart("dpPowerCanvas", state.dpPower);
+      if (state.dpEff) drawFlowCurveChart("dpEffCanvas", state.dpEff);
+      if (state.dpTemp) drawFlowCurveChart("dpTempCanvas", state.dpTemp);
+    });
+  }
+
+  initEmbedMode();
   connect();
 })();
