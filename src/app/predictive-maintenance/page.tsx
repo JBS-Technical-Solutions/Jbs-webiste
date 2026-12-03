@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import CtaBanner from "@/components/CtaBanner";
+import CompressorSimPreview from "@/components/compressor/CompressorSimPreview";
 import RevealLines from "@/components/motion/RevealLines";
 import Reveal from "@/components/motion/Reveal";
 import { models } from "@/lib/models";
@@ -208,24 +208,8 @@ export default function PredictiveMaintenancePage() {
           </div>
 
           <div className="mt-14 grid overflow-hidden rounded-3xl border border-line bg-paper lg:grid-cols-2">
-            <Reveal className="bg-soft">
-              <div className="relative aspect-[4/3] overflow-hidden lg:aspect-auto lg:min-h-[420px]">
-                <span className="absolute left-6 top-6 z-10 flex items-center gap-2 rounded-full bg-paper/80 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted backdrop-blur sm:left-8 sm:top-8">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
-                  </span>
-                  Predictive model · live
-                </span>
-                <Image
-                  src="/compressor-sim/compressor-real.jpg"
-                  alt="Centrifugal compressor in a process plant"
-                  fill
-                  sizes="(min-width: 1024px) 50vw, 100vw"
-                  className="object-cover object-center"
-                  priority
-                />
-              </div>
+            <Reveal className="min-h-0">
+              <CompressorSimPreview />
             </Reveal>
 
             <Reveal delay={0.15} className="flex flex-col p-8 sm:p-10 lg:p-12">
