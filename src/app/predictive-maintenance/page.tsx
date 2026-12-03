@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import CtaBanner from "@/components/CtaBanner";
-import EquipmentDiagram from "@/components/EquipmentDiagram";
 import RevealLines from "@/components/motion/RevealLines";
 import Reveal from "@/components/motion/Reveal";
 import { models } from "@/lib/models";
@@ -22,7 +22,7 @@ const signals = [
   },
   {
     title: "Equipment health sensors",
-    text: "Vibration, bearing temperature, oil condition, acoustic emission, and motor current signatures expose early faults in pumps, compressors, fans, and agitators.",
+    text: "Vibration, temperature, oil condition, process parameters, and motor current signatures expose early faults in pumps, compressors, fans, exchangers, and agitators.",
   },
   {
     title: "Physics + ML models",
@@ -60,7 +60,7 @@ const outcomes = [
   },
   {
     title: "Safer operations",
-    text: "Reduce the chance of catastrophic rotating failures, exchanger leaks, and emergency work in hazardous areas.",
+    text: "Reduce the chance of rotating equipment failures, exchanger leaks, and emergency work in hazardous areas.",
   },
   {
     title: "Lower maintenance cost",
@@ -109,10 +109,10 @@ export default function PredictiveMaintenancePage() {
         />
         <Reveal delay={0.4} className="mt-10 max-w-2xl">
           <p className="text-lg leading-relaxed text-muted">
-            In refining, chemicals, midstream, and energy facilities, a single pump trip or fouled exchanger can cost more
-            than a week of planned maintenance. Predictive maintenance uses live process data and equipment health models
-            to tell you <span className="text-ink">what will fail, why, and when to act</span> — while the unit is still
-            online.
+            In refinery, chemicals, midstream or upstream facility, an unplanned failure could cost unwanted downtime and
+            asset loss. Predictive maintenance uses live process data and equipment health models to tell you{" "}
+            <span className="text-ink">what will fail, why and when to act</span> — while the unit is still running, so
+            you can make an informed decision for plant turnaround.
           </p>
         </Reveal>
       </section>
@@ -136,19 +136,19 @@ export default function PredictiveMaintenancePage() {
             </div>
             <Reveal delay={0.15}>
               <p className="text-xl font-medium leading-snug tracking-tight sm:text-2xl">
-                Calendar-based overhauls ignore how hard an asset has actually run. In a process plant, load, feed
-                quality, and operating mode change every shift — so degradation does too.
+                Calendar-based overhauls ignore how hard or how mild an asset has actually run. In a process plant, load,
+                feed quality, and operating mode change every shift — so degradation does too.
               </p>
               <div className="mt-8 space-y-5 text-[17px] leading-relaxed text-muted">
                 <p>
-                  Predictive maintenance for the process industries starts with the same signals operators already trust:
+                  Predictive maintenance in process industries starts with the same signals operators already trust:
                   flow, temperature, pressure, vibration, and power. We combine those with equipment rating, residual
                   analysis, and machine learning so early drift — fouling, cavitation, seal wear, catalyst decline —
                   becomes a planned work order, not a midnight call-out.
                 </p>
                 <p>
                   The goal is not another dashboard. It is fewer forced outages, tighter turnaround scope, and
-                  maintenance spend that follows risk instead of habit.
+                  maintenance spend that follows risk instead of just calendar.
                 </p>
               </div>
             </Reveal>
@@ -192,31 +192,39 @@ export default function PredictiveMaintenancePage() {
                 className={`mt-5 text-[clamp(2rem,4.5vw,3.75rem)] ${heading}`}
                 lines={[
                   "Compressor",
-                  <span key="twin" className="text-accent">
-                    twin
+                  <span key="model" className="text-accent">
+                    model
                   </span>,
                 ]}
               />
             </div>
             <Reveal delay={0.2}>
               <p className="max-w-lg leading-relaxed text-muted">
-                Open the centrifugal compressor model to see predictive maintenance in action — healthy performance
-                residuals, fouling vs seal-leak diagnosis, and a continuous deterioration rate.
+                Open the centrifugal compressor failure detection model to see predictive maintenance in action —
+                healthy performance baseline residuals, fouling vs seal-leak diagnosis, and a continuous deterioration
+                rate.
               </p>
             </Reveal>
           </div>
 
           <div className="mt-14 grid overflow-hidden rounded-3xl border border-line bg-paper lg:grid-cols-2">
             <Reveal className="bg-soft">
-              <div className="relative flex aspect-[4/3] items-center px-8 py-10 lg:aspect-auto lg:min-h-[420px] lg:p-12">
-                <span className="absolute left-6 top-6 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted sm:left-8 sm:top-8">
+              <div className="relative aspect-[4/3] overflow-hidden lg:aspect-auto lg:min-h-[420px]">
+                <span className="absolute left-6 top-6 z-10 flex items-center gap-2 rounded-full bg-paper/80 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted backdrop-blur sm:left-8 sm:top-8">
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
                   </span>
                   Predictive model · live
                 </span>
-                <EquipmentDiagram kind="compressor" label={`${compressor.name} schematic`} />
+                <Image
+                  src="/compressor-sim/compressor-real.jpg"
+                  alt="Centrifugal compressor in a process plant"
+                  fill
+                  sizes="(min-width: 1024px) 50vw, 100vw"
+                  className="object-cover object-center"
+                  priority
+                />
               </div>
             </Reveal>
 
@@ -231,18 +239,6 @@ export default function PredictiveMaintenancePage() {
               <ul className="mt-3 flex flex-wrap gap-2">
                 {compressor.tracks.map((item) => (
                   <li key={item} className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px]">
-                    {item}
-                  </li>
-                ))}
-              </ul>
-
-              <h4 className="mt-8 text-xs font-semibold uppercase tracking-[0.25em]">What you get</h4>
-              <ul className="mt-3 space-y-1.5">
-                {compressor.outcomes.map((item) => (
-                  <li key={item} className="flex gap-3 text-[15px]">
-                    <span aria-hidden="true" className="text-accent">
-                      →
-                    </span>
                     {item}
                   </li>
                 ))}

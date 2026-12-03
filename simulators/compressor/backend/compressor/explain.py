@@ -17,7 +17,7 @@ def explain_fault(
 
     if fault_type == "Healthy":
         return (
-            "Performance is close to the Fresh digital twin. "
+            "Performance is close to the healthy baseline. "
             f"Residuals are small (ΔPower={d_power:+.1f} hp, ΔTout={d_tout:+.1f} °F, "
             f"ΔPout={d_pout:+.1f} psia, ΔEff={d_eff:+.1f}%). "
             f"Confidence {confidence:.0%}."
@@ -26,7 +26,7 @@ def explain_fault(
     if fault_type == "Fouling":
         return (
             f"Likely impeller fouling (~{severity:.1f}% deterioration rate). "
-            "Compared with healthy twin: outlet pressure drops sharply, "
+            "Compared with healthy baseline: outlet pressure drops sharply, "
             "efficiency falls, and delivered power/outlet temperature also drop "
             "for the same speed and flow — typical of fouled impeller performance. "
             f"(ΔPower={d_power:+.1f} hp, ΔTout={d_tout:+.1f} °F, "
@@ -37,7 +37,7 @@ def explain_fault(
     if fault_type == "Seal_Leakage":
         return (
             f"Likely internal seal leakage (~{severity:.1f}% deterioration rate). "
-            "Compared with healthy twin: power rises and outlet temperature rises "
+            "Compared with healthy baseline: power rises and outlet temperature rises "
             "while apparent efficiency falls — hot discharge gas recycles to suction, "
             "so the machine works harder for the same net flow. "
             f"(ΔPower={d_power:+.1f} hp, ΔTout={d_tout:+.1f} °F, "

@@ -121,7 +121,28 @@ def diagnose_performance(input_values: dict, output_values: dict) -> dict:
     class_probs = {cls: float(p) for cls, p in zip(classes, proba)}
 
     rule_fault, rule_conf = rule_based_fault(deltas, rel=rel_vec)
-    if rule_fault is not None and (rule_conf >= ml_conf or rule_fault == ml_fault):
+    d_power = float(deltas.get("delta_Power", 0.0))
+    r_power = float(rel_vec[0])
+    elevated_power = d_power > 15.0 or r_power > 0.03
+
+    # Physics gate: ML must not call Healthy when power is clearly above baseline.
+    if ml_fault == "Healthy" and elevated_power:
+        fault_type = (
+            rule_fault
+            if rule_fault is not None and rule_fault != "Healthy"
+            else "Seal_Leakage"
+        )
+        confidence = max(rule_conf, 0.85)
+        source = "physics_gate"
+        class_probs = {
+            c: (
+                confidence
+                if c == fault_type
+                else (1.0 - confidence) / max(len(classes) - 1, 1)
+            )
+            for c in classes
+        }
+    elif rule_fault is not None and (rule_conf >= ml_conf or rule_fault == ml_fault):
         fault_type = rule_fault
         confidence = max(rule_conf, ml_conf)
         source = "hybrid_rule"

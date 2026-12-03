@@ -155,6 +155,9 @@ def rule_based_fault(deltas: dict, rel: np.ndarray | None = None) -> tuple[str |
             and abs(r_eff) < 0.03
         ):
             return "Healthy", 0.95
+        # Elevated power vs healthy baseline cannot be Healthy (seal recycle signature).
+        if r_power > 0.04:
+            return "Seal_Leakage", 0.93
         # Seal: power up + temp up
         if r_power > 0.02 and r_tout > 0.003 and r_pout > -0.03:
             return "Seal_Leakage", 0.92
@@ -164,6 +167,9 @@ def rule_based_fault(deltas: dict, rel: np.ndarray | None = None) -> tuple[str |
 
     if abs(d_power) < 8 and abs(d_tout) < 1.2 and abs(d_pout) < 12 and abs(d_eff) < 1.5:
         return "Healthy", 0.9
+    # Clear power rise vs healthy baseline → seal leakage, even if Tout rise is mild.
+    if d_power > 20:
+        return "Seal_Leakage", 0.9
     if d_power > 8 and d_tout > 0.4 and d_pout > -25:
         return "Seal_Leakage", 0.88
     if d_pout < -20 and d_power < -5:

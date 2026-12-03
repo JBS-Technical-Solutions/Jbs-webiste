@@ -75,13 +75,13 @@ export const models: EquipmentModel[] = [
     slug: "compressor",
     name: "Compressor",
     category: "Rotating equipment",
-    summary: "Healthy performance twin with fouling vs seal-leak diagnosis.",
+    summary: "Healthy performance baseline with fouling vs seal-leak diagnosis.",
     description:
-      "The centrifugal compressor twin predicts healthy power, outlet temperature, discharge pressure and polytropic efficiency from today's speed, flows and gas properties — then fingerprints residuals against measured outputs to tell impeller fouling from seal leakage, with a continuous deterioration rate.",
+      "The centrifugal compressor failure prediction model predicts healthy power, outlet temperature, discharge pressure and polytropic efficiency from today's speed, flows and gas properties — then fingerprints residuals against measured outputs to tell the reason for performance deterioration (impeller fouling vs seal leakage), extent of deterioration and how much time operator has before it fails.",
     tracks: [
       "Power, outlet temperature & discharge pressure",
       "Polytropic efficiency",
-      "Healthy-twin residuals vs measured outputs",
+      "Healthy-baseline residuals vs measured outputs",
       "Impeller fouling vs seal leakage diagnosis",
       "Continuous deterioration rate",
       "Flow / ΔP characteristic curves",

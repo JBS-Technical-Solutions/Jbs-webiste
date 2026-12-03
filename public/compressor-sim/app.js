@@ -2,16 +2,17 @@
 (() => {
   const API_BASE = "/api/compressor";
 
+  /** Shown in the form. Molar Flow + Gas Actual Flow stay in state for the API but are not user inputs. */
   const INPUT_META = [
     { key: "Compressor Speed", label: "Compressor speed", unit: "rpm" },
-    { key: "Molar Flow", label: "Molar flow", unit: "lbmole/hr" },
     { key: "Gas MW", label: "Gas MW", unit: "—" },
     { key: "Inlet Gas Mass Density", label: "Inlet gas mass density", unit: "lb/ft³" },
     { key: "Inlet Temp", label: "Inlet temperature", unit: "°F" },
     { key: "Inlet Pressure", label: "Inlet pressure", unit: "psia" },
     { key: "Gas STD Flow", label: "Gas STD flow", unit: "MMSCFD" },
-    { key: "Gas Actual Flow", label: "Gas actual flow", unit: "ACFM" },
   ];
+
+  const HIDDEN_INPUT_KEYS = ["Molar Flow", "Gas Actual Flow"];
 
   const OUTPUT_META = [
     { key: "Power", label: "Power", unit: "hp" },
@@ -23,7 +24,7 @@
   const FAULT = {
     Healthy: {
       title: "Healthy",
-      blurb: "No clear deterioration — performance matches the healthy twin.",
+      blurb: "No clear deterioration — performance matches the healthy baseline.",
       box: "",
     },
     Fouling: {
@@ -178,6 +179,9 @@
       for (const m of INPUT_META) {
         state.inputs[m.key] = state.info?.input_ranges?.[m.key]?.median ?? 0;
       }
+      for (const key of HIDDEN_INPUT_KEYS) {
+        state.inputs[key] = state.info?.input_ranges?.[key]?.median ?? 0;
+      }
       for (const m of OUTPUT_META) {
         state.outputs[m.key] = state.info?.output_ranges?.[m.key]?.median ?? 0;
       }
@@ -229,84 +233,17 @@
           ${chip("Pressure", fmt(pin, 1), "psia")}
           ${chip("STD flow", fmt(state.inputs["Gas STD Flow"], 2), "MMSCFD")}
         </div>
-        <figure class="hx-diagram cx-diagram ${live ? "is-live" : ""}">
-          <svg viewBox="0 0 720 260" role="img" aria-label="Centrifugal compressor process schematic">
-            <defs>
-              <linearGradient id="cx-shell" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stop-color="#2a3a4d" />
-                <stop offset="0.5" stop-color="#16212e" />
-                <stop offset="1" stop-color="#2a3a4d" />
-              </linearGradient>
-              <linearGradient id="cx-flow-grad" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="620" y2="0">
-                <stop offset="0" stop-color="${cIn}" />
-                <stop offset="1" stop-color="${cOut}" />
-              </linearGradient>
-              <radialGradient id="cx-eye" cx="50%" cy="50%" r="50%">
-                <stop offset="0" stop-color="#0b1118" />
-                <stop offset="1" stop-color="#1b2837" />
-              </radialGradient>
-            </defs>
-
-            <!-- base / skid -->
-            <rect x="170" y="208" width="360" height="14" rx="3" class="cx-skid" />
-            <rect x="210" y="198" width="28" height="18" rx="2" class="cx-skid" />
-            <rect x="460" y="198" width="28" height="18" rx="2" class="cx-skid" />
-
-            <!-- suction nozzle -->
-            <path d="M28 130 H150" class="hx-nozzle" stroke="${cIn}" />
-            <path d="M28 118 H70 V142 H28" class="cx-flange" />
-            <text x="48" y="108" text-anchor="middle" fill="${cIn}" class="hx-label">Suction</text>
-            <text x="48" y="162" text-anchor="middle" class="hx-tag">gas in</text>
-
-            <!-- volute / casing -->
-            <ellipse cx="310" cy="130" rx="118" ry="78" fill="url(#cx-shell)" class="hx-shell" />
-            <ellipse cx="310" cy="130" rx="96" ry="58" class="cx-inner-case" />
-
-            <!-- impeller cutaway -->
-            <circle cx="310" cy="130" r="46" fill="url(#cx-eye)" class="cx-impeller-hub" />
-            <g class="cx-impeller-vanes">
-              <path d="M310 130 L310 88 L332 96 Z" />
-              <path d="M310 130 L346 112 L348 136 Z" />
-              <path d="M310 130 L338 158 L316 168 Z" />
-              <path d="M310 130 L292 168 L274 150 Z" />
-              <path d="M310 130 L268 136 L274 110 Z" />
-              <path d="M310 130 L286 96 L308 88 Z" />
-            </g>
-            <circle cx="310" cy="130" r="14" class="cx-hub-core" />
-            <text x="310" y="186" text-anchor="middle" class="hx-tag">impeller</text>
-
-            <!-- diffuser ring -->
-            <circle cx="310" cy="130" r="62" class="cx-diffuser" />
-            <text x="392" y="118" class="hx-tag">diffuser</text>
-
-            <!-- seal / shaft -->
-            <line x1="404" y1="130" x2="560" y2="130" class="cx-shaft-line" />
-            <rect x="404" y="118" width="36" height="24" rx="4" class="cx-seal" />
-            <text x="422" y="108" text-anchor="middle" class="hx-tag">seal</text>
-            <rect x="500" y="112" width="70" height="36" rx="8" class="hx-body" />
-            <text x="535" y="134" text-anchor="middle" class="hx-tag">drive</text>
-
-            <!-- discharge nozzle -->
-            <path d="M310 52 V28" class="hx-nozzle" stroke="${cOut}" />
-            <path d="M292 28 H328 V12 H292 Z" class="cx-flange" style="stroke:${cOut}" />
-            <text x="360" y="24" fill="${cOut}" class="hx-label">Discharge</text>
-            <text x="360" y="40" class="hx-tag">gas out</text>
-
-            <!-- process flow path -->
-            <path d="M70 130 H214" class="hx-tube" stroke="url(#cx-flow-grad)" />
-            <path d="M214 130 A96 58 0 0 0 310 72" class="hx-tube" stroke="url(#cx-flow-grad)" />
-            <path d="M310 72 V36" class="hx-tube" stroke="${cOut}" />
-            <path d="M70 130 H214 M214 130 A96 58 0 0 0 310 72 V36" class="hx-flow hx-flow-air" />
-
-            <!-- probe callouts -->
-            <line x1="180" y1="130" x2="180" y2="78" class="cx-probe" />
-            <circle cx="180" cy="78" r="3.2" fill="${cIn}" />
-            <text x="180" y="68" text-anchor="middle" fill="${cIn}" class="hx-label">${fmt(tin, 0)}°F</text>
-
-            <line x1="310" y1="52" x2="310" y2="52" />
-            <circle cx="310" cy="48" r="3.2" fill="${cOut}" />
-            <text x="310" y="42" text-anchor="middle" fill="${cOut}" class="hx-label">${fmt(tout, 0)}°F</text>
-          </svg>
+        <figure class="hx-diagram cx-diagram cx-photo ${live ? "is-live" : ""}">
+          <img
+            src="./compressor-real.jpg"
+            alt="Centrifugal compressor"
+            width="1280"
+            height="720"
+          />
+          <div class="cx-photo-tags" aria-hidden="true">
+            <span style="color:${cIn}">Suction ${fmt(tin, 0)}°F</span>
+            <span style="color:${cOut}">Discharge ${fmt(tout, 0)}°F</span>
+          </div>
         </figure>
         <div class="cx-stream out">
           <p class="cx-kicker">Discharge</p>
@@ -621,7 +558,7 @@
     } finally {
       state.running = false;
       $("runBtn").disabled = state.status === "offline";
-      $("runBtn").textContent = "Run digital twin";
+      $("runBtn").textContent = "Run model";
     }
   }
 

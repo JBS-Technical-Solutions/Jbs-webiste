@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Compressor · Digital twin simulation</title>
+    <title>Compressor · Failure detection model</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -40,10 +40,10 @@
           <h2 class="hero-title">
             Feed the machine.
             <br />
-            <em>Watch the twin diagnose.</em>
+            <em>Watch the model diagnose.</em>
           </h2>
           <p class="lede">
-            Centrifugal compressor digital twin — healthy performance prediction plus residual fingerprinting
+            Centrifugal compressor failure detection model — healthy performance baseline plus residual fingerprinting
             to conclude impeller fouling vs seal leakage, with a continuous deterioration rate, live from the
             Python models.
           </p>
@@ -59,21 +59,21 @@
           <form class="panel inputs" id="inputForm">
             <div class="panel-head">
               <h3>Operating inputs</h3>
-              <p>Speed · flows · gas properties · inlet conditions · measured outputs</p>
+              <p>Speed · gas properties · inlet conditions · measured outputs</p>
             </div>
             <div class="inputs-scroll" id="fields"></div>
             <div class="banner error compact" id="formError" hidden></div>
-            <button type="submit" class="cta" id="runBtn">Run digital twin</button>
+            <button type="submit" class="cta" id="runBtn">Run model</button>
           </form>
 
           <section class="panel results" id="resultsPanel">
             <div class="panel-head">
               <h3 id="resultTitle">Outputs</h3>
-              <p id="resultBlurb">Run the twin to see diagnosis and residuals.</p>
+              <p id="resultBlurb">Run the model to see diagnosis and residuals.</p>
             </div>
             <div id="resultsBody">
               <div class="banner warn" style="list-style: none; margin-top: 0">
-                Load an example case or enter inputs, then run the twin.
+                Load an example case or enter inputs, then run the model.
               </div>
             </div>
           </section>
@@ -81,7 +81,7 @@
 
         <section class="panel compare" id="comparePanel" hidden>
           <div class="panel-head">
-            <h3>Healthy twin vs measured</h3>
+            <h3>Healthy baseline vs measured</h3>
             <p>Residuals (Measured − Expected) drive fouling vs seal diagnosis.</p>
           </div>
           <div class="table-wrap">
@@ -89,7 +89,7 @@
               <thead>
                 <tr>
                   <th>Parameter</th>
-                  <th>Healthy twin</th>
+                  <th>Healthy baseline</th>
                   <th>Measured</th>
                   <th>Delta</th>
                   <th>Deviation %</th>
