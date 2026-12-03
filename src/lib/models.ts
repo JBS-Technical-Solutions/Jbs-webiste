@@ -77,7 +77,7 @@ export const models: EquipmentModel[] = [
     category: "Rotating equipment",
     summary: "Healthy performance baseline with fouling vs seal-leak diagnosis.",
     description:
-      "The centrifugal compressor failure prediction model predicts healthy power, outlet temperature, discharge pressure and polytropic efficiency from today's speed, flows and gas properties — then fingerprints residuals against measured outputs to tell the reason for performance deterioration (impeller fouling vs seal leakage), extent of deterioration and how much time operator has before it fails.",
+      "The centrifugal compressor failure detection model predicts healthy power, outlet temperature, discharge pressure and polytropic efficiency from today's speed, flows and gas properties — then fingerprints residuals against measured outputs to tell the reason for performance deterioration (impeller fouling vs seal leakage), extent of deterioration and how much time operator has before it fails.",
     tracks: [
       "Power, outlet temperature & discharge pressure",
       "Polytropic efficiency",

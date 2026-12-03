@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import CtaBanner from "@/components/CtaBanner";
-import CompressorTwin from "@/components/compressor/CompressorTwin";
+import EquipmentDiagram from "@/components/EquipmentDiagram";
 import RevealLines from "@/components/motion/RevealLines";
 import Reveal from "@/components/motion/Reveal";
 import { models } from "@/lib/models";
@@ -207,51 +207,67 @@ export default function PredictiveMaintenancePage() {
             </Reveal>
           </div>
 
-          <div className="mt-14 overflow-hidden rounded-3xl border border-line bg-paper">
-            <Reveal className="bg-[#0b1118]">
-              <div className="flex items-center justify-between gap-4 border-b border-white/10 px-6 py-3 sm:px-8">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-white/50">
-                  Failure detection model
-                </p>
-                <Link
-                  href={compressorHref}
-                  className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#ff8a3d] transition-colors hover:text-white"
-                >
-                  Open full screen →
-                </Link>
+          <Reveal delay={0.1} className="mt-14 overflow-hidden rounded-3xl border border-line bg-paper shadow-sm">
+            <div className="grid md:grid-cols-2 lg:grid-cols-[1.1fr_1fr]">
+              <div className="bg-soft">
+                <div className="relative flex aspect-[16/10] items-center px-8 pb-4 pt-14 md:aspect-auto md:min-h-[520px] md:p-10 lg:p-12">
+                  <span className="absolute left-6 top-6 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted sm:left-8 sm:top-8">
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+                    </span>
+                    Failure detection · live
+                  </span>
+                  <div className="w-full">
+                    <EquipmentDiagram kind="compressor" label={`${compressor.name} schematic`} />
+                  </div>
+                </div>
               </div>
-              <div className="relative h-[min(92svh,1200px)] min-h-[820px] w-full">
-                <CompressorTwin embedded className="absolute inset-0" />
-              </div>
-            </Reveal>
 
-            <Reveal delay={0.1} className="p-8 sm:p-10 lg:p-12">
-              <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-end">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-deep">
-                    {compressor.category}
-                  </p>
-                  <h3 className="mt-4 text-[clamp(2rem,4vw,3rem)] font-semibold uppercase leading-[0.92] tracking-[-0.035em]">
-                    {compressor.name}
-                  </h3>
-                  <p className="mt-5 max-w-2xl leading-relaxed text-muted">{compressor.description}</p>
-                </div>
-                <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-[0.25em]">What it tracks</h4>
-                  <ul className="mt-3 flex flex-wrap gap-2">
-                    {compressor.tracks.map((item) => (
-                      <li
-                        key={item}
-                        className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px]"
-                      >
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
+              <div className="p-8 sm:p-10">
+                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-deep">
+                  {compressor.category}
+                </p>
+                <h3 className="mt-4 text-[clamp(2rem,4vw,3.25rem)] font-semibold uppercase leading-[0.92] tracking-[-0.035em]">
+                  {compressor.name}
+                </h3>
+                <p className="mt-5 leading-relaxed text-muted">{compressor.description}</p>
+
+                <h4 className="mt-8 text-xs font-semibold uppercase tracking-[0.25em]">What it tracks</h4>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {compressor.tracks.map((item) => (
+                    <li key={item} className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px]">
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+
+                <h4 className="mt-8 text-xs font-semibold uppercase tracking-[0.25em]">What you get</h4>
+                <ul className="mt-3 space-y-1.5">
+                  {compressor.outcomes.map((item) => (
+                    <li key={item} className="flex gap-3 text-[15px]">
+                      <span aria-hidden="true" className="text-accent">
+                        →
+                      </span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-10">
+                  <Link
+                    href={compressorHref}
+                    className="inline-flex items-center gap-3 rounded-full bg-accent px-6 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors hover:bg-accent-deep"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
+                      <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" />
+                    </svg>
+                    Open compressor model
+                  </Link>
                 </div>
               </div>
-            </Reveal>
-          </div>
+            </div>
+          </Reveal>
         </div>
       </section>
 
