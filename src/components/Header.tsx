@@ -99,16 +99,24 @@ export default function Header() {
             exit={{ clipPath: "inset(0% 0% 100% 0%)" }}
             transition={{ duration: 0.9, ease: easeInOut }}
           >
-            <div className="mx-auto flex h-full max-w-7xl flex-col justify-between gap-12 px-6 pb-10 pt-28 lg:flex-row lg:items-end lg:px-12 lg:pb-16">
-              <motion.ul variants={list} initial="hidden" animate="visible">
+            <div className="mx-auto flex h-full max-w-7xl flex-col gap-10 overflow-y-auto px-6 pb-10 pt-28 lg:flex-row lg:items-end lg:justify-between lg:gap-16 lg:overflow-visible lg:px-12 lg:pb-16">
+              <motion.ul
+                variants={list}
+                initial="hidden"
+                animate="visible"
+                className="flex min-w-0 flex-1 flex-col justify-center gap-1 sm:gap-2"
+              >
                 {menuItems.map((link, i) => {
                   const active = pathname === link.href;
-                  const className = "group flex items-baseline gap-4 py-1 sm:gap-6";
+                  const className =
+                    "group flex min-w-0 items-baseline gap-3 py-1.5 sm:gap-5 sm:py-2";
                   const label = (
                     <>
-                      <span className="font-mono text-xs text-muted">0{i + 1}</span>
+                      <span className="shrink-0 font-mono text-[11px] text-muted sm:text-xs">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
                       <span
-                        className={`text-[clamp(2.5rem,7vw,5.5rem)] font-semibold uppercase leading-none tracking-[-0.03em] transition-all duration-500 group-hover:translate-x-3 group-hover:text-accent ${
+                        className={`min-w-0 text-[clamp(1.65rem,4.2vw,3.75rem)] font-semibold uppercase leading-[1.05] tracking-[-0.035em] transition-all duration-500 group-hover:translate-x-2 group-hover:text-accent sm:whitespace-nowrap ${
                           active ? "text-accent" : ""
                         }`}
                       >
@@ -141,11 +149,17 @@ export default function Header() {
 
               <motion.div
                 initial={{ opacity: 0, transform: "translateY(24px)" }}
-                animate={{ opacity: 1, transform: "translateY(0px)", transition: { delay: 0.65, duration: 0.8, ease: easeOut } }}
+                animate={{
+                  opacity: 1,
+                  transform: "translateY(0px)",
+                  transition: { delay: 0.65, duration: 0.8, ease: easeOut },
+                }}
                 exit={{ opacity: 0, transition: { duration: 0.2 } }}
-                className="space-y-6 text-sm lg:text-right"
+                className="shrink-0 space-y-3 border-t border-line pt-8 text-sm sm:space-y-4 lg:border-t-0 lg:pt-0 lg:text-right"
               >
-                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-deep">{site.tagline}</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent-deep">
+                  {site.tagline}
+                </p>
                 <p className="text-muted">{site.address}</p>
                 <a
                   href={site.linkedin}
