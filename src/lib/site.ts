@@ -17,6 +17,7 @@ export const nav: NavItem[] = [
   { href: "/about", label: "About" },
   { href: "/digital-twins", label: "Digital Twins" },
   { href: "/predictive-maintenance", label: "Predictive Maintenance" },
+  { href: "/engineering-workflow", label: "Engineering Workflow" },
 ];
 
 export const contactHref = "/contact";
