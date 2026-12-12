@@ -56,7 +56,11 @@ from pfd2el.hmb_sources import (  # noqa: E402
     resolve_hmb_sources,
 )
 from pfd2el.kg_to_el import build_rows_from_kg  # noqa: E402
-from pfd2el.legend_ocr import apply_legend_extract, sanitize_bad_legend_names  # noqa: E402
+from pfd2el.legend_ocr import (  # noqa: E402
+    apply_legend_extract,
+    clear_all_equipment_names,
+    sanitize_bad_legend_names,
+)
 from pfd2el.models import EquipmentItem, HmbTable, PfdExtraction, StreamData  # noqa: E402
 from pfd2el.multipage import (  # noqa: E402
     PageExtractResult,
@@ -451,10 +455,10 @@ def main() -> int:
                 except Exception as exc:  # noqa: BLE001
                     _safe_print(f"page {page_no}: overview OCR fallback skipped: {exc}")
 
-        # Drop OCR "names" that are actually neighboring tags (no LLM).
+        # Drop tag-lookalike names; then wipe all names — only top legend may refill.
         pfd = sanitize_bad_legend_names(pfd)
 
-        # Top equipment-list band: add missing tags + printed names (column OCR).
+        # Top equipment-list band: add missing tags + printed names (column OCR + lexicon).
         if (
             not args.skip_legend_ocr
             and ref.overview
@@ -465,14 +469,18 @@ def main() -> int:
                 pfd = apply_legend_extract(ref.overview, pfd)
                 n_named = sum(1 for e in pfd.equipment if e.name)
                 _safe_print(
-                    f"page {page_no}: legend OCR → "
+                    f"page {page_no}: legend-only names → "
                     f"{len(pfd.equipment)} tags ({before}→{len(pfd.equipment)}), "
-                    f"{n_named} named (programmatic, no LLM)"
+                    f"{n_named} named (+ lexicon repair)"
                 )
             except Exception as exc:  # noqa: BLE001
                 _safe_print(f"page {page_no}: legend OCR skipped: {exc}")
+                pfd = clear_all_equipment_names(pfd)
+        else:
+            # Policy: never keep process/full-page OCR text as Description.
+            pfd = clear_all_equipment_names(pfd)
 
-        # Process-area tag discovery (symbols below the legend).
+        # Process-area tag discovery (symbols only — names stay blank).
         if ref.overview and ref.overview.exists():
             try:
                 known = {e.tag.upper() for e in pfd.equipment}
@@ -496,17 +504,18 @@ def main() -> int:
                         items.append(
                             EquipmentItem(
                                 tag=tag,
-                                name=None,
+                                name=None,  # legend-only names policy
                                 kind=kind,
                                 inlet_streams=[],
                                 outlet_streams=[],
                                 confidence=0.7,
-                                notes="Tag from process-area OCR",
+                                notes="Tag from process-area OCR (name left blank)",
                             )
                         )
                     pfd = pfd.model_copy(update={"equipment": items})
                     _safe_print(
-                        f"page {page_no}: process OCR added {len(extra)} tags"
+                        f"page {page_no}: process OCR added {len(extra)} tags "
+                        "(names blank — legend-only)"
                     )
             except Exception as exc:  # noqa: BLE001
                 _safe_print(f"page {page_no}: process tag OCR skipped: {exc}")
