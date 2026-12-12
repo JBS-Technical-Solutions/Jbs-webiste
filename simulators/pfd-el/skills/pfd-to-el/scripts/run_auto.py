@@ -71,11 +71,7 @@ from pfd2el.multipage import (  # noqa: E402
     pdf_page_count,
     upsert_pages_index,
 )
-from pfd2el.vision_refine import (  # noqa: E402
-    refine_pfd_with_vision,
-    sanitize_bad_legend_names,
-    vision_available,
-)
+from pfd2el.legend_ocr import apply_legend_names, sanitize_bad_legend_names  # noqa: E402
 from pfd2el.workflow import load_knowledge_graph  # noqa: E402
 
 
@@ -282,9 +278,9 @@ def main() -> int:
         help="Do not apply verified PFD_201 diamond map (all streams stay empty)",
     )
     ap.add_argument(
-        "--skip-vision",
+        "--skip-legend-ocr",
         action="store_true",
-        help="Skip Gemini vision refine (names + stream diamonds from overview)",
+        help="Skip top-legend column OCR for equipment names (no LLM; OCR only)",
     )
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument(
@@ -447,29 +443,25 @@ def main() -> int:
                 except Exception as exc:  # noqa: BLE001
                     _safe_print(f"page {page_no}: overview OCR fallback skipped: {exc}")
 
-        # Drop OCR "names" that are actually neighboring tags before vision / Excel.
+        # Drop OCR "names" that are actually neighboring tags (no LLM).
         pfd = sanitize_bad_legend_names(pfd)
 
-        # Agent-parity pass: read overview like a human — top equipment list names
-        # + diamond stream numbers. Requires GEMINI_API_KEY in the container.
-        if not args.skip_vision and vision_available() and ref.overview and ref.overview.exists():
+        # Top equipment-list band: OCR word boxes → one name column per tag.
+        if (
+            not args.skip_legend_ocr
+            and ref.overview
+            and ref.overview.exists()
+            and pfd.equipment
+        ):
             try:
-                pfd = refine_pfd_with_vision(ref.overview, pfd, page=page_no)
+                pfd = apply_legend_names(ref.overview, pfd)
                 n_named = sum(1 for e in pfd.equipment if e.name)
-                n_diam = sum(
-                    1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
-                )
                 _safe_print(
-                    f"page {page_no}: vision refine → "
-                    f"{n_named}/{len(pfd.equipment)} named, "
-                    f"{n_diam}/{len(pfd.equipment)} with diamonds"
+                    f"page {page_no}: legend OCR → "
+                    f"{n_named}/{len(pfd.equipment)} named (programmatic, no LLM)"
                 )
             except Exception as exc:  # noqa: BLE001
-                _safe_print(f"page {page_no}: vision refine skipped: {exc}")
-        elif not args.skip_vision and not vision_available():
-            _safe_print(
-                f"page {page_no}: vision refine skipped (GEMINI_API_KEY not set)"
-            )
+                _safe_print(f"page {page_no}: legend OCR skipped: {exc}")
 
         if ref.pfd_json.exists():
             try:
