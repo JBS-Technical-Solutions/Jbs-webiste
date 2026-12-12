@@ -16,24 +16,6 @@ const PfdElApp = dynamic(() => import("@/components/workflow/PfdElApp"), {
   loading: LoadingApp,
 });
 
-/** Live Streamlit PFD→EL app. Set at build time, e.g. https://host:8501 or /apps/pfd-el/ */
-const LIVE_APP_URL = process.env.NEXT_PUBLIC_PFD_EL_URL?.trim() || "";
-
 export default function PfdElView() {
-  if (LIVE_APP_URL) {
-    return (
-      <div className="relative min-h-svh bg-soft">
-        <iframe
-          title="PFD to Equipment List"
-          src={LIVE_APP_URL}
-          className="block h-[100dvh] w-full border-0 bg-soft"
-          allow="clipboard-read; clipboard-write"
-          referrerPolicy="no-referrer-when-downgrade"
-        />
-      </div>
-    );
-  }
-
-  // Fallback demo UI when live Streamlit URL is not configured
   return <PfdElApp />;
 }
