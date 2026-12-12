@@ -59,8 +59,8 @@ services:
       # Same key as HAZOP — vision pass sets equipment names + stream diamonds
       # like an agent reading the PFD overview (see pfd2el/vision_refine.py).
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
-      GEMINI_FALLBACK_MODELS: ${GEMINI_FALLBACK_MODELS:-gemini-2.0-flash,gemini-1.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GEMINI_FALLBACK_MODELS: ${GEMINI_FALLBACK_MODELS:-gemini-3.5-flash,gemini-3.7-flash,gemini-flash-latest}
     volumes:
       - pfd_el_work:/app/work
       - pfd_el_outputs:/app/outputs
