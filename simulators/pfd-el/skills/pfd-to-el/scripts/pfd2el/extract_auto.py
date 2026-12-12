@@ -92,10 +92,23 @@ def pdf_page_text(pdf_path: Path, page: int) -> str:
         pdf.close()
 
 
+_TAG_LOOKALIKE = re.compile(
+    r"^[A-Z]{1,6}-?\d{2,6}(?:[A-Z](?:/[A-Z])*)?$",
+    re.I,
+)
+
+
 def _clean_name(name: str) -> str:
     name = re.sub(r"\s+", " ", name).strip(" -/,&")
     name = re.split(r"\b(?:NOTE|OSBL|NNF|TYP\.?|SP)\b", name)[0].strip(" -/,&")
-    return name[:80]
+    name = name[:80]
+    # OCR often glues the next tag as the "name" (H-310 → "D-301"). Reject those.
+    if _TAG_LOOKALIKE.match(name):
+        return ""
+    # Also reject when the cleaned token is mostly another plant tag.
+    if re.fullmatch(r"[A-Z]-\d{3,6}(?:[A-Z](?:/[A-Z])*)?", name, re.I):
+        return ""
+    return name
 
 
 def parse_module_or_area(text: str) -> str | None:
@@ -177,6 +190,7 @@ def extract_equipment_from_text(text: str) -> PfdExtraction:
                 "pump": "pump",
                 "vessel": "vessel",
             }.get(equipment_family(parsed))
+        # Empty name after tag-lookalike rejection → leave None (vision fills).
         by_tag[tag] = EquipmentItem(
             tag=tag,
             name=name.title() if name else None,
