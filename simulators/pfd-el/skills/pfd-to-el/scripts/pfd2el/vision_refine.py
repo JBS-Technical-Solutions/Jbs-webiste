@@ -165,17 +165,19 @@ def _call_gemini(image_b64: str, mime: str, prompt: str) -> str:
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("GEMINI_API_KEY not set")
-    primary = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    # Match HAZOP defaults — gemini-2.5-flash is 404 for this API key ("no longer
+    # available to new users"); 3.8 / 3.5 work for vision equipment extract.
+    primary = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
     fallbacks = [
         m.strip()
         for m in os.getenv(
             "GEMINI_FALLBACK_MODELS",
-            "gemini-2.0-flash,gemini-1.5-flash",
+            "gemini-3.5-flash,gemini-3.7-flash,gemini-flash-latest",
         ).split(",")
         if m.strip()
     ]
-    models = [primary, *fallbacks]
-    last_err = "no response"
+    models = [primary, *[m for m in fallbacks if m != primary]]
+    errors: list[str] = []
     with httpx.Client(timeout=TIMEOUT) as client:
         for attempt, model in enumerate(models):
             if attempt:
@@ -201,13 +203,13 @@ def _call_gemini(image_b64: str, mime: str, prompt: str) -> str:
                 },
             )
             if r.status_code in (404, 429, 500, 503):
-                last_err = f"{model}: {r.status_code} {r.text[:200]}"
+                errors.append(f"{model}: {r.status_code} {r.text[:180]}")
                 continue
             if r.status_code >= 400:
                 raise RuntimeError(f"Gemini error {r.status_code}: {r.text[:400]}")
             parts = r.json()["candidates"][0]["content"]["parts"]
             return "".join(p.get("text", "") for p in parts)
-    raise RuntimeError(f"Gemini failed: {last_err}")
+    raise RuntimeError("Gemini failed: " + " | ".join(errors[-3:]) if errors else "no response")
 
 
 def _item_from_vision(raw: dict) -> EquipmentItem | None:
