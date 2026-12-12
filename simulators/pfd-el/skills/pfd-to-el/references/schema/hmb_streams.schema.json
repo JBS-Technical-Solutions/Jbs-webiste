@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HmbTable",
+  "type": "object",
+  "required": ["streams"],
+  "properties": {
+    "schema_version": { "type": "string" },
+    "unit_system": { "type": "string" },
+    "streams": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "stream_id": { "type": "string" },
+          "vapour_fraction": { "type": ["number", "null"] },
+          "temperature_F": { "type": ["number", "null"] },
+          "pressure_psig": { "type": ["number", "null"] },
+          "molar_flow_lbmol_hr": { "type": ["number", "null"] },
+          "mass_flow_lb_hr": { "type": ["number", "null"] },
+          "mass_density_lb_ft3": { "type": ["number", "null"] },
+          "mass_heat_capacity": { "type": ["number", "null"] },
+          "viscosity_cP": { "type": ["number", "null"] },
+          "thermal_conductivity": { "type": ["number", "null"] },
+          "surface_tension": { "type": ["number", "null"] },
+          "std_vapor_volume_l_min": { "type": ["number", "null"] },
+          "std_gas_flow_mmscfd": { "type": ["number", "null"] },
+          "enthalpy_Btu_hr": { "type": ["number", "null"] },
+          "mole_fractions": { "type": "object" },
+          "extras": { "type": "object" }
+        }
+      }
+    },
+    "notes": { "type": "array", "items": { "type": "string" } }
+  }
+}

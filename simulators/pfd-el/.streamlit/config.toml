@@ -1,0 +1,64 @@
+# JBS Technical Solutions brand — matched to https://jbstechservices.com/
+# Tokens: accent #f47a00, ink #1d1612, soft #f8f2eb, surface #fcf9f6, line #ece3d9
+
+[theme]
+base = "light"
+primaryColor = "#f47a00"
+backgroundColor = "#f8f2eb"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#1d1612"
+borderColor = "#ece3d9"
+linkColor = "#c25700"
+baseRadius = "large"
+buttonRadius = "full"
+baseFontSize = 16
+baseFontWeight = 400
+metricValueFontSize = "1.75rem"
+metricValueFontWeight = 600
+showWidgetBorder = true
+showSidebarBorder = true
+paddingTop = "1rem"
+paddingBottom = "3rem"
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
+headingFont = "\"Instrument Serif\":https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap"
+codeFont = "\"Geist Mono\":https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap"
+headingFontSizes = ["2.75rem", "1.75rem", "1.35rem", "1.15rem", "1rem", "0.9rem"]
+headingFontWeights = [400, 400, 500, 500, 500, 500]
+linkUnderline = false
+dataframeBorderColor = "#ece3d9"
+dataframeHeaderBackgroundColor = "#ffead2"
+chartCategoricalColors = [
+  "#f47a00",
+  "#c25700",
+  "#1d1612",
+  "#6f6359",
+  "#fdd2a8",
+  "#ffead2",
+]
+
+[theme.sidebar]
+backgroundColor = "#1d1612"
+secondaryBackgroundColor = "#2a221c"
+borderColor = "#3d342c"
+primaryColor = "#f47a00"
+textColor = "#fcf9f6"
+
+[server]
+headless = true
+address = "0.0.0.0"
+port = 8501
+# Served behind Caddy at https://jbstechservices.com/apps/pfd-el/
+baseUrlPath = "apps/pfd-el"
+enableStaticServing = true
+# Allow embedding from the JBS website (local + production iframe).
+enableCORS = false
+enableXsrfProtection = false
+# Required so jbstechservices.com can iframe this app.
+enableWebsocketCompression = false
+
+[browser]
+gatherUsageStats = false
+
+
+[client]
+toolbarMode = "minimal"
