@@ -40,8 +40,20 @@ type GenerateApiResponse = {
   rows: EquipRow[];
   excel_filename: string;
   excel_base64: string;
-  detail?: string;
+  warning?: string | null;
+  detail?: string | { msg?: string }[];
 };
+
+function formatApiDetail(detail: GenerateApiResponse["detail"]): string {
+  if (!detail) return "Generate failed";
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((d) => (typeof d === "string" ? d : d.msg || JSON.stringify(d)))
+      .join("; ");
+  }
+  return String(detail);
+}
 
 const STEPS = [
   { n: "01", title: "Upload", text: "Drop your PFD PDF — multi-page drawings supported." },
@@ -138,10 +150,12 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
       });
       const data = (await res.json().catch(() => ({}))) as GenerateApiResponse;
       if (!res.ok) {
-        throw new Error(data.detail || `Generate failed (${res.status})`);
+        throw new Error(formatApiDetail(data.detail) || `Generate failed (${res.status})`);
       }
-      if (!data.rows?.length && !data.excel_base64) {
-        throw new Error("No equipment rows returned from the pipeline.");
+      if (!data.excel_base64) {
+        throw new Error(
+          formatApiDetail(data.detail) || "No Excel sheet returned from the pipeline."
+        );
       }
 
       setPhase("Building download…");
@@ -156,6 +170,7 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
         excelHref,
         excelName: data.excel_filename || `${data.job || "equipment"}_Equipment_List.xlsx`,
       });
+      if (data.warning) setError(data.warning);
       setPhase(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

@@ -166,6 +166,14 @@ async def generate(
     rows, stats = _preview_from_work(work)
     excel_b64 = base64.b64encode(out_xlsx.read_bytes()).decode("ascii")
 
+    warning = None
+    if not rows:
+        warning = (
+            "No equipment tags were found on this PDF. "
+            "Scanned/image-only drawings may need a clearer legend, "
+            "or a drawing with a text layer (like PFD-2)."
+        )
+
     return {
         "job": slug,
         "source_name": file.filename,
@@ -174,5 +182,6 @@ async def generate(
         "rows": rows,
         "excel_filename": out_xlsx.name,
         "excel_base64": excel_b64,
+        "warning": warning,
         "log_tail": log[-2000:] if log else "",
     }
