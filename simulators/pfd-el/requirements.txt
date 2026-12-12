@@ -1,9 +1,11 @@
-# PFD → Equipment List (Linux server / Docker)
+# PFD → Equipment List API (Linux / Docker) — used by Next.js frontend
 pypdfium2>=4.30
 pillow>=10.0
 pydantic>=2.6
 openpyxl>=3.1
-streamlit>=1.39
 pdfplumber>=0.11
 numpy>=1.26
 rapidocr-onnxruntime>=1.3
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9

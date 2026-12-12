@@ -28,6 +28,19 @@ type ResultState = {
   node_count: number;
   rows: EquipRow[];
   sourceName: string;
+  excelHref: string;
+  excelName: string;
+};
+
+type GenerateApiResponse = {
+  job: string;
+  source_name: string;
+  page_count: number;
+  node_count: number;
+  rows: EquipRow[];
+  excel_filename: string;
+  excel_base64: string;
+  detail?: string;
 };
 
 const STEPS = [
@@ -53,12 +66,19 @@ function fmt(v: string | number | null | undefined) {
   return String(v);
 }
 
-function sleep(ms: number) {
-  return new Promise((r) => setTimeout(r, ms));
+function excelHrefFromBase64(b64: string) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  const blob = new Blob([bytes], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  return URL.createObjectURL(blob);
 }
 
 export default function PfdElApp({ className = "" }: { className?: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const excelUrlRef = useRef<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [jobName, setJobName] = useState("my-pfd");
   const [dragOver, setDragOver] = useState(false);
@@ -71,6 +91,13 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
     if (!result) return 0;
     return result.rows.filter((r) => r.OpP_barg != null || r.OpT_C != null).length;
   }, [result]);
+
+  const clearExcelUrl = useCallback(() => {
+    if (excelUrlRef.current) {
+      URL.revokeObjectURL(excelUrlRef.current);
+      excelUrlRef.current = null;
+    }
+  }, []);
 
   const onPick = useCallback((f: File | null) => {
     setError(null);
@@ -88,28 +115,46 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
     setJobName((prev) => (prev === "my-pfd" || !prev ? stem.slice(0, 48) : prev));
   }, []);
 
-  const runPipeline = async (sourceName: string) => {
+  const generate = async () => {
+    if (!file) {
+      setError("Upload a PFD PDF first — or load the sample below.");
+      return;
+    }
+
     setRunning(true);
     setError(null);
     setResult(null);
-    try {
-      setPhase("Reading drawing pages…");
-      await sleep(700);
-      setPhase("Extracting equipment, stream diamonds & HMB…");
-      await sleep(900);
-      setPhase("Building knowledge graph…");
-      await sleep(700);
-      setPhase("Filling equipment list…");
-      await sleep(600);
+    clearExcelUrl();
+    setPhase("Uploading PDF and running extract…");
 
-      // Fallback demo only — live site embeds Streamlit via NEXT_PUBLIC_PFD_EL_URL.
-      // This path never reads the uploaded PDF; it always returns the PFD-2 sample.
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("job_name", jobName.trim() || file.name.replace(/\.pdf$/i, "") || "my-pfd");
+
+      const res = await fetch("/api/pfd-el/generate", {
+        method: "POST",
+        body,
+      });
+      const data = (await res.json().catch(() => ({}))) as GenerateApiResponse;
+      if (!res.ok) {
+        throw new Error(data.detail || `Generate failed (${res.status})`);
+      }
+      if (!data.rows?.length && !data.excel_base64) {
+        throw new Error("No equipment rows returned from the pipeline.");
+      }
+
+      setPhase("Building download…");
+      const excelHref = excelHrefFromBase64(data.excel_base64);
+      excelUrlRef.current = excelHref;
       setResult({
-        job: jobName.trim() || demo.job,
-        page_count: demo.page_count,
-        node_count: demo.node_count,
-        rows: demo.rows as EquipRow[],
-        sourceName,
+        job: data.job || jobName.trim() || "my-pfd",
+        page_count: data.page_count || 1,
+        node_count: data.node_count || 0,
+        rows: data.rows || [],
+        sourceName: data.source_name || file.name,
+        excelHref,
+        excelName: data.excel_filename || `${data.job || "equipment"}_Equipment_List.xlsx`,
       });
       setPhase(null);
     } catch (e) {
@@ -120,18 +165,28 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
     }
   };
 
-  const generate = async () => {
-    if (!file) {
-      setError("Upload a PFD PDF first — or load the sample below.");
-      return;
-    }
-    await runPipeline(file.name);
-  };
-
   const loadSample = async () => {
     setFile(null);
     setJobName(demo.job);
-    await runPipeline("PFD-2 sample drawing");
+    setRunning(true);
+    setError(null);
+    setResult(null);
+    clearExcelUrl();
+    setPhase("Loading sample PFD-2 result…");
+    try {
+      setResult({
+        job: demo.job,
+        page_count: demo.page_count,
+        node_count: demo.node_count,
+        rows: demo.rows as EquipRow[],
+        sourceName: "PFD-2 sample drawing",
+        excelHref: "/pfd-el/PFD-2_Equipment_List.xlsx",
+        excelName: "PFD-2_Equipment_List.xlsx",
+      });
+      setPhase(null);
+    } finally {
+      setRunning(false);
+    }
   };
 
   return (
@@ -388,8 +443,8 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
                   </p>
                 </div>
                 <a
-                  href="/pfd-el/PFD-2_Equipment_List.xlsx"
-                  download={`${result.job || "equipment"}_Equipment_List.xlsx`}
+                  href={result.excelHref}
+                  download={result.excelName}
                   className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-6 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white transition hover:bg-accent"
                 >
                   <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
