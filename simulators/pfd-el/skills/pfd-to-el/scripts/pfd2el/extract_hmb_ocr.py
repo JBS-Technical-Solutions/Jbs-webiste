@@ -344,6 +344,20 @@ def extract_hmb_ocr(overview_png: Path) -> HmbTable:
     return asyncio.run(extract_hmb_from_overview(Path(overview_png)))
 
 
+def ocr_image_to_text(image_path: Path, *, max_width: int = 2200) -> str:
+    """OCR a rendered PFD overview to plain text (for tag/legend recovery)."""
+    if not ocr_available():
+        return ""
+    path = Path(image_path)
+    if not path.exists():
+        return ""
+    img = Image.open(path)
+    if img.width > max_width:
+        ratio = max_width / float(img.width)
+        img = img.resize((max_width, max(1, int(img.height * ratio))))
+    return asyncio.run(_ocr_text(img))
+
+
 def find_overview(work: Path) -> Path | None:
     candidates = [
         work / "pages" / "page_01" / "overview.png",

@@ -39,6 +39,7 @@ from pfd2el.extract_auto import (  # noqa: E402
 from pfd2el.extract_hmb_ocr import (  # noqa: E402
     extract_hmb_ocr,
     ocr_available,
+    ocr_image_to_text,
     repair_hmb_ocr_values,
     snap_std_vapor_using_mass,
 )
@@ -399,6 +400,32 @@ def main() -> int:
             apply_verified_links=not args.skip_verified_links,
         )
         del text
+
+        # Image-only / scanned PFDs often have an empty text layer. Fall back to
+        # OCR of the rendered overview so equipment tags still appear.
+        if not pfd.equipment and ref.overview and ref.overview.exists():
+            try:
+                ocr_text = ocr_image_to_text(ref.overview)
+                if ocr_text.strip():
+                    pfd_ocr, hmb_ocr = auto_extract_page_text(
+                        ocr_text,
+                        page=page_no,
+                        apply_verified_links=not args.skip_verified_links,
+                    )
+                    if pfd_ocr.equipment:
+                        notes = list(pfd_ocr.notes) + [
+                            "Equipment tags recovered via overview OCR (empty PDF text layer)."
+                        ]
+                        pfd = pfd_ocr.model_copy(update={"notes": notes})
+                        hmb = hmb_ocr
+                        _safe_print(
+                            f"page {page_no}: OCR fallback found "
+                            f"{len(pfd.equipment)} equipment tags"
+                        )
+                    del pfd_ocr, hmb_ocr
+                del ocr_text
+            except Exception as exc:  # noqa: BLE001
+                _safe_print(f"page {page_no}: overview OCR fallback skipped: {exc}")
 
         if ref.pfd_json.exists():
             try:
