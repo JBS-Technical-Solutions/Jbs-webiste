@@ -17,6 +17,7 @@ from PIL import Image, ImageEnhance
 
 from .extract_hmb_ocr import ocr_available
 from .models import EquipmentItem, PfdExtraction
+from .name_lexicon import repair_legend_name
 from .ocr_words import ocr_words
 from .tags import equipment_family, parse_equipment_tag
 
@@ -51,6 +52,19 @@ def sanitize_bad_legend_names(pfd: PfdExtraction) -> PfdExtraction:
     if not changed:
         return pfd
     notes = list(pfd.notes or []) + ["Cleared OCR names that looked like equipment tags."]
+    return pfd.model_copy(update={"equipment": equipment, "notes": notes})
+
+
+def clear_all_equipment_names(pfd: PfdExtraction) -> PfdExtraction:
+    """Strip every name so only top-legend column OCR may re-fill them."""
+    if not any(eq.name for eq in pfd.equipment):
+        return pfd
+    equipment = [
+        eq.model_copy(update={"name": None}) if eq.name else eq for eq in pfd.equipment
+    ]
+    notes = list(pfd.notes or []) + [
+        "Cleared non-legend names (description comes only from top equipment list)."
+    ]
     return pfd.model_copy(update={"equipment": equipment, "notes": notes})
 
 
@@ -116,9 +130,12 @@ def _tokens_to_name(text: str, own_tag: str | None) -> str:
     while kept and kept[0].isdigit():
         kept.pop(0)
     name = re.sub(r"\s+", " ", " ".join(kept)).strip(" -/,&")
-    if not _legend_name_ok(name):
+    if not name:
         return ""
-    return name.upper()
+    repaired = repair_legend_name(name.upper()) or ""
+    if not _legend_name_ok(repaired):
+        return ""
+    return repaired
 
 
 def _legend_columns(
@@ -201,7 +218,12 @@ async def legend_column_names(overview: Path) -> dict[str, str]:
 
 
 def apply_legend_extract(overview: Path, pfd: PfdExtraction) -> PfdExtraction:
-    """Add missing legend tags + set names from top-legend OCR columns."""
+    """Add missing legend tags + set names **only** from top-legend columns.
+
+    Any prior names (full-page OCR / text-layer adjacency) are cleared first.
+    Lexicon repair runs on every legend name.
+    """
+    pfd = clear_all_equipment_names(pfd)
     try:
         names = asyncio.run(legend_column_names(overview))
     except RuntimeError:
@@ -216,7 +238,9 @@ def apply_legend_extract(overview: Path, pfd: PfdExtraction) -> PfdExtraction:
     added = 0
     for tag, name in names.items():
         key = tag.upper()
-        clean_name = name if name and _legend_name_ok(name) else None
+        clean_name = repair_legend_name(name) if name else None
+        if clean_name and not _legend_name_ok(clean_name):
+            clean_name = None
         if key in by_tag:
             eq = by_tag[key]
             if clean_name:
@@ -228,8 +252,6 @@ def apply_legend_extract(overview: Path, pfd: PfdExtraction) -> PfdExtraction:
                         "notes": ((eq.notes or "") + " | legend-column OCR").strip(" |"),
                     }
                 )
-            elif name_looks_like_tag(eq.name):
-                by_tag[key] = eq.model_copy(update={"name": None})
         else:
             added += 1
             by_tag[key] = EquipmentItem(
@@ -242,9 +264,10 @@ def apply_legend_extract(overview: Path, pfd: PfdExtraction) -> PfdExtraction:
                 notes="Tag from top equipment-list legend OCR",
             )
 
+    # Equipment found only outside the legend stay unnamed (tags OK, name blank).
     notes = list(pfd.notes or [])
     notes.append(
-        f"Legend-column OCR: named={named}, added_tags={added} (programmatic, no LLM)."
+        f"Legend-only names + lexicon: named={named}, added_tags={added} (no LLM)."
     )
     return pfd.model_copy(update={"equipment": list(by_tag.values()), "notes": notes})
 
