@@ -1,0 +1,562 @@
+#!/usr/bin/env python3
+"""One-shot / batched: render → per-page extract → HMB OCR → KG → Equipment List.
+
+Multi-page PDFs: each page is one PFD sheet with its own on-page HMB. Outputs:
+
+  extract/pages/page_NN/{pfd_equipment,hmb_streams}.json
+  extract/pages_index.json
+  kg/pages/page_NN/graph.json
+  kg/graph.json                 (combined plant)
+  Excel with one Equip List sheet per page
+
+Scaling flags for large PDFs (100+ pages)::
+
+  --pages 1-20          process only this batch
+  --resume              skip pages that already have extract JSON
+  --cleanup-overview    delete large overview rasters after OCR (keep hmb_band)
+  --incremental-excel   append/update Equip List sheet after each page
+  --long-edge / --format  passed through to render (disk/RAM)
+"""
+
+from __future__ import annotations
+
+import argparse
+import gc
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+SKILL = SCRIPTS.parent
+sys.path.insert(0, str(SCRIPTS))
+
+from pfd2el.extract_auto import (  # noqa: E402
+    auto_extract_page_text,
+    merge_stream_links,
+    pdf_page_text,
+)
+from pfd2el.extract_hmb_ocr import (  # noqa: E402
+    extract_hmb_ocr,
+    ocr_available,
+    repair_hmb_ocr_values,
+    snap_std_vapor_using_mass,
+)
+from pfd2el.excel_out import upsert_equip_list_sheet  # noqa: E402
+from pfd2el.hmb_fill import enrich_hmb, hmb_fill_count, load_hmb_file, merge_hmb  # noqa: E402
+from pfd2el.hmb_ocr_repair import (  # noqa: E402
+    BOUNDS_L_MIN,
+    accept_ocr_numeric,
+    expected_l_min,
+)
+from pfd2el.hmb_sources import (  # noqa: E402
+    find_hmb_excel_files,
+    load_hmb_from_excel,
+    resolve_hmb_sources,
+)
+from pfd2el.kg_to_el import build_rows_from_kg  # noqa: E402
+from pfd2el.models import HmbTable, PfdExtraction, StreamData  # noqa: E402
+from pfd2el.multipage import (  # noqa: E402
+    PageExtractResult,
+    PageRef,
+    cleanup_page_overview,
+    equip_list_sheet_name,
+    ensure_page_dirs,
+    find_page_overview,
+    list_page_refs,
+    load_other_page_hmbs_from_disk,
+    page_extract_complete,
+    parse_pages_arg,
+    pdf_page_count,
+    upsert_pages_index,
+)
+from pfd2el.workflow import load_knowledge_graph  # noqa: E402
+
+
+def _safe_print(msg: str) -> None:
+    try:
+        print(msg)
+    except UnicodeEncodeError:
+        print(msg.encode("ascii", "replace").decode("ascii"))
+
+
+def _merge_ocr_into_hmb(hmb: HmbTable, ocr_hmb: HmbTable) -> tuple[HmbTable, int, int]:
+    """Merge OCR HMB into skeleton; accept L/min only after digit-repair validation."""
+    accepted = 0
+    rejected = 0
+    for sid, s in ocr_hmb.streams.items():
+        if sid not in hmb.streams:
+            hmb.streams[sid] = s
+            accepted += 1
+            continue
+        cur_s = hmb.streams[sid]
+        cur = cur_s.model_dump()
+        don = s.model_dump()
+        mw = None
+        extras = cur.get("extras") or {}
+        if extras.get("average_MW") is not None:
+            try:
+                mw = float(extras["average_MW"])
+            except (TypeError, ValueError):
+                mw = None
+        expected = expected_l_min(cur.get("mass_flow_kg_hr"), mw)
+        new_lmin = accept_ocr_numeric(
+            don.get("std_vapor_volume_l_min"),
+            cur.get("std_vapor_volume_l_min"),
+            bounds=BOUNDS_L_MIN,
+            expected=expected,
+        )
+        if new_lmin is not None and new_lmin != cur.get("std_vapor_volume_l_min"):
+            cur["std_vapor_volume_l_min"] = new_lmin
+            from pfd2el.units import mmscfd_from_std_vapor_l_min
+
+            cur["std_gas_flow_mmscfd"] = mmscfd_from_std_vapor_l_min(new_lmin)
+            accepted += 1
+        elif don.get("std_vapor_volume_l_min") is not None and new_lmin == cur.get(
+            "std_vapor_volume_l_min"
+        ):
+            rejected += 1
+        for k in (
+            "temperature_C",
+            "pressure_barg",
+            "mass_flow_kg_hr",
+            "enthalpy_kW",
+            "mass_density_kg_m3",
+        ):
+            if cur.get(k) is None and don.get(k) is not None:
+                cur[k] = don[k]
+        if don.get("extras"):
+            cur["extras"] = {**(cur.get("extras") or {}), **don["extras"]}
+        hmb.streams[sid] = StreamData.model_validate(cur)
+    return hmb, accepted, rejected
+
+
+def _ocr_page_hmb(overview: Path | None, hmb: HmbTable) -> HmbTable:
+    if overview is None or not overview.exists():
+        _safe_print("  No overview image for this page — skip HMB OCR.")
+        return hmb
+    if not ocr_available():
+        _safe_print("  OCR not available (winocr/rapidocr) — skip HMB OCR.")
+        return hmb
+    try:
+        ocr_hmb = extract_hmb_ocr(overview)
+        ocr_hmb = repair_hmb_ocr_values(ocr_hmb)
+        hmb, accepted, rejected = _merge_ocr_into_hmb(hmb, ocr_hmb)
+        n_lmin = sum(
+            1 for s in hmb.streams.values() if s.std_vapor_volume_l_min is not None
+        )
+        _safe_print(
+            f"  OCR HMB: {n_lmin} streams with std vapor L/min "
+            f"(accepted={accepted}, kept_existing={rejected})"
+        )
+    except Exception as exc:  # noqa: BLE001
+        _safe_print(f"  OCR HMB skipped: {exc}")
+    return hmb
+
+
+def _load_excel_hmb(work: Path, explicit: Path | None) -> HmbTable | None:
+    excel_hmb: HmbTable | None = None
+    excel_files = find_hmb_excel_files(work, explicit=explicit)
+    if excel_files:
+        try:
+            excel_hmb = load_hmb_from_excel(excel_files[0])
+            for extra in excel_files[1:]:
+                excel_hmb = merge_hmb(
+                    excel_hmb,
+                    load_hmb_from_excel(extra),
+                    note=f"Merged additional HMB Excel {extra.name}",
+                )
+            _safe_print(
+                f"HMB Excel (rule 4): {hmb_fill_count(excel_hmb)} filled streams "
+                f"from {', '.join(p.name for p in excel_files)}"
+            )
+            (work / "extract" / "hmb_from_excel.json").write_text(
+                excel_hmb.model_dump_json(indent=2), encoding="utf-8"
+            )
+        except Exception as exc:  # noqa: BLE001
+            _safe_print(f"HMB Excel load skipped: {exc}")
+            return None
+        return excel_hmb
+
+    cached = work / "extract" / "hmb_from_excel.json"
+    if cached.exists():
+        try:
+            excel_hmb = load_hmb_file(cached)
+            _safe_print(
+                f"HMB Excel cache: {hmb_fill_count(excel_hmb)} streams "
+                f"from {cached.name}"
+            )
+        except Exception as exc:  # noqa: BLE001
+            _safe_print(f"HMB Excel cache skipped: {exc}")
+    return excel_hmb
+
+
+def _upsert_page_excel(
+    *,
+    out_xlsx: Path,
+    template: Path,
+    ref: PageRef,
+    pfd: PfdExtraction,
+    sheet_name: str,
+) -> None:
+    """Build rows from page KG if present, else skip until final build."""
+    if not ref.graph_json.exists():
+        return
+    try:
+        pkg = load_knowledge_graph(ref.graph_json)
+        rows = build_rows_from_kg(pkg)
+    except Exception as exc:  # noqa: BLE001
+        _safe_print(f"page {ref.page}: incremental Excel skipped (KG): {exc}")
+        return
+    drawing = pfd.drawing_number or "-"
+    note = (
+        f"Auto-filled from PDF page {ref.page} PFD + its HMB "
+        f"({drawing}) — engineer review required"
+    )
+    upsert_equip_list_sheet(
+        out_xlsx,
+        template,
+        sheet_name=sheet_name,
+        rows=rows,
+        note=note,
+        pfd_number=drawing if drawing != "-" else None,
+    )
+    _safe_print(f"page {ref.page}: upserted Excel sheet `{sheet_name}` ({len(rows)} rows)")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("pdf", type=Path, nargs="?", default=None)
+    ap.add_argument("--work", type=Path, required=True)
+    ap.add_argument("--skip-render", action="store_true")
+    ap.add_argument("--keep-hmb", action="store_true")
+    ap.add_argument("--skip-ocr", action="store_true", help="Do not OCR HMB band")
+    ap.add_argument(
+        "--pages",
+        type=str,
+        default=None,
+        help="Batch of PDF pages to process, e.g. 1-20 or 1,3,5-7",
+    )
+    ap.add_argument(
+        "--resume",
+        action="store_true",
+        help="Skip pages that already have extract/pages/page_NN JSON",
+    )
+    ap.add_argument(
+        "--cleanup-overview",
+        action="store_true",
+        help="After OCR, delete large overview rasters (keep hmb_band.png)",
+    )
+    ap.add_argument(
+        "--long-edge",
+        type=int,
+        default=3000,
+        help="Render long-edge px (default 3000; pass to render_pfd)",
+    )
+    ap.add_argument(
+        "--format",
+        choices=("png", "jpeg", "jpg"),
+        default="jpeg",
+        help="Overview format for render (jpeg saves disk)",
+    )
+    ap.add_argument(
+        "--incremental-excel",
+        action="store_true",
+        help="After each page KG, upsert that Equip List sheet into --out",
+    )
+    ap.add_argument(
+        "--hmb-excel",
+        type=Path,
+        default=None,
+        help="HMB stream workbook (rule 4). Also auto-detects work/*hmb*.xlsx",
+    )
+    ap.add_argument(
+        "--skip-verified-links",
+        action="store_true",
+        help="Do not apply verified PFD_201 diamond map (all streams stay empty)",
+    )
+    ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument(
+        "--skip-kg",
+        action="store_true",
+        help="Only extract/OCR this batch; skip combined KG + final Excel",
+    )
+    args = ap.parse_args()
+
+    args.work.mkdir(parents=True, exist_ok=True)
+    (args.work / "extract").mkdir(exist_ok=True)
+
+    pdf = args.pdf
+    if pdf is None:
+        pdfs = list(args.work.glob("*.pdf"))
+        if not pdfs:
+            print("error: provide pdf or place one in work/", file=sys.stderr)
+            return 2
+        pdf = pdfs[0]
+
+    n_pdf_pages = pdf_page_count(pdf)
+    page_set = parse_pages_arg(args.pages, n_pages=n_pdf_pages)
+    if page_set is None:
+        want_pages = list(range(1, n_pdf_pages + 1))
+    else:
+        want_pages = sorted(page_set)
+
+    if not args.skip_render:
+        render_cmd = [
+            sys.executable,
+            str(SCRIPTS / "render_pfd.py"),
+            str(pdf),
+            "--work",
+            str(args.work),
+            "--long-edge",
+            str(args.long_edge),
+            "--format",
+            args.format,
+            "--skip-existing",
+        ]
+        if args.pages:
+            render_cmd += ["--pages", args.pages]
+        r = subprocess.run(render_cmd, check=False)
+        if r.returncode:
+            return r.returncode
+
+    page_refs = list_page_refs(args.work, n_pages=n_pdf_pages)
+    ref_by_page = {ref.page: ref for ref in page_refs}
+    # Ensure refs exist for wanted pages even if not rendered yet
+    for p in want_pages:
+        if p not in ref_by_page:
+            for ref in list_page_refs(args.work, n_pages=max(want_pages)):
+                ref_by_page[ref.page] = ref
+            break
+
+    multi = n_pdf_pages > 1 or len(want_pages) > 1
+    _safe_print(
+        f"PDF pages: {n_pdf_pages} → batch {want_pages[0]}-{want_pages[-1]} "
+        f"({len(want_pages)} sheet(s))"
+        if want_pages
+        else f"PDF pages: {n_pdf_pages} → empty batch"
+    )
+
+    excel_hmb = _load_excel_hmb(args.work, args.hmb_excel)
+    template = SKILL / "templates" / "Equipment list template.xlsx"
+    out_xlsx = args.out
+    used_sheet_names: set[str] = set()
+    # Lightweight checkpoint only — full PFD/HMB stay on disk (streaming)
+    processed_pages: list[int] = []
+
+    # --- Memory streaming: one page at a time ---
+    for page_no in want_pages:
+        ref = ref_by_page.get(page_no)
+        if ref is None:
+            key = f"page_{page_no:02d}"
+            ref = PageRef(
+                page=page_no,
+                page_key=key,
+                pages_dir=args.work / "pages" / key,
+                extract_dir=args.work / "extract" / "pages" / key,
+                kg_dir=args.work / "kg" / "pages" / key,
+                overview=find_page_overview(args.work / "pages" / key),
+                hmb_band=(args.work / "pages" / key / "hmb_band.png")
+                if (args.work / "pages" / key / "hmb_band.png").exists()
+                else None,
+            )
+        ensure_page_dirs(ref)
+        ref.overview = find_page_overview(ref.pages_dir)
+
+        if args.resume and page_extract_complete(ref):
+            _safe_print(f"page {page_no}: resume skip (extract JSON exists)")
+            try:
+                pfd = PfdExtraction.model_validate_json(
+                    ref.pfd_json.read_text(encoding="utf-8")
+                )
+                hmb = load_hmb_file(ref.hmb_json)
+                sheet_name = equip_list_sheet_name(
+                    pfd, page=page_no, multi=multi, used=used_sheet_names
+                )
+                upsert_pages_index(
+                    args.work,
+                    [
+                        PageExtractResult(
+                            page=ref,
+                            pfd=pfd,
+                            hmb=hmb,
+                            excel_sheet_name=sheet_name,
+                            hmb_sources=["resume"],
+                        )
+                    ],
+                )
+                processed_pages.append(page_no)
+                del pfd, hmb
+                gc.collect()
+                continue
+            except Exception as exc:  # noqa: BLE001
+                _safe_print(f"page {page_no}: resume load failed, re-extracting: {exc}")
+
+        text = pdf_page_text(pdf, page_no)
+        pfd, hmb = auto_extract_page_text(
+            text,
+            page=page_no,
+            apply_verified_links=not args.skip_verified_links,
+        )
+        del text
+
+        if ref.pfd_json.exists():
+            try:
+                prior = PfdExtraction.model_validate_json(
+                    ref.pfd_json.read_text(encoding="utf-8")
+                )
+                pfd = merge_stream_links(pfd, prior)
+                del prior
+            except Exception as exc:  # noqa: BLE001
+                _safe_print(f"page {page_no}: prior extract merge skipped: {exc}")
+
+        n_linked = sum(1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams)
+        _safe_print(
+            f"page {page_no}: equipment with stream diamonds: "
+            f"{n_linked}/{len(pfd.equipment)}"
+        )
+
+        if ref.hmb_json.exists():
+            old = load_hmb_file(ref.hmb_json)
+            if hmb_fill_count(old) > 0 or args.keep_hmb:
+                hmb = merge_hmb(hmb, old, note="Preserved previously filled HMB cells.")
+                _safe_print(
+                    f"page {page_no}: merged existing HMB "
+                    f"({hmb_fill_count(old)} filled streams)"
+                )
+            del old
+
+        if not args.skip_ocr:
+            hmb = _ocr_page_hmb(ref.overview, hmb)
+
+        others = load_other_page_hmbs_from_disk(args.work, exclude_page=page_no)
+        hmb, hmb_sources = resolve_hmb_sources(
+            pfd, hmb, other_page_hmbs=others, excel_hmb=excel_hmb
+        )
+        del others
+        _safe_print(f"page {page_no}: HMB sources → {', '.join(hmb_sources)}")
+
+        hmb, msgs = enrich_hmb(pfd, hmb)
+        hmb = snap_std_vapor_using_mass(hmb)
+
+        pfd = pfd.model_copy(update={"page": page_no})
+        ref.pfd_json.write_text(pfd.model_dump_json(indent=2), encoding="utf-8")
+        ref.hmb_json.write_text(hmb.model_dump_json(indent=2), encoding="utf-8")
+        _safe_print(
+            f"page {page_no}: wrote extract "
+            f"({len(pfd.equipment)} equipment, "
+            f"{hmb_fill_count(hmb)}/{len(hmb.streams)} HMB streams filled)"
+        )
+        for m in msgs:
+            _safe_print(f"page {page_no}: {m}")
+
+        if args.cleanup_overview:
+            removed = cleanup_page_overview(ref, keep_hmb_band=True)
+            if removed:
+                _safe_print(f"page {page_no}: cleaned {', '.join(removed)}")
+            ref.overview = None
+
+        sheet_name = equip_list_sheet_name(
+            pfd, page=page_no, multi=multi, used=used_sheet_names
+        )
+        upsert_pages_index(
+            args.work,
+            [
+                PageExtractResult(
+                    page=ref,
+                    pfd=pfd,
+                    hmb=hmb,
+                    excel_sheet_name=sheet_name,
+                    hmb_sources=hmb_sources,
+                )
+            ],
+        )
+        processed_pages.append(page_no)
+
+        # Drop page payloads before next iteration (JSON already on disk)
+        del pfd, hmb
+        gc.collect()
+
+    if not processed_pages and want_pages:
+        _safe_print("warning: no pages processed in this batch")
+
+    if processed_pages:
+        first = processed_pages[0]
+        first_ref = ref_by_page.get(first) or list_page_refs(args.work, n_pages=first)[-1]
+        # Resolve first page paths directly
+        key = f"page_{first:02d}"
+        pfd_json = args.work / "extract" / "pages" / key / "pfd_equipment.json"
+        hmb_json = args.work / "extract" / "pages" / key / "hmb_streams.json"
+        if pfd_json.exists() and hmb_json.exists():
+            shutil.copy2(pfd_json, args.work / "extract" / "pfd_equipment.json")
+            shutil.copy2(hmb_json, args.work / "extract" / "hmb_streams.json")
+        if multi:
+            _safe_print(
+                f"root extract mirrors page {first}; "
+                f"see extract/pages/ + pages_index.json"
+            )
+        del first_ref
+
+    _safe_print(f"wrote {args.work / 'extract' / 'pages_index.json'}")
+
+    if args.skip_kg:
+        _safe_print(
+            "skip-kg: batch extract done (run again without --skip-kg to build Excel)"
+        )
+        return 0
+
+    kg_rc = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS / "build_kg.py"),
+            str(args.work),
+            "--plant-id",
+            args.work.name,
+            "--source-file",
+            str(pdf),
+        ],
+        check=False,
+    )
+    if kg_rc.returncode:
+        return kg_rc.returncode
+
+    if args.incremental_excel and out_xlsx and template.exists():
+        from pfd2el.multipage import load_pages_index
+
+        idx = load_pages_index(args.work) or {}
+        for row in idx.get("pages") or []:
+            p = int(row["page"])
+            if p not in processed_pages:
+                continue
+            key = row.get("page_key") or f"page_{p:02d}"
+            ref = PageRef(
+                page=p,
+                page_key=key,
+                pages_dir=args.work / "pages" / key,
+                extract_dir=args.work / "extract" / "pages" / key,
+                kg_dir=args.work / "kg" / "pages" / key,
+            )
+            try:
+                pfd = PfdExtraction.model_validate_json(
+                    ref.pfd_json.read_text(encoding="utf-8")
+                )
+            except Exception:  # noqa: BLE001
+                pfd = PfdExtraction(page=p)
+            _upsert_page_excel(
+                out_xlsx=out_xlsx,
+                template=template,
+                ref=ref,
+                pfd=pfd,
+                sheet_name=str(row.get("excel_sheet_name") or f"Page {p}"),
+            )
+            del pfd
+            gc.collect()
+
+    cmd = [sys.executable, str(SCRIPTS / "build_equipment_list.py"), str(args.work)]
+    if out_xlsx:
+        cmd += ["--out", str(out_xlsx)]
+    return subprocess.run(cmd, check=False).returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

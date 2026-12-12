@@ -13,12 +13,17 @@
 	@www expression {host}.startsWith("www.")
 	redir @www https://{labels.1}.{labels.0}{uri} permanent
 
-	# Live Streamlit PFD → Equipment List (optional). Set PFD_EL_UPSTREAM in .env.
-	# Prefer framing via NEXT_PUBLIC_PFD_EL_URL; this path is for same-origin proxy.
+	# Live Streamlit PFD → Equipment List (docker service pfd-el, baseUrlPath apps/pfd-el).
 	@pfd_el path /apps/pfd-el /apps/pfd-el/*
 	handle @pfd_el {
-		reverse_proxy {$PFD_EL_UPSTREAM:host.docker.internal:8501} {
+		reverse_proxy {$PFD_EL_UPSTREAM:pfd-el:8501} {
 			header_up Host {host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-Host {host}
+			transport http {
+				read_timeout 30m
+				write_timeout 30m
+			}
 		}
 	}
 

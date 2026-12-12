@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PfdExtraction",
+  "type": "object",
+  "required": ["equipment"],
+  "properties": {
+    "schema_version": { "type": "string" },
+    "drawing_number": { "type": ["string", "null"] },
+    "title": { "type": ["string", "null"] },
+    "revision": { "type": ["string", "null"] },
+    "page": { "type": ["integer", "null"] },
+    "module_or_area": {
+      "type": ["string", "null"],
+      "description": "Facility Area/Module from PFD title block (e.g. Area-100, Area-A) → Equip List Module column"
+    },
+    "connectors": {
+      "type": "array",
+      "description": "Inter-PFD inlet/outlet connectors (rule 5)",
+      "items": {
+        "type": "object",
+        "required": ["direction", "stream_id"],
+        "properties": {
+          "direction": { "type": "string", "enum": ["in", "out"] },
+          "stream_id": { "type": "string" },
+          "remote_pfd": { "type": ["string", "null"] },
+          "remote_equipment": { "type": ["string", "null"] },
+          "local_equipment": { "type": ["string", "null"] },
+          "label": { "type": ["string", "null"] },
+          "confidence": { "type": "number" }
+        }
+      }
+    },
+    "equipment": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["tag"],
+        "properties": {
+          "tag": { "type": "string" },
+          "name": { "type": ["string", "null"] },
+          "kind": {
+            "type": ["string", "null"],
+            "enum": ["exchanger", "vessel", "heater", "pump", "compressor", "package", "other", null]
+          },
+          "parent_package": { "type": ["string", "null"] },
+          "redundancy": { "type": ["string", "null"] },
+          "inlet_streams": { "type": "array", "items": { "type": "string" } },
+          "outlet_streams": { "type": "array", "items": { "type": "string" } },
+          "notes": { "type": ["string", "null"] },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    "stream_ids": { "type": "array", "items": { "type": "string" } },
+    "notes": { "type": "array", "items": { "type": "string" } }
+  }
+}

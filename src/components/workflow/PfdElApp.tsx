@@ -102,7 +102,8 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
       setPhase("Filling equipment list…");
       await sleep(600);
 
-      // Live Python extract hooks in next; UI ships with the PFD-2 sample sheet for review.
+      // Fallback demo only — live site embeds Streamlit via NEXT_PUBLIC_PFD_EL_URL.
+      // This path never reads the uploaded PDF; it always returns the PFD-2 sample.
       setResult({
         job: jobName.trim() || demo.job,
         page_count: demo.page_count,
