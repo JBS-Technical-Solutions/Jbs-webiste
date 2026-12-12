@@ -20,13 +20,14 @@ from .models import EquipmentItem, HmbTable, PfdExtraction
 from .tags import equipment_family, parse_equipment_tag
 
 # Legend-style: E-20302 START-UP FEED ...  or R-20301A/B ELECTRICAL REACTORS
+# Also accept 3-digit plant tags (E-201, H-318) used on many PFDs.
 _LEGEND_ITEM = re.compile(
-    r"\b([A-Z]-\d{4,6}(?:[A-Z](?:/[A-Z])*)?)\s+([A-Z][A-Z0-9 /,&-]{3,80}?)(?=\s+[A-Z]-\d{4,6}\b|\s+GENERAL\b|\s+NOTES?:|\s*$)",
+    r"\b([A-Z]-\d{3,6}(?:[A-Z](?:/[A-Z])*)?)\s+([A-Z][A-Z0-9 /,&-]{3,80}?)(?=\s+[A-Z]-\d{3,6}\b|\s+GENERAL\b|\s+NOTES?:|\s*$)",
     re.S,
 )
 
 _TAG_ONLY = re.compile(
-    r"\b([A-Z]-\d{4,6}(?:[A-Z](?:/[A-Z]){0,8})?)\b"
+    r"\b([A-Z]-\d{3,6}(?:[A-Z](?:/[A-Z]){0,8})?)\b"
 )
 
 _DWG = re.compile(r"\b(\d{3}-\d{3}-\d{3}-[A-Z0-9_]+)\b", re.I)
@@ -196,8 +197,20 @@ def extract_equipment_from_text(text: str) -> PfdExtraction:
         base = re.sub(r"[A-Z](?:/[A-Z])+$", "", tag)
         if any(t.startswith(base) and ("/" in t or len(t) > len(tag)) for t in by_tag):
             continue
+        kind = None
+        parsed = parse_equipment_tag(tag)
+        if parsed:
+            kind = {
+                "exchanger": "exchanger",
+                "reactor": "reactor",
+                "filter": "filter",
+                "compressor": "compressor",
+                "pump": "pump",
+                "vessel": "vessel",
+            }.get(equipment_family(parsed))
         by_tag[tag] = EquipmentItem(
             tag=tag,
+            kind=kind,
             inlet_streams=[],
             outlet_streams=[],
             redundancy=_redundancy_from_suffix(tag),

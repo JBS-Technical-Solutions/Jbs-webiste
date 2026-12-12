@@ -402,30 +402,40 @@ def main() -> int:
         del text
 
         # Image-only / scanned PFDs often have an empty text layer. Fall back to
-        # OCR of the rendered overview so equipment tags still appear.
-        if not pfd.equipment and ref.overview and ref.overview.exists():
-            try:
-                ocr_text = ocr_image_to_text(ref.overview)
-                if ocr_text.strip():
-                    pfd_ocr, hmb_ocr = auto_extract_page_text(
-                        ocr_text,
-                        page=page_no,
-                        apply_verified_links=not args.skip_verified_links,
-                    )
-                    if pfd_ocr.equipment:
-                        notes = list(pfd_ocr.notes) + [
-                            "Equipment tags recovered via overview OCR (empty PDF text layer)."
-                        ]
-                        pfd = pfd_ocr.model_copy(update={"notes": notes})
-                        hmb = hmb_ocr
-                        _safe_print(
-                            f"page {page_no}: OCR fallback found "
-                            f"{len(pfd.equipment)} equipment tags"
+        # OCR of the rendered overview (or HMB band) so equipment tags still appear.
+        if not pfd.equipment:
+            ocr_src = None
+            if ref.overview and ref.overview.exists():
+                ocr_src = ref.overview
+            elif ref.hmb_band and ref.hmb_band.exists():
+                ocr_src = ref.hmb_band
+            elif (ref.pages_dir / "hmb_band.png").exists():
+                ocr_src = ref.pages_dir / "hmb_band.png"
+            if ocr_src is not None:
+                try:
+                    ocr_text = ocr_image_to_text(ocr_src)
+                    if ocr_text.strip():
+                        pfd_ocr, hmb_ocr = auto_extract_page_text(
+                            ocr_text,
+                            page=page_no,
+                            apply_verified_links=not args.skip_verified_links,
                         )
-                    del pfd_ocr, hmb_ocr
-                del ocr_text
-            except Exception as exc:  # noqa: BLE001
-                _safe_print(f"page {page_no}: overview OCR fallback skipped: {exc}")
+                        if pfd_ocr.equipment:
+                            notes = list(pfd_ocr.notes) + [
+                                f"Equipment tags recovered via OCR of {ocr_src.name} "
+                                "(empty PDF text layer)."
+                            ]
+                            pfd = pfd_ocr.model_copy(update={"notes": notes})
+                            hmb = hmb_ocr
+                            _safe_print(
+                                f"page {page_no}: OCR fallback found "
+                                f"{len(pfd.equipment)} equipment tags "
+                                f"from {ocr_src.name}"
+                            )
+                        del pfd_ocr, hmb_ocr
+                    del ocr_text
+                except Exception as exc:  # noqa: BLE001
+                    _safe_print(f"page {page_no}: overview OCR fallback skipped: {exc}")
 
         if ref.pfd_json.exists():
             try:
