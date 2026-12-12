@@ -150,6 +150,14 @@ def main() -> int:
                 continue
             pkg = load_knowledge_graph(page_graph)
             rows = build_rows_from_kg(pkg)
+            # HMB / stream-table companion pages have no equipment — they feed
+            # design data into the PFD sheet only and must not become Excel tabs.
+            if not rows:
+                print(
+                    f"page {row.get('page')}: skip Excel sheet "
+                    "(HMB/companion page — no equipment)"
+                )
+                continue
             sheet_name = row.get("excel_sheet_name") or f"EL - page_{int(row['page']):02d}"
             drawing = row.get("drawing_number") or pkg.plant.drawing_number or "-"
             note = (

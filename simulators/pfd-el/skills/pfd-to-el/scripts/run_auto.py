@@ -56,7 +56,8 @@ from pfd2el.hmb_sources import (  # noqa: E402
     resolve_hmb_sources,
 )
 from pfd2el.kg_to_el import build_rows_from_kg  # noqa: E402
-from pfd2el.models import HmbTable, PfdExtraction, StreamData  # noqa: E402
+from pfd2el.legend_ocr import apply_legend_extract, sanitize_bad_legend_names  # noqa: E402
+from pfd2el.models import EquipmentItem, HmbTable, PfdExtraction, StreamData  # noqa: E402
 from pfd2el.multipage import (  # noqa: E402
     PageExtractResult,
     PageRef,
@@ -71,7 +72,11 @@ from pfd2el.multipage import (  # noqa: E402
     pdf_page_count,
     upsert_pages_index,
 )
-from pfd2el.legend_ocr import apply_legend_names, sanitize_bad_legend_names  # noqa: E402
+from pfd2el.stream_link_ocr import (  # noqa: E402
+    apply_stream_diamond_links,
+    discover_process_tags,
+)
+from pfd2el.tags import equipment_family, parse_equipment_tag  # noqa: E402
 from pfd2el.workflow import load_knowledge_graph  # noqa: E402
 
 
@@ -282,6 +287,11 @@ def main() -> int:
         action="store_true",
         help="Skip top-legend column OCR for equipment names (no LLM; OCR only)",
     )
+    ap.add_argument(
+        "--skip-stream-ocr",
+        action="store_true",
+        help="Skip stream-diamond proximity OCR linking",
+    )
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument(
         "--skip-kg",
@@ -407,9 +417,8 @@ def main() -> int:
         )
         del text
 
-        # Image-only / scanned PFDs often have an empty text layer. Fall back to
-        # OCR of the rendered overview (or HMB band) so equipment tags still appear.
-        if not pfd.equipment:
+        # Image-only / thin text layers: OCR overview whenever few tags found.
+        if len(pfd.equipment) < 5:
             ocr_src = None
             if ref.overview and ref.overview.exists():
                 ocr_src = ref.overview
@@ -419,17 +428,16 @@ def main() -> int:
                 ocr_src = ref.pages_dir / "hmb_band.png"
             if ocr_src is not None:
                 try:
-                    ocr_text = ocr_image_to_text(ocr_src)
+                    ocr_text = ocr_image_to_text(ocr_src, max_width=2800)
                     if ocr_text.strip():
                         pfd_ocr, hmb_ocr = auto_extract_page_text(
                             ocr_text,
                             page=page_no,
                             apply_verified_links=not args.skip_verified_links,
                         )
-                        if pfd_ocr.equipment:
+                        if len(pfd_ocr.equipment) > len(pfd.equipment):
                             notes = list(pfd_ocr.notes) + [
-                                f"Equipment tags recovered via OCR of {ocr_src.name} "
-                                "(empty PDF text layer)."
+                                f"Equipment tags recovered via OCR of {ocr_src.name}."
                             ]
                             pfd = pfd_ocr.model_copy(update={"notes": notes})
                             hmb = hmb_ocr
@@ -446,22 +454,74 @@ def main() -> int:
         # Drop OCR "names" that are actually neighboring tags (no LLM).
         pfd = sanitize_bad_legend_names(pfd)
 
-        # Top equipment-list band: OCR word boxes → one name column per tag.
+        # Top equipment-list band: add missing tags + printed names (column OCR).
         if (
             not args.skip_legend_ocr
+            and ref.overview
+            and ref.overview.exists()
+        ):
+            try:
+                before = len(pfd.equipment)
+                pfd = apply_legend_extract(ref.overview, pfd)
+                n_named = sum(1 for e in pfd.equipment if e.name)
+                _safe_print(
+                    f"page {page_no}: legend OCR → "
+                    f"{len(pfd.equipment)} tags ({before}→{len(pfd.equipment)}), "
+                    f"{n_named} named (programmatic, no LLM)"
+                )
+            except Exception as exc:  # noqa: BLE001
+                _safe_print(f"page {page_no}: legend OCR skipped: {exc}")
+
+        # Process-area tag discovery (symbols below the legend).
+        if ref.overview and ref.overview.exists():
+            try:
+                known = {e.tag.upper() for e in pfd.equipment}
+                extra = [
+                    t for t in discover_process_tags(ref.overview) if t not in known
+                ]
+                if extra:
+                    items = list(pfd.equipment)
+                    for tag in extra:
+                        parsed = parse_equipment_tag(tag)
+                        kind = None
+                        if parsed:
+                            kind = {
+                                "exchanger": "exchanger",
+                                "reactor": "reactor",
+                                "filter": "filter",
+                                "compressor": "compressor",
+                                "pump": "pump",
+                                "vessel": "vessel",
+                            }.get(equipment_family(parsed))
+                        items.append(
+                            EquipmentItem(
+                                tag=tag,
+                                name=None,
+                                kind=kind,
+                                inlet_streams=[],
+                                outlet_streams=[],
+                                confidence=0.7,
+                                notes="Tag from process-area OCR",
+                            )
+                        )
+                    pfd = pfd.model_copy(update={"equipment": items})
+                    _safe_print(
+                        f"page {page_no}: process OCR added {len(extra)} tags"
+                    )
+            except Exception as exc:  # noqa: BLE001
+                _safe_print(f"page {page_no}: process tag OCR skipped: {exc}")
+
+        # Stream diamonds → inlet/outlet (proximity OCR, no inventing).
+        if (
+            not args.skip_stream_ocr
             and ref.overview
             and ref.overview.exists()
             and pfd.equipment
         ):
             try:
-                pfd = apply_legend_names(ref.overview, pfd)
-                n_named = sum(1 for e in pfd.equipment if e.name)
-                _safe_print(
-                    f"page {page_no}: legend OCR → "
-                    f"{n_named}/{len(pfd.equipment)} named (programmatic, no LLM)"
-                )
+                pfd = apply_stream_diamond_links(ref.overview, pfd)
             except Exception as exc:  # noqa: BLE001
-                _safe_print(f"page {page_no}: legend OCR skipped: {exc}")
+                _safe_print(f"page {page_no}: stream-diamond OCR skipped: {exc}")
 
         if ref.pfd_json.exists():
             try:
