@@ -129,7 +129,7 @@ async def generate(
         "3000",
         "--format",
         "jpeg",
-        "--cleanup-overview",
+        # Keep overview rasters so tag OCR can run on image-only PFDs.
         "--incremental-excel",
     ]
     try:
