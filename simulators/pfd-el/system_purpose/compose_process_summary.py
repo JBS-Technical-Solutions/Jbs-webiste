@@ -28,12 +28,100 @@ _MAX_MAJOR_IN_SUMMARY = 4
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 _ON_PATH = re.compile(r"\s*On path\b.{0,220}?(?:\.|$)", re.I | re.S)
 
+# Formula → everyday compound / material name. Process summary must not leave
+# formulas standing alone without the chemical name.
+_COMPOUND_NAMES: dict[str, str] = {
+    "NH3": "ammonia",
+    "NH₃": "ammonia",
+    "H2": "hydrogen",
+    "H₂": "hydrogen",
+    "N2": "nitrogen",
+    "N₂": "nitrogen",
+    "O2": "oxygen",
+    "O₂": "oxygen",
+    "H2O": "water",
+    "H₂O": "water",
+    "CO2": "carbon dioxide",
+    "CO₂": "carbon dioxide",
+    "CO": "carbon monoxide",
+    "CH4": "methane",
+    "CH₄": "methane",
+    "C2H6": "ethane",
+    "C₂H₆": "ethane",
+    "C2H4": "ethylene",
+    "C₂H₄": "ethylene",
+    "C3H8": "propane",
+    "C₃H₈": "propane",
+    "C3H6": "propylene",
+    "C₃H₆": "propylene",
+    "H2S": "hydrogen sulfide",
+    "H₂S": "hydrogen sulfide",
+    "SO2": "sulfur dioxide",
+    "SO₂": "sulfur dioxide",
+    "NOx": "nitrogen oxides",
+    "NOX": "nitrogen oxides",
+    "Ar": "argon",
+    "AR": "argon",
+    "He": "helium",
+    "HE": "helium",
+}
+
 
 def _as_str(value: Any) -> Optional[str]:
     if value is None:
         return None
     text = str(value).strip()
     return text or None
+
+
+def _formula_variants(formula: str) -> list[str]:
+    """ASCII + common Unicode subscript forms for matching."""
+    sub = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+    plain = formula.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+    variants = {formula, plain, plain.translate(sub)}
+    return sorted(variants, key=len, reverse=True)
+
+
+def expand_compound_names(text: str) -> str:
+    """Ensure formulas appear with compound names, never formula-only.
+
+    Examples:
+      NH3 feed → ammonia (NH3) feed
+      (H₂ 0.72, N₂ 0.24) → (hydrogen (H₂) 0.72, nitrogen (N₂) 0.24)
+    """
+    if not text:
+        return text
+
+    # Unique formula strings, longest first (CO2 before CO).
+    forms: list[tuple[str, str]] = []
+    seen_forms: set[str] = set()
+    for formula, name in sorted(_COMPOUND_NAMES.items(), key=lambda kv: len(kv[0]), reverse=True):
+        for form in _formula_variants(formula):
+            if form in seen_forms:
+                continue
+            seen_forms.add(form)
+            forms.append((form, _COMPOUND_NAMES.get(form) or name))
+
+    out = text
+    for form, name in forms:
+        pattern = re.compile(rf"(?<![A-Za-z0-9₀-₉]){re.escape(form)}(?![A-Za-z0-9₀-₉])")
+        pieces: list[str] = []
+        last = 0
+        changed = False
+        for match in pattern.finditer(out):
+            start, end = match.span()
+            lookbehind = out[max(0, start - len(name) - 4) : start]
+            # Already written as "ammonia (NH3)" — leave the formula alone.
+            if re.search(rf"{re.escape(name)}\s*\(\s*$", lookbehind, re.I):
+                continue
+            pieces.append(out[last:start])
+            pieces.append(f"{name} ({match.group(0)})")
+            last = end
+            changed = True
+        if changed:
+            pieces.append(out[last:])
+            out = "".join(pieces)
+    return out
 
 
 def read_equipment_purpose_rows(excel_path: Path) -> dict[str, dict[str, str]]:
@@ -91,7 +179,7 @@ def _stream_material(stream: Optional[dict[str, Any]]) -> Optional[str]:
         cleaned = re.sub(r"\bto\s+[A-Z]-?\d[\w/]*\b", "", service, flags=re.I)
         cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.-")
         if cleaned:
-            return cleaned
+            return expand_compound_names(cleaned)
     phase = _as_str(stream.get("phase"))
     if phase:
         return f"{phase} process fluid"
@@ -324,14 +412,16 @@ def compose_engineer_process_summary(
         role = role_row.get("role") or purpose_row.get("process_role") or "performs its process duty"
         purpose = (purpose_row.get("purpose") or "").strip()
         if purpose:
-            sentence = _condense_purpose(purpose)
+            sentence = expand_compound_names(_condense_purpose(purpose))
         else:
-            sentence = _synthesize_from_streams(
-                tag=tag,
-                name=name if isinstance(name, str) else None,
-                role=str(role),
-                eq=eq_row,
-                streams_by_id=streams_by_id,
+            sentence = expand_compound_names(
+                _synthesize_from_streams(
+                    tag=tag,
+                    name=name if isinstance(name, str) else None,
+                    role=str(role),
+                    eq=eq_row,
+                    streams_by_id=streams_by_id,
+                )
             )
         if not sentence.endswith("."):
             sentence += "."
@@ -363,7 +453,7 @@ def compose_engineer_process_summary(
             f"{product.get('stream_id')} toward {dest}."
         )
 
-    summary = " ".join(p for p in paragraphs if p).strip()
+    summary = expand_compound_names(" ".join(p for p in paragraphs if p).strip())
     if not summary:
         summary = (
             "Insufficient linked stream and equipment data were available to write "
