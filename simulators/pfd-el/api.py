@@ -6,11 +6,14 @@ GET  /health
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import re
+import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -92,8 +95,68 @@ def _preview_from_work(work: Path) -> tuple[list[dict], dict]:
 
 
 @app.get("/health")
-def health() -> dict:
-    return {"ok": True, "service": "pfd-el"}
+async def health() -> dict:
+    import os
+
+    return {
+        "ok": True,
+        "service": "pfd-el",
+        "agent": bool((os.environ.get("CURSOR_API_KEY") or "").strip()),
+    }
+
+
+def _run_cmd(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    """Blocking helper — always call via asyncio.to_thread so /health stays up."""
+    return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+
+_JOBS = WORK_ROOT / "_jobs"
+_background: set[asyncio.Task] = set()
+
+
+def _write_job(job_id: str, payload: dict) -> None:
+    _JOBS.mkdir(parents=True, exist_ok=True)
+    dest = _JOBS / f"{job_id}.json"
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload), encoding="utf-8")
+    tmp.replace(dest)
+
+
+def _read_job(job_id: str) -> dict | None:
+    path = _JOBS / f"{job_id}.json"
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _phase(job_id: str, phase: str) -> None:
+    current = _read_job(job_id) or {}
+    current["status"] = "running"
+    current["phase"] = phase
+    _write_job(job_id, current)
+
+
+async def _finish_job(job_id: str, pdf_bytes: bytes, filename: str, job_name: str) -> None:
+    """Run extract off the request so proxies never wait on the first response byte."""
+    try:
+        result = await _generate_impl(
+            pdf_bytes=pdf_bytes,
+            filename=filename,
+            job_name=job_name,
+            job_id=job_id,
+        )
+        _write_job(job_id, {"status": "done", "phase": "Ready", **result})
+    except HTTPException as exc:
+        detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+        _write_job(job_id, {"status": "error", "detail": detail})
+    except Exception as exc:  # noqa: BLE001
+        _write_job(
+            job_id,
+            {"status": "error", "detail": f"PFD generate crashed: {type(exc).__name__}: {exc}"},
+        )
 
 
 @app.post("/generate")
@@ -103,43 +166,98 @@ async def generate(
 ) -> dict:
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Upload a PFD PDF.")
+    pdf_bytes = await file.read()
+    if not pdf_bytes:
+        raise HTTPException(status_code=400, detail="PDF is empty.")
+
+    job_id = uuid.uuid4().hex
+    slug = _safe_slug(job_name or Path(file.filename).stem)
+    _write_job(
+        job_id,
+        {
+            "status": "running",
+            "phase": "PDF saved. Starting extract.",
+            "job": slug,
+            "source_name": file.filename,
+        },
+    )
+    task = asyncio.create_task(_finish_job(job_id, pdf_bytes, file.filename, job_name))
+    _background.add(task)
+    task.add_done_callback(_background.discard)
+    return {
+        "job_id": job_id,
+        "status": "running",
+        "phase": "PDF saved. Starting extract.",
+        "job": slug,
+        "source_name": file.filename,
+    }
+
+
+@app.get("/jobs/{job_id}")
+async def job_status(job_id: str) -> dict:
+    if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        raise HTTPException(status_code=404, detail="Job not found")
+    payload = _read_job(job_id)
+    if payload is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return payload
+
+
+async def _generate_impl(
+    *,
+    pdf_bytes: bytes,
+    filename: str,
+    job_name: str,
+    job_id: str,
+) -> dict:
+    from agent_extract import agent_lock, fill_equipment_json
 
     run_auto = SKILL_SCRIPTS / "run_auto.py"
-    if not run_auto.exists():
+    build_kg = SKILL_SCRIPTS / "build_kg.py"
+    build = SKILL_SCRIPTS / "build_equipment_list.py"
+    if not run_auto.exists() or not build_kg.exists() or not build.exists():
         raise HTTPException(status_code=500, detail="Pipeline scripts missing.")
 
-    slug = _safe_slug(job_name or Path(file.filename).stem)
-    work = WORK_ROOT / slug
+    slug = _safe_slug(job_name or Path(filename).stem)
+    # One folder per upload so a second file with the same name cannot wipe a running job.
+    work = WORK_ROOT / job_id
+    if work.exists():
+        shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True, exist_ok=True)
     (work / "extract").mkdir(exist_ok=True)
 
-    pdf_path = work / Path(file.filename).name
-    pdf_path.write_bytes(await file.read())
+    pdf_path = work / Path(filename).name
+    pdf_path.write_bytes(pdf_bytes)
 
-    out_xlsx = OUTPUTS / f"{slug}_Equipment_List.xlsx"
+    out_xlsx = OUTPUTS / f"{slug}_{job_id[:8]}_Equipment_List.xlsx"
+    if out_xlsx.exists():
+        out_xlsx.unlink()
+
+    _phase(job_id, "Rendering the PDF and reading the HMB tables.")
+    # Extract only. No Excel here — the agent must not be the thing that fills cells,
+    # and this step does not write the workbook either.
     cmd = [
         sys.executable,
         str(run_auto),
         str(pdf_path),
         "--work",
         str(work),
-        "--out",
-        str(out_xlsx),
         "--long-edge",
-        "3000",
+        "3600",
+        "--jpeg-quality",
+        "93",
         "--format",
         "jpeg",
-        # Keep overview rasters so tag OCR can run on image-only PFDs.
-        "--incremental-excel",
+        "--skip-kg",
     ]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        proc = await asyncio.to_thread(_run_cmd, cmd)
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     log = ((proc.stdout or "") + (proc.stderr or "")).strip()
-    ready = (work / "extract" / "pfd_equipment.json").exists() or (
-        work / "kg" / "graph.json"
+    ready = (work / "extract" / "pages_index.json").exists() or (
+        work / "extract" / "pfd_equipment.json"
     ).exists()
     if proc.returncode != 0 and not ready:
         raise HTTPException(
@@ -147,24 +265,119 @@ async def generate(
             detail=(log[-2500:] if log else "PFD extract failed"),
         )
 
-    # Rebuild Excel if missing
-    if not out_xlsx.exists():
-        build = SKILL_SCRIPTS / "build_equipment_list.py"
-        proc2 = subprocess.run(
-            [sys.executable, str(build), str(work), "--out", str(out_xlsx)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if proc2.returncode != 0 or not out_xlsx.exists():
-            msg = ((proc2.stdout or "") + (proc2.stderr or "")).strip()
-            raise HTTPException(
-                status_code=500,
-                detail=(msg[-2500:] if msg else "Excel build failed"),
+    def _waiting() -> None:
+        _phase(job_id, "Waiting for the Cursor agent. Another drawing is being read.")
+
+    _phase(
+        job_id,
+        "Cursor agent is reading tags and stream diamonds on your current plan.",
+    )
+    try:
+        async with agent_lock(WORK_ROOT, _waiting):
+            _phase(
+                job_id,
+                "Cursor agent is reading tags and stream diamonds on your current plan.",
             )
+            agent_text = await fill_equipment_json(work)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    log = (log + "\n" + (agent_text or "")).strip()
+
+    _phase(job_id, "Building the equipment list Excel from the agent's JSON.")
+    kg_proc = await asyncio.to_thread(
+        _run_cmd,
+        [
+            sys.executable,
+            str(build_kg),
+            str(work),
+            "--plant-id",
+            slug,
+            "--source-file",
+            str(pdf_path),
+        ],
+    )
+    log = (log + "\n" + ((kg_proc.stdout or "") + (kg_proc.stderr or "")).strip()).strip()
+    if kg_proc.returncode != 0 or not (work / "kg" / "graph.json").exists():
+        msg = ((kg_proc.stdout or "") + (kg_proc.stderr or "")).strip()
+        raise HTTPException(
+            status_code=500,
+            detail=(msg[-2500:] if msg else "Knowledge graph build failed"),
+        )
+
+    proc2 = await asyncio.to_thread(
+        _run_cmd,
+        [
+            sys.executable,
+            str(build),
+            str(work),
+            "--out",
+            str(out_xlsx),
+            "--system-purpose",
+        ],
+    )
+    log = (log + "\n" + ((proc2.stdout or "") + (proc2.stderr or "")).strip()).strip()
+    if proc2.returncode != 0 or not out_xlsx.exists():
+        msg = ((proc2.stdout or "") + (proc2.stderr or "")).strip()
+        raise HTTPException(
+            status_code=500,
+            detail=(msg[-2500:] if msg else "Excel build failed"),
+        )
 
     rows, stats = _preview_from_work(work)
     excel_b64 = base64.b64encode(out_xlsx.read_bytes()).decode("ascii")
+
+    # Confirm System Purpose + design params made it into the file the user downloads
+    sheets: list[str] = []
+    design_filled = 0
+    try:
+        from openpyxl import load_workbook
+
+        wb = load_workbook(out_xlsx, read_only=True, data_only=True)
+        sheets = list(wb.sheetnames)
+        equip_sheets = [
+            s
+            for s in wb.sheetnames
+            if s == "Equip List" or s.startswith("Page") or s.endswith("Equip List")
+        ] or [wb.sheetnames[0]]
+        for sheet_name in equip_sheets:
+            equip = wb[sheet_name]
+            header_row = None
+            headers: list[str] = []
+            for i, row in enumerate(
+                equip.iter_rows(min_row=1, max_row=15, values_only=True), start=1
+            ):
+                vals = [str(c or "") for c in row]
+                if any("Operating Pressure" in v or "Capacity" in v for v in vals):
+                    header_row, headers = i, vals
+                    break
+            if not header_row or not headers:
+                continue
+            op_i = next(
+                (i for i, h in enumerate(headers) if "Operating Pressure" in h), None
+            )
+            ot_i = next(
+                (i for i, h in enumerate(headers) if "Operating Temperature" in h), None
+            )
+            duty_i = next(
+                (i for i, h in enumerate(headers) if "Duty" in h or "Exchanger" in h),
+                None,
+            )
+            cap_i = next((i for i, h in enumerate(headers) if "Capacity" in h), None)
+            for r in equip.iter_rows(
+                min_row=header_row + 1, max_row=header_row + 120, values_only=True
+            ):
+                if not any(r):
+                    continue
+                if (
+                    (op_i is not None and r[op_i] not in (None, ""))
+                    or (ot_i is not None and r[ot_i] not in (None, ""))
+                    or (duty_i is not None and r[duty_i] not in (None, ""))
+                    or (cap_i is not None and r[cap_i] not in (None, ""))
+                ):
+                    design_filled += 1
+        wb.close()
+    except Exception:  # noqa: BLE001
+        pass
 
     warning = None
     if not rows:
@@ -173,15 +386,29 @@ async def generate(
             "Scanned/image-only drawings may need a clearer legend, "
             "or a drawing with a text layer (like PFD-2)."
         )
+    elif "System Purpose" not in sheets:
+        warning = (
+            (warning + " " if warning else "")
+            + "System Purpose sheet was not added — check pipeline logs."
+        ).strip()
+    elif design_filled == 0:
+        warning = (
+            (warning + " " if warning else "")
+            + "Equipment tags found, but Cap/Duty/Op columns are blank — "
+            "HMB numbers were not recovered for this drawing."
+        ).strip()
 
     return {
         "job": slug,
-        "source_name": file.filename,
+        "source_name": filename,
         "page_count": int(stats.get("page_count") or 1),
         "node_count": int(stats.get("node_count") or 0),
         "rows": rows,
         "excel_filename": out_xlsx.name,
         "excel_base64": excel_b64,
+        "excel_sheets": sheets,
+        "design_rows_filled": design_filled,
+        "has_system_purpose": "System Purpose" in sheets,
         "warning": warning,
-        "log_tail": log[-2000:] if log else "",
+        "log_tail": log[-2500:] if log else "",
     }

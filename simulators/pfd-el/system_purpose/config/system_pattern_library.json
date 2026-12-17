@@ -1,0 +1,146 @@
+{
+  "schema_version": "system-purpose-pattern-library-1.1",
+  "description": "Process-system signatures with required/optional signals. Highest score wins; below threshold → unconfirmed. Signal ids: see signal_catalog.json.",
+  "match_threshold": 0.55,
+  "messages": {
+    "confirmed": "System type: {display}",
+    "unconfirmed": "System type not confirmed",
+    "unconfirmed_summary_fallback": "General process system; specialized type could not be confirmed from signals."
+  },
+  "patterns": [
+    {
+      "id": "fuel_gas_system",
+      "name": "Fuel gas system",
+      "generic_summary": "Gas treating / delivery system with letdown and conditioning toward fuel-gas users.",
+      "required": [
+        {"signal": "pressure_trend_decreasing", "weight": 2.0, "note": "Pressure letdown occurs"},
+        {"signal": "has_ko_drum", "weight": 3.0, "note": "KO drum is present"}
+      ],
+      "optional": [
+        {"signal": "last_equipment_is_heater", "weight": 2.0, "note": "Last equipment is a heater"},
+        {"signal": "has_heater", "weight": 1.0},
+        {"signal": "name_keyword:fuel gas", "weight": 3.0},
+        {"signal": "product_service_keyword:fuel", "weight": 2.0},
+        {"signal": "product_service_keyword:user", "weight": 1.5},
+        {"signal": "has_inferred_letdown", "weight": 1.5}
+      ]
+    },
+    {
+      "id": "compression_system",
+      "name": "Compression system",
+      "generic_summary": "Gas compression train (compressor with downstream cooling / scrubbing).",
+      "required": [
+        {"signal": "has_compressor", "weight": 3.0}
+      ],
+      "optional": [
+        {"signal": "has_cooler_or_cooling_exchanger", "weight": 2.0, "note": "cooler"},
+        {"signal": "has_ko_drum", "weight": 2.0, "note": "scrubber / KO"},
+        {"signal": "name_keyword:scrubber", "weight": 1.5},
+        {"signal": "name_keyword:compressor", "weight": 1.0},
+        {"signal": "pressure_trend_increasing_on_compressor_path", "weight": 2.0}
+      ]
+    },
+    {
+      "id": "pump_around_liquid_transfer",
+      "name": "Pump-around / liquid transfer",
+      "generic_summary": "Liquid movement system with pump, vessel inventory, and heat exchange.",
+      "required": [
+        {"signal": "has_pump", "weight": 3.0}
+      ],
+      "optional": [
+        {"signal": "has_vessel_or_ko_drum", "weight": 2.0},
+        {"signal": "has_exchanger", "weight": 2.0},
+        {"signal": "name_keyword:pump", "weight": 1.0},
+        {"signal": "liquid_phase_present", "weight": 1.5}
+      ]
+    },
+    {
+      "id": "separation_system",
+      "name": "Separation system",
+      "generic_summary": "Separation / stabilization train (separator with heating and stabiliser duty).",
+      "required": [
+        {"signal": "has_separator_or_ko_drum", "weight": 3.0}
+      ],
+      "optional": [
+        {"signal": "has_heater", "weight": 2.0},
+        {"signal": "name_keyword:stabilis", "weight": 2.0},
+        {"signal": "name_keyword:stabiliz", "weight": 2.0},
+        {"signal": "phase_split_observed", "weight": 2.0},
+        {"signal": "name_keyword:separator", "weight": 1.5}
+      ]
+    },
+    {
+      "id": "flare_system",
+      "name": "Flare system",
+      "generic_summary": "Flare / relief gas system with KO drum into a flare header.",
+      "required": [
+        {"signal": "has_ko_drum", "weight": 2.5},
+        {"signal": "name_keyword:flare", "weight": 3.0}
+      ],
+      "optional": [
+        {"signal": "product_service_keyword:flare", "weight": 2.0},
+        {"signal": "name_keyword:header", "weight": 1.0},
+        {"signal": "has_inferred_letdown", "weight": 1.0}
+      ]
+    },
+    {
+      "id": "cooling_water_utility",
+      "name": "Cooling water utility",
+      "generic_summary": "Cooling-water utility loop serving process exchangers.",
+      "required": [
+        {"signal": "name_keyword:cooling water", "weight": 2.0}
+      ],
+      "optional": [
+        {"signal": "name_keyword:cws", "weight": 2.0},
+        {"signal": "name_keyword:cwr", "weight": 2.0},
+        {"signal": "service_keyword:cws", "weight": 2.0},
+        {"signal": "service_keyword:cwr", "weight": 2.0},
+        {"signal": "has_exchanger", "weight": 1.0},
+        {"signal": "liquid_phase_present", "weight": 1.0}
+      ]
+    },
+    {
+      "id": "glycol_utility",
+      "name": "Glycol utility",
+      "generic_summary": "Glycol circulation / regeneration utility system.",
+      "required": [
+        {"signal": "name_keyword:glycol", "weight": 3.0}
+      ],
+      "optional": [
+        {"signal": "has_exchanger", "weight": 1.0},
+        {"signal": "has_pump", "weight": 1.5},
+        {"signal": "has_vessel_or_ko_drum", "weight": 1.0},
+        {"signal": "service_keyword:glycol", "weight": 2.0}
+      ]
+    },
+    {
+      "id": "reaction_reforming_system",
+      "name": "Reaction / reforming system",
+      "generic_summary": "Reaction system with feed/product heat recovery and product cooling.",
+      "required": [
+        {"signal": "has_reactor", "weight": 3.0}
+      ],
+      "optional": [
+        {"signal": "has_heat_recovery_exchanger", "weight": 2.5},
+        {"signal": "has_cooler_or_cooling_exchanger", "weight": 2.0},
+        {"signal": "has_filter", "weight": 1.0},
+        {"signal": "name_keyword:reform", "weight": 2.5},
+        {"signal": "name_keyword:reactor", "weight": 1.0},
+        {"signal": "drawing_keyword:reform", "weight": 2.0}
+      ]
+    },
+    {
+      "id": "generic_process_system",
+      "name": "Generic process system",
+      "generic_summary": "General process system; no strong specialized signature matched.",
+      "required": [],
+      "optional": [
+        {"signal": "has_exchanger", "weight": 0.5},
+        {"signal": "has_compressor", "weight": 0.5},
+        {"signal": "has_pump", "weight": 0.5},
+        {"signal": "has_reactor", "weight": 0.5}
+      ],
+      "is_fallback_only": true
+    }
+  ]
+}

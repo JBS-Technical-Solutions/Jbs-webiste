@@ -33,14 +33,20 @@ type ResultState = {
 };
 
 type GenerateApiResponse = {
-  job: string;
-  source_name: string;
-  page_count: number;
-  node_count: number;
-  rows: EquipRow[];
-  excel_filename: string;
-  excel_base64: string;
+  job?: string;
+  job_id?: string;
+  status?: string;
+  source_name?: string;
+  page_count?: number;
+  node_count?: number;
+  rows?: EquipRow[];
+  excel_filename?: string;
+  excel_base64?: string;
+  excel_sheets?: string[];
+  design_rows_filled?: number;
+  has_system_purpose?: boolean;
   warning?: string | null;
+  phase?: string;
   detail?: string | { msg?: string }[];
 };
 
@@ -57,7 +63,7 @@ function formatApiDetail(detail: GenerateApiResponse["detail"]): string {
 
 const STEPS = [
   { n: "01", title: "Upload", text: "Drop your PFD PDF — multi-page drawings supported." },
-  { n: "02", title: "Extract", text: "Tags, stream diamonds, and HMB build the knowledge graph." },
+  { n: "02", title: "Extract", text: "A Cursor agent reads tags and stream diamonds. The Excel is built from that JSON." },
   { n: "03", title: "Download", text: "Preview the table, then take the Excel sheet." },
 ] as const;
 
@@ -76,6 +82,35 @@ const TABLE_COLS: { key: keyof EquipRow; label: string; narrow?: boolean }[] = [
 function fmt(v: string | number | null | undefined) {
   if (v == null || v === "") return "—";
   return String(v);
+}
+
+async function pollJob(
+  jobId: string,
+  onPhase: (message: string) => void,
+): Promise<GenerateApiResponse> {
+  const started = Date.now();
+  const limitMs = 40 * 60 * 1000;
+  while (Date.now() - started < limitMs) {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    const mins = Math.max(1, Math.round((Date.now() - started) / 60000));
+    const res = await fetch(`/api/pfd-el/jobs/${jobId}`, { cache: "no-store" });
+    const data = (await res.json().catch(() => ({}))) as GenerateApiResponse;
+    onPhase(
+      data.phase
+        ? `${data.phase} (${mins} min — keep this tab open.)`
+        : `Reading the PFD (${mins} min). Keep this tab open.`,
+    );
+    if (!res.ok) {
+      throw new Error(formatApiDetail(data.detail) || `Generate failed (${res.status})`);
+    }
+    if (data.status === "error") {
+      throw new Error(formatApiDetail(data.detail) || "PFD extract failed");
+    }
+    if (data.status === "done") return data;
+  }
+  throw new Error(
+    "PFD extract is still running after 40 minutes. Try again with fewer pages.",
+  );
 }
 
 function excelHrefFromBase64(b64: string) {
@@ -148,9 +183,12 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
         method: "POST",
         body,
       });
-      const data = (await res.json().catch(() => ({}))) as GenerateApiResponse;
+      let data = (await res.json().catch(() => ({}))) as GenerateApiResponse;
       if (!res.ok) {
         throw new Error(formatApiDetail(data.detail) || `Generate failed (${res.status})`);
+      }
+      if (data.job_id && data.status === "running" && !data.excel_base64) {
+        data = await pollJob(data.job_id, setPhase);
       }
       if (!data.excel_base64) {
         throw new Error(
@@ -170,7 +208,15 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
         excelHref,
         excelName: data.excel_filename || `${data.job || "equipment"}_Equipment_List.xlsx`,
       });
-      if (data.warning) setError(data.warning);
+      const notes: string[] = [];
+      if (data.warning) notes.push(data.warning);
+      if (data.has_system_purpose === false) {
+        notes.push("System Purpose sheet missing from Excel.");
+      }
+      if (typeof data.design_rows_filled === "number" && data.design_rows_filled === 0) {
+        notes.push("Design parameters (Cap/Duty/Op) are blank for this drawing.");
+      }
+      if (notes.length) setError(notes.join(" "));
       setPhase(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -187,16 +233,17 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
     setError(null);
     setResult(null);
     clearExcelUrl();
-    setPhase("Loading sample PFD-2 result…");
+    setPhase("Loading sample result…");
     try {
       setResult({
         job: demo.job,
         page_count: demo.page_count,
         node_count: demo.node_count,
         rows: demo.rows as EquipRow[],
-        sourceName: "PFD-2 sample drawing",
-        excelHref: "/pfd-el/PFD-2_Equipment_List.xlsx",
-        excelName: "PFD-2_Equipment_List.xlsx",
+        sourceName: "Sample PFD (Area 300 condensation)",
+        // cache-bust so browsers don't keep a broken/empty prior download
+        excelHref: `/pfd-el/PFD-2_Equipment_List.xlsx?v=${Date.now()}`,
+        excelName: "Sample_PFD_Equipment_List.xlsx",
       });
       setPhase(null);
     } finally {

@@ -179,19 +179,28 @@ async def legend_column_names(overview: Path) -> dict[str, str]:
         return {}
     img = Image.open(overview)
     w, h = img.size
-    # Top band — slightly taller to catch stacked multi-line names.
-    legend = img.crop((0, int(h * 0.008), w, int(h * 0.14)))
+    # Top band — taller crop so multi-line stacked names are not cut mid-word.
+    legend = img.crop((0, int(h * 0.005), w, int(h * 0.16)))
     if legend.mode != "RGB":
         legend = legend.convert("RGB")
-    legend = ImageEnhance.Contrast(legend).enhance(1.7)
+    legend = ImageEnhance.Contrast(legend).enhance(1.85)
 
-    scale = 2
+    # Keep more width — aggressive downscale was truncating legend names.
+    max_w = 3600
+    if legend.width > max_w:
+        scale = max_w / float(legend.width)
+        legend = legend.resize(
+            (max_w, max(1, int(legend.height * scale))),
+            Image.Resampling.LANCZOS,
+        )
+    up = 2.0 if legend.width < 1800 else 1.6
     big = legend.resize(
-        (legend.width * scale, legend.height * scale), Image.Resampling.LANCZOS
+        (max(1, int(legend.width * up)), max(1, int(legend.height * up))),
+        Image.Resampling.LANCZOS,
     )
     words_big = await ocr_words(big)
     words = [
-        (t, x // scale, y // scale, max(1, ww // scale), max(1, hh // scale))
+        (t, int(x / up), int(y / up), max(1, int(ww / up)), max(1, int(hh / up)))
         for t, x, y, ww, hh in words_big
     ]
     if not words:
@@ -200,9 +209,10 @@ async def legend_column_names(overview: Path) -> dict[str, str]:
     tag_ys = [y for text, _x, y, _w, _h in words if _word_as_tag(text)]
     if tag_ys:
         roof = min(tag_ys)
-        words = [word for word in words if word[2] <= roof + 120]
+        # Allow more vertical room under the tag for 3–4 line names.
+        words = [word for word in words if word[2] <= roof + 160]
 
-    touch = max(14, int(24 * legend.width / 4500))
+    touch = max(12, int(20 * legend.width / 4500))
     columns = _legend_columns(words, touch=touch)
     names: dict[str, str] = {}
     for col in columns:

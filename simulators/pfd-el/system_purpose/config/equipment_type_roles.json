@@ -1,0 +1,49 @@
+{
+  "schema_version": "system-purpose-type-roles-1.1",
+  "description": "Base process role by equipment type (English). Types not listed → unknown (flag for later).",
+  "roles": {
+    "heater": {
+      "base_role": "Raises stream temperature by adding heat.",
+      "short": "increases temperature",
+      "aliases": ["fired heater", "electric heater", "heater", "preheater"]
+    },
+    "exchanger": {
+      "base_role": "Transfers heat between two (or more) streams without mixing them.",
+      "short": "transfers heat between two streams",
+      "aliases": [
+        "heat exchanger",
+        "hex",
+        "exchanger"
+      ]
+    },
+    "ko_drum": {
+      "base_role": "Separates liquid from gas (knock-out drum).",
+      "short": "separates liquid from gas",
+      "aliases": [
+        "ko drum",
+        "ko_drum",
+        "knockout",
+        "knockout drum",
+        "knock-out drum",
+        "knock out drum",
+        "vessel",
+        "drum"
+      ]
+    },
+    "pump": {
+      "base_role": "Raises liquid pressure / transfers liquid.",
+      "short": "raises liquid pressure",
+      "aliases": ["pump"]
+    },
+    "compressor": {
+      "base_role": "Raises gas pressure.",
+      "short": "raises gas pressure",
+      "aliases": ["compressor"]
+    }
+  },
+  "unknown": {
+    "base_role": "unknown",
+    "short": "unknown",
+    "note": "Type not in rules table — flag for later review."
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "schema_version": "system-purpose-sentence-templates-1.3",
+  "description": "Per-pattern sentence templates (English only). Overall purpose and process summary are qualitative — no measured figures. Inputs/outputs/calculated numbers carry HMB values separately. Process summary uses one professional sentence per equipment item.",
+  "defaults": {
+    "equipment_sentence": "The process stream enters {tag}, which {role}.",
+    "outcome_sentence": "{outcome}",
+    "arrival_sentence": "The process stream enters {tag}.",
+    "role_sentence": "{tag} {role}.",
+    "input_line": "Input stream {stream_id}: {p_barg} barg, {t_C} °C, flow {flow_kg_hr} kg/h{service_suffix}.",
+    "output_line": "Output stream {stream_id}: {p_barg} barg, {t_C} °C, flow {flow_kg_hr} kg/h{service_suffix}.",
+    "overall": "The {system_name} {main_goal}. Feed is received, conditioned through the process train, and delivered to {destination}."
+  },
+  "optional_line_library": [
+    {
+      "id": "redundancy_standby",
+      "condition": "has_redundancy",
+      "template": "{tag} is configured as {redundancy}, so standby capacity is available."
+    },
+    {
+      "id": "liquid_side_stream",
+      "condition": "has_liquid_side_stream",
+      "template": "Liquid from stream {side_stream} is routed to {destination}."
+    },
+    {
+      "id": "inferred_letdown",
+      "condition": "has_inferred_letdown",
+      "template": "Inferred (not confirmed): a probable valve or letdown lies between streams {from_stream} and {to_stream} (ΔP {delta_P_bar} bar)."
+    },
+    {
+      "id": "unknown_equipment_role",
+      "condition": "has_unknown_role",
+      "template": "The process role for {tag} could not be confirmed and is flagged under Assumptions."
+    }
+  ],
+  "patterns": {
+    "fuel_gas_system": {
+      "main_goal": "conditions fuel gas for delivery to users",
+      "default_destination": "fuel gas users",
+      "overall": "The {system_name} {main_goal}. Feed gas is received, treated and heated as required, then delivered to {destination}.",
+      "process_summary": {
+        "equipment_sentence": "Fuel gas enters {tag}, which {role}.",
+        "outcome_sentence": "{outcome}"
+      },
+      "optional_line_ids": ["redundancy_standby", "liquid_side_stream", "inferred_letdown", "unknown_equipment_role"]
+    },
+    "compression_system": {
+      "main_goal": "raises gas pressure to the required delivery / process pressure",
+      "default_destination": "downstream consumers",
+      "overall": "The {system_name} {main_goal}. Gas is compressed and conditioned, then sent to {destination}.",
+      "process_summary": {
+        "equipment_sentence": "Process gas enters {tag}, which {role}.",
+        "outcome_sentence": "{outcome}"
+      },
+      "optional_line_ids": ["redundancy_standby", "liquid_side_stream", "inferred_letdown", "unknown_equipment_role"]
+    },
+    "pump_around_liquid_transfer": {
+      "main_goal": "transfers / circulates liquid",
+      "default_destination": "downstream liquid users",
+      "overall": "The {system_name} {main_goal}. Liquid is moved through the train and delivered to {destination}.",
+      "process_summary": {
+        "equipment_sentence": "Liquid enters {tag}, which {role}.",
+        "outcome_sentence": "{outcome}"
+      },
+      "optional_line_ids": ["redundancy_standby", "liquid_side_stream", "unknown_equipment_role"]
+    },
+    "separation_system": {
+      "main_goal": "separates phases and stabilizes the product",
+      "default_destination": "the stabilised product destination",
+      "overall": "The {system_name} {main_goal}. Feed is separated and conditioned, then the product is sent to {destination}.",
+      "process_summary": {
+        "equipment_sentence": "Feed enters {tag}, which {role}.",
+        "outcome_sentence": "{outcome}"
+      },
+      "optional_line_ids": ["redundancy_standby", "liquid_side_stream", "inferred_letdown", "unknown_equipment_role"]
+    },
+    "flare_system": {
+      "main_goal": "routes relief / waste gas to the flare header for safe disposal",
+      "default_destination": "flare",
+      "overall": "The {system_name} {main_goal}. Relief or waste gas is collected, conditioned as needed, and sent to {destination}.",
+      "process_summary": {
+        "equipment_sentence": "Relief gas enters {tag}, which {role}.",
+        "outcome_sentence": "{outcome}"
+      },
+      "optional_line_ids": ["liquid_side_stream", "inferred_letdown", "unknown_equipment_role"]
+    },
+    "cooling_water_utility": {
+      "main_goal": "circulates cooling water to remove process duty",
+      "default_destination": "the cooling water return",
+      "overall": "The {system_name} {main_goal}. Cooling water is circulated through the exchangers and returned to {destination}.",
+      "process_summary": {
+        "equipment_sentence": "Cooling water enters {tag}, which {role}.",
+        "outcome_sentence": "{outcome}"
+      },
+      "optional_line_ids": ["redundancy_standby", "unknown_equipment_role"]
+    },
+    "glycol_utility": {
+      "main_goal": "supports dehydration / heat transfer through a glycol loop",
+      "default_destination": "the glycol return / contactor",
+      "overall": "The {system_name} {main_goal}. Glycol is circulated through the loop and returned to {destination}.",
+      "process_summary": {
+        "equipment_sentence": "Glycol enters {tag}, which {role}.",
+        "outcome_sentence": "{outcome}"
+      },
+      "optional_line_ids": ["redundancy_standby", "liquid_side_stream", "unknown_equipment_role"]
+    },
+    "reaction_reforming_system": {
+      "main_goal": "reacts the feed to produce reformate / product",
+      "default_destination": "product / OSBL",
+      "overall": "The {system_name} {main_goal}. Feed is preheated, reacted, cooled, and delivered to {destination}.",
+      "process_summary": {
+        "equipment_sentence": "Process gas enters {tag}, which {role}.",
+        "outcome_sentence": "{outcome}"
+      },
+      "optional_line_ids": ["redundancy_standby", "liquid_side_stream", "inferred_letdown", "unknown_equipment_role"]
+    },
+    "generic_process_system": {
+      "main_goal": "conditions and routes process streams as shown on the drawing",
+      "default_destination": "the downstream destination",
+      "overall": "The {system_name} {main_goal}. Process streams are routed through the equipment train and delivered to {destination}.",
+      "process_summary": {
+        "equipment_sentence": "The process stream enters {tag}, which {role}.",
+        "outcome_sentence": "{outcome}"
+      },
+      "optional_line_ids": ["redundancy_standby", "liquid_side_stream", "inferred_letdown", "unknown_equipment_role"]
+    }
+  }
+}

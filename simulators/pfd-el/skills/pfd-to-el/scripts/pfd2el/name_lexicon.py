@@ -14,6 +14,8 @@ _OCR_TOKEN_FIXES: dict[str, str] = {
     "FRACTIONN": "FRACTION",
     "CONDENSOR": "CONDENSER",
     "ABSORBERABSORBER": "ABSORBER",
+    "ABSQRBER": "ABSORBER",
+    "ABSQRBERABSORBER": "ABSORBER",
     "OUENCH": "QUENCH",
     "QENCH": "QUENCH",
     "REGYCLE": "RECYCLE",
@@ -48,6 +50,8 @@ _OCR_TOKEN_FIXES: dict[str, str] = {
     "CHILLFR": "CHILLER",
     "CHILIER": "CHILLER",
     "FILTERS": "FILTER",
+    "EILTER": "FILTER",
+    "EILTERS": "FILTER",
     "PUMPI": "PUMP",
     "COMPRESSQR": "COMPRESSOR",
     "REACTQR": "REACTOR",
@@ -61,6 +65,20 @@ _OCR_TOKEN_FIXES: dict[str, str] = {
     "QUENCHRECYCLE": "QUENCH RECYCLE",
     "RECYCLEPUMP": "RECYCLE PUMP",
     "CIRCULATIONSURGE": "CIRCULATION SURGE",
+    "ELUIDIZING": "FLUIDIZING",
+    "ELUIDIZINGGAS": "FLUIDIZING GAS",
+    "FLUlDIZING": "FLUIDIZING",
+    "LQADERS": "LOADERS",
+    "LOADFRS": "LOADERS",
+    "HQPPER": "HOPPER",
+    "H0PPER": "HOPPER",
+    "EEED": "FEED",
+    "COQLER": "COOLER",
+    "COOLFR": "COOLER",
+    "CONVEYQR": "CONVEYOR",
+    "BQT": "BOT",
+    "FLUEGAS": "FLUE GAS",
+    "CROSSFLOW": "CROSS FLOW",
 }
 
 # Process vocabulary for glued-token splitting (longest-first match).
@@ -261,6 +279,9 @@ def repair_legend_name(name: str | None) -> str | None:
     if not name or not str(name).strip():
         return None
     raw = str(name).upper().strip()
+    # Drop note callouts glued by OCR (NOTE1 / NOTES).
+    raw = re.sub(r"\bNOTES?\d*\b", " ", raw)
+    raw = re.sub(r"\s+", " ", raw).strip()
     if raw in _OCR_TOKEN_FIXES:
         raw = _OCR_TOKEN_FIXES[raw]
 
@@ -282,4 +303,7 @@ def repair_legend_name(name: str | None) -> str | None:
     if not cleaned:
         return None
     out = re.sub(r"\s+", " ", " ".join(cleaned)).strip(" -/,&")
+    # Legend plural for electrical reactors (OCR often drops the S).
+    if out == "ELECTRICAL REACTOR":
+        out = "ELECTRICAL REACTORS"
     return out or None

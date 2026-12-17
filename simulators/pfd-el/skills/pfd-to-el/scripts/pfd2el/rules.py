@@ -286,7 +286,7 @@ def _stream_phase(s: StreamData) -> str:
 
 
 def _fmt_gas_capacity(s: StreamData, *, allow_composition: bool) -> Optional[str]:
-    """Gas Cap stays in MMSCFD."""
+    """Gas Cap: prefer MMSCFD; fall back to printed mass kg/h when no std-vapor row."""
     mm = _flow_mmscfd_printed(s)
     if mm is not None:
         return f"{s.stream_id}:{mm:.4g} MMSCFD"
@@ -294,7 +294,9 @@ def _fmt_gas_capacity(s: StreamData, *, allow_composition: bool) -> Optional[str
         mm_c = capacity_mmscfd_from_components(_component_masses(s))
         if mm_c is not None:
             return f"{s.stream_id}:{mm_c:.10g} MMSCFD"
-    return None
+    # Many HMB sheets print vapour mass (lb/h) without Standard vapor / MMSCFD.
+    # Leaving Cap blank made late PFD Equip Lists look empty despite good HMB.
+    return _fmt_one_mass_kg_hr(s)
 
 
 def _fmt_liquid_or_solid_capacity(s: StreamData) -> Optional[str]:

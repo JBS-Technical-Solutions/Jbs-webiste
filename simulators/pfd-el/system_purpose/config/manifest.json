@@ -1,0 +1,69 @@
+{
+  "schema_version": "system-purpose-config-manifest-1.0",
+  "package_version": "1.4.0",
+  "description": "All System Purpose editable rules live under config/. Engine code only interprets these files — add a system type by editing JSON, not Python.",
+  "how_to_add_system_type": [
+    "1. Add a pattern object in system_pattern_library.json (required/optional signals + weights).",
+    "2. Add keyword entries in keyword_dictionary.json with pattern_bonuses for that pattern id.",
+    "3. Add sentence templates under patterns.<id> in sentence_templates.json.",
+    "4. If new equipment roles are needed, add rules in equipment_role_rules.json (and type_aliases if new type).",
+    "5. Bump package_version in this manifest and the schema_version of each changed file."
+  ],
+  "files": {
+    "equipment_role_rules": {
+      "path": "equipment_role_rules.json",
+      "purpose": "Type + delta conditions → refined equipment role text",
+      "edited_by": "process_engineer"
+    },
+    "equipment_type_roles": {
+      "path": "equipment_type_roles.json",
+      "purpose": "Base role by equipment type (Step 5 legacy)",
+      "edited_by": "process_engineer"
+    },
+    "system_pattern_library": {
+      "path": "system_pattern_library.json",
+      "purpose": "System-type patterns (required/optional signals, threshold)",
+      "edited_by": "process_engineer"
+    },
+    "keyword_dictionary": {
+      "path": "keyword_dictionary.json",
+      "purpose": "PFD text keywords → meaning + pattern bonus + display name",
+      "edited_by": "process_engineer"
+    },
+    "sentence_templates": {
+      "path": "sentence_templates.json",
+      "purpose": "Per-pattern overall / process / I-O sentence templates",
+      "edited_by": "process_engineer"
+    },
+    "number_sentence_templates": {
+      "path": "number_sentence_templates.json",
+      "purpose": "Templates for calculated number sentences (dP, dT, MMSCFD, liquid, redundancy)",
+      "edited_by": "process_engineer"
+    },
+    "confidence_rules": {
+      "path": "confidence_rules.json",
+      "purpose": "Confidence weights, level thresholds, soft overrides",
+      "edited_by": "process_engineer"
+    },
+    "signal_catalog": {
+      "path": "signal_catalog.json",
+      "purpose": "Documented signal ids usable in system_pattern_library",
+      "edited_by": "process_engineer"
+    },
+    "condition_catalog": {
+      "path": "condition_catalog.json",
+      "purpose": "Documented condition ids usable in equipment_role_rules",
+      "edited_by": "process_engineer"
+    },
+    "sheet_layout": {
+      "path": "sheet_layout.json",
+      "purpose": "System Purpose Excel sheet section titles and review note",
+      "edited_by": "process_engineer"
+    },
+    "validation_rules": {
+      "path": "validation_rules.json",
+      "purpose": "Which validation checks run and their assumption message templates",
+      "edited_by": "process_engineer"
+    }
+  }
+}

@@ -1,0 +1,725 @@
+{
+  "schema_version": "system-purpose-equipment-deltas-1.0",
+  "step": 4,
+  "generated_at": "2026-12-17T11:02:50.657662+00:00",
+  "source_joined": "C:\\Users\\krish\\JBS Tech\\Website\\P&ID to Knowledge Graph\\final hazop\\PFD to Knowledge Graph\\first-3-areas_Equipment_List(website).xlsx",
+  "method": "code_only_inlet_outlet_compare",
+  "pairing_rule": "Same-index fluid path: inlet_streams[i] → outlet_streams[i]. Exchanger: each i is a separate fluid path. Unequal nozzle counts → only min(n) pairs; leftovers listed unpaired. No LLM. Missing HMB → metric skipped. No round-off on deltas.",
+  "equipment_deltas": [
+    {
+      "tag": "C-101",
+      "name": "HOPPER FEEDER",
+      "type": "compressor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "C-102",
+      "name": "SCREENER FEEDER CONVEYOR",
+      "type": "compressor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "C-103",
+      "name": "RADIAL STACKER CONVEYOR",
+      "type": "compressor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "C-104",
+      "name": "DRYER FEED SCREW CONVEYOR",
+      "type": "compressor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "C-105",
+      "name": "BIOMASS FEED SCREW CONVEYOR",
+      "type": "compressor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "C-202",
+      "name": "FINES PURGE COOLER",
+      "type": "compressor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "D-301",
+      "name": "HEAVY FRACTION CONDENSER ABSORBER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "D-302",
+      "name": "LIGHT FRACTION CONDENSER ABSORBER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-201",
+      "name": "FLUIDIZING GAS HEATER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-208",
+      "name": "FLUE GAS HEAT RECOVERY",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-209",
+      "name": "AIR PREHEATER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-210B",
+      "name": "STEAM STRIPPER BOILER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-210C",
+      "name": "STEAM STRIPPER SUPERHEATER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-310",
+      "name": "PYROLYSIS VAPOR HEAT RECOVERY",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-312",
+      "name": "D-301 VAPOR HEAT RECOVERY",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-313",
+      "name": "D-301 VAPOR ACHE",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-314",
+      "name": "D-302 FEED COOLER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-315",
+      "name": "D-302 FEED/OVERHEAD HEAT EXCHANGER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-316",
+      "name": "D-302 LIQUID FEED CHILLER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-318",
+      "name": "D-301 BOTTOMS HEAT RECOVERY",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-320",
+      "name": "HEAVY FRACTION ACHE",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-326",
+      "name": "D-302 QUENCH CIRCULATION CHILLER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-366",
+      "name": "WGS FEED SUPERHEATER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-367",
+      "name": "WGS STEAM SUPERHEATER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-369",
+      "name": "PRE-WGS HEAT RECOVERY",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-372",
+      "name": "POST-WGS HEAT RECOVERY",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-373",
+      "name": "POST-WGS ACHE",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "H-374",
+      "name": "POST-WGS COOLER",
+      "type": "exchanger",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "K-101",
+      "name": "FLUE GAS BLOWER",
+      "type": "compressor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "K-201",
+      "name": "FLUIDIZING GAS RECYCLE COMPRESSOR",
+      "type": "compressor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "K-202",
+      "name": "COMBUSTOR AIR COMPRESSOR",
+      "type": "compressor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "K-390",
+      "name": "PSA COMPRESSOR MULTISTAGE",
+      "type": "compressor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "M-101",
+      "name": "HYDRAULIC TRUCK DUMP WITH SCALE",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "M-102",
+      "name": "HAMMERMILL",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "M-103",
+      "name": "FRONT END LOADERS",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "M-104",
+      "name": "CROSS FLOW PELLET DRYER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "M-385",
+      "name": "PSA",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "P-318",
+      "name": "D-301 BOTTOMS PUMP",
+      "type": "pump",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "P-323",
+      "name": "CIRCULATION FILTER CHARGE PUMP",
+      "type": "pump",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "P-329",
+      "name": "AQUEOUS FILTER CHARGE PUMP",
+      "type": "pump",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "P-331",
+      "name": "ORGANIC PRODUCT PUMP",
+      "type": "pump",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "P-332",
+      "name": "QUENCH RECYCLE PUMP",
+      "type": "pump",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "P-377",
+      "name": "COMPRESSOR CONDENSATE PUMP",
+      "type": "pump",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "R-201",
+      "name": "CATALYTIC FLUIDIZED BED REACTOR",
+      "type": "reactor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "R-202",
+      "name": "CHAR COMBUSTOR",
+      "type": "reactor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "R-202C",
+      "name": "CATALYST COOLER",
+      "type": "reactor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "R-365",
+      "name": "HIGH-TEMPERATURE WGS",
+      "type": "reactor",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-101",
+      "name": "MAGNETIC HEAD PULLEY",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-102",
+      "name": "VIBRATORY CONVEYOR",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-201",
+      "name": "PRIMARY CYCLONE",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-202",
+      "name": "SECONDARY CYCLONE",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-203",
+      "name": "CHAR COMBUSTOR PRIMARY CYCLONE",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-204",
+      "name": "CHAR COMBUSTOR SECONDARY CYCLONE",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-319",
+      "name": "D-301 BOTTOMS FILTER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-322",
+      "name": "D-302 BOTTOMS DECANTER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-324",
+      "name": "QUENCH CIRCULATION FILTER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-329",
+      "name": "AQUEOUS PHASE FILTER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-385",
+      "name": "PSA COMPRESSOR SUCTION KO",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "S-386",
+      "name": "PSA COMPR DISCH KO",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-101",
+      "name": "DUMP HOPPER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-102",
+      "name": "HAMMERMILL SURGE BIN",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-103",
+      "name": "DRYER FEED BIN",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-104",
+      "name": "DRIED BIOMASS HOPPER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-105",
+      "name": "LOCK HOPPER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-106",
+      "name": "FEED HOPPER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-201",
+      "name": "CATALYST STEAM STRIPPER",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-202",
+      "name": "DEPLETED CATALYST AND ASH STORAGE BIN",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-207",
+      "name": "CATALYST FEED BIN",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-328",
+      "name": "ORGANIC PRODUCT SURGE TANK",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-332",
+      "name": "D-301 CIRCULATION SURGE TANK",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    },
+    {
+      "tag": "T-377",
+      "name": "COMPRESSOR CONDENSATE TANK",
+      "type": "vessel",
+      "status": "no_stream_numbers",
+      "paths": [],
+      "unpaired_inlets": [],
+      "unpaired_outlets": [],
+      "summary": "No inlet/outlet stream diamonds — deltas left blank"
+    }
+  ],
+  "counts": {
+    "equipment": 71,
+    "with_paired_paths": 0,
+    "no_stream_numbers": 71
+  }
+}

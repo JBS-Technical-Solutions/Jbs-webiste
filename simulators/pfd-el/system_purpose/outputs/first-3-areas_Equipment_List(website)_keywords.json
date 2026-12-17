@@ -1,0 +1,885 @@
+{
+  "schema_version": "system-purpose-keywords-1.0",
+  "step": 8,
+  "generated_at": "2026-12-17T11:02:51.641992+00:00",
+  "drawing": {
+    "name": "first-3-areas",
+    "number": "PFD-61712-A101+PFD-p2+PFD-61712-A102+PFD-p4+PFD-61712-A201+PFD-p6+PFD-61712-A301+PFD-p8+PFD-61712-A302+PFD-p10+PFD-61712-A303+PFD-p12+PFD-61712-A304+PFD-p14",
+    "plant_name": "first-3-areas",
+    "title": "first-3-areas",
+    "source_file": "C:\\Users\\krish\\JBS Tech\\Website\\P&ID to Knowledge Graph\\final hazop\\PFD to Knowledge Graph\\first 3 areas.pdf"
+  },
+  "hits": [
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "C-101",
+      "excerpt": "HOPPER FEEDER"
+    },
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "C-102",
+      "excerpt": "SCREENER FEEDER CONVEYOR"
+    },
+    {
+      "keyword": "exhaust",
+      "matched_as": "scr",
+      "meaning": "downstream_disposal",
+      "label": "Exhaust / OSBL disposal",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "C-102",
+      "excerpt": "SCREENER FEEDER CONVEYOR"
+    },
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "C-104",
+      "excerpt": "DRYER FEED SCREW CONVEYOR"
+    },
+    {
+      "keyword": "exhaust",
+      "matched_as": "scr",
+      "meaning": "downstream_disposal",
+      "label": "Exhaust / OSBL disposal",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "C-104",
+      "excerpt": "DRYER FEED SCREW CONVEYOR"
+    },
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "C-105",
+      "excerpt": "BIOMASS FEED SCREW CONVEYOR"
+    },
+    {
+      "keyword": "exhaust",
+      "matched_as": "scr",
+      "meaning": "downstream_disposal",
+      "label": "Exhaust / OSBL disposal",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "C-105",
+      "excerpt": "BIOMASS FEED SCREW CONVEYOR"
+    },
+    {
+      "keyword": "cooler",
+      "matched_as": "cooler",
+      "meaning": "equipment_role",
+      "label": "Cooler / product cooler mentioned",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "compression_system": 1.0,
+        "reaction_reforming_system": 0.8
+      },
+      "source": "equipment_name",
+      "ref": "C-202",
+      "excerpt": "FINES PURGE COOLER"
+    },
+    {
+      "keyword": "heater",
+      "matched_as": "heater",
+      "meaning": "equipment_role",
+      "label": "Heater mentioned in title/name",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "fuel_gas_system": 1.0,
+        "separation_system": 0.8
+      },
+      "source": "equipment_name",
+      "ref": "H-201",
+      "excerpt": "FLUIDIZING GAS HEATER"
+    },
+    {
+      "keyword": "heater",
+      "matched_as": "heater",
+      "meaning": "equipment_role",
+      "label": "Heater mentioned in title/name",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "fuel_gas_system": 1.0,
+        "separation_system": 0.8
+      },
+      "source": "equipment_name",
+      "ref": "H-209",
+      "excerpt": "AIR PREHEATER"
+    },
+    {
+      "keyword": "heater",
+      "matched_as": "heater",
+      "meaning": "equipment_role",
+      "label": "Heater mentioned in title/name",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "fuel_gas_system": 1.0,
+        "separation_system": 0.8
+      },
+      "source": "equipment_name",
+      "ref": "H-210C",
+      "excerpt": "STEAM STRIPPER SUPERHEATER"
+    },
+    {
+      "keyword": "cooler",
+      "matched_as": "cooler",
+      "meaning": "equipment_role",
+      "label": "Cooler / product cooler mentioned",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "compression_system": 1.0,
+        "reaction_reforming_system": 0.8
+      },
+      "source": "equipment_name",
+      "ref": "H-314",
+      "excerpt": "D-302 FEED COOLER"
+    },
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "H-314",
+      "excerpt": "D-302 FEED COOLER"
+    },
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "H-315",
+      "excerpt": "D-302 FEED/OVERHEAD HEAT EXCHANGER"
+    },
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "H-316",
+      "excerpt": "D-302 LIQUID FEED CHILLER"
+    },
+    {
+      "keyword": "heater",
+      "matched_as": "heater",
+      "meaning": "equipment_role",
+      "label": "Heater mentioned in title/name",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "fuel_gas_system": 1.0,
+        "separation_system": 0.8
+      },
+      "source": "equipment_name",
+      "ref": "H-366",
+      "excerpt": "WGS FEED SUPERHEATER"
+    },
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "H-366",
+      "excerpt": "WGS FEED SUPERHEATER"
+    },
+    {
+      "keyword": "heater",
+      "matched_as": "heater",
+      "meaning": "equipment_role",
+      "label": "Heater mentioned in title/name",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "fuel_gas_system": 1.0,
+        "separation_system": 0.8
+      },
+      "source": "equipment_name",
+      "ref": "H-367",
+      "excerpt": "WGS STEAM SUPERHEATER"
+    },
+    {
+      "keyword": "cooler",
+      "matched_as": "cooler",
+      "meaning": "equipment_role",
+      "label": "Cooler / product cooler mentioned",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "compression_system": 1.0,
+        "reaction_reforming_system": 0.8
+      },
+      "source": "equipment_name",
+      "ref": "H-374",
+      "excerpt": "POST-WGS COOLER"
+    },
+    {
+      "keyword": "compressor",
+      "matched_as": "compressor",
+      "meaning": "equipment_role",
+      "label": "Compression mentioned",
+      "system_display_name": "Compression System",
+      "pattern_bonuses": {
+        "compression_system": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "K-201",
+      "excerpt": "FLUIDIZING GAS RECYCLE COMPRESSOR"
+    },
+    {
+      "keyword": "compressor",
+      "matched_as": "air compressor",
+      "meaning": "equipment_role",
+      "label": "Compression mentioned",
+      "system_display_name": "Compression System",
+      "pattern_bonuses": {
+        "compression_system": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "K-202",
+      "excerpt": "COMBUSTOR AIR COMPRESSOR"
+    },
+    {
+      "keyword": "compressor",
+      "matched_as": "compressor",
+      "meaning": "equipment_role",
+      "label": "Compression mentioned",
+      "system_display_name": "Compression System",
+      "pattern_bonuses": {
+        "compression_system": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "K-390",
+      "excerpt": "PSA COMPRESSOR MULTISTAGE"
+    },
+    {
+      "keyword": "pump",
+      "matched_as": "pump",
+      "meaning": "equipment_role",
+      "label": "Pump / liquid transfer cue",
+      "system_display_name": "Liquid Transfer System",
+      "pattern_bonuses": {
+        "pump_around_liquid_transfer": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "P-318",
+      "excerpt": "D-301 BOTTOMS PUMP"
+    },
+    {
+      "keyword": "pump",
+      "matched_as": "pump",
+      "meaning": "equipment_role",
+      "label": "Pump / liquid transfer cue",
+      "system_display_name": "Liquid Transfer System",
+      "pattern_bonuses": {
+        "pump_around_liquid_transfer": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "P-323",
+      "excerpt": "CIRCULATION FILTER CHARGE PUMP"
+    },
+    {
+      "keyword": "pump",
+      "matched_as": "pump",
+      "meaning": "equipment_role",
+      "label": "Pump / liquid transfer cue",
+      "system_display_name": "Liquid Transfer System",
+      "pattern_bonuses": {
+        "pump_around_liquid_transfer": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "P-329",
+      "excerpt": "AQUEOUS FILTER CHARGE PUMP"
+    },
+    {
+      "keyword": "product",
+      "matched_as": "product",
+      "meaning": "process_duty",
+      "label": "Product service cue",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.3,
+        "fuel_gas_system": 0.2
+      },
+      "source": "equipment_name",
+      "ref": "P-331",
+      "excerpt": "ORGANIC PRODUCT PUMP"
+    },
+    {
+      "keyword": "pump",
+      "matched_as": "pump",
+      "meaning": "equipment_role",
+      "label": "Pump / liquid transfer cue",
+      "system_display_name": "Liquid Transfer System",
+      "pattern_bonuses": {
+        "pump_around_liquid_transfer": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "P-331",
+      "excerpt": "ORGANIC PRODUCT PUMP"
+    },
+    {
+      "keyword": "pump",
+      "matched_as": "pump",
+      "meaning": "equipment_role",
+      "label": "Pump / liquid transfer cue",
+      "system_display_name": "Liquid Transfer System",
+      "pattern_bonuses": {
+        "pump_around_liquid_transfer": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "P-332",
+      "excerpt": "QUENCH RECYCLE PUMP"
+    },
+    {
+      "keyword": "compressor",
+      "matched_as": "compressor",
+      "meaning": "equipment_role",
+      "label": "Compression mentioned",
+      "system_display_name": "Compression System",
+      "pattern_bonuses": {
+        "compression_system": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "P-377",
+      "excerpt": "COMPRESSOR CONDENSATE PUMP"
+    },
+    {
+      "keyword": "pump",
+      "matched_as": "pump",
+      "meaning": "equipment_role",
+      "label": "Pump / liquid transfer cue",
+      "system_display_name": "Liquid Transfer System",
+      "pattern_bonuses": {
+        "pump_around_liquid_transfer": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "P-377",
+      "excerpt": "COMPRESSOR CONDENSATE PUMP"
+    },
+    {
+      "keyword": "reactor",
+      "matched_as": "reactor",
+      "meaning": "equipment_role",
+      "label": "Reactor mentioned",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 1.5
+      },
+      "source": "equipment_name",
+      "ref": "R-201",
+      "excerpt": "CATALYTIC FLUIDIZED BED REACTOR"
+    },
+    {
+      "keyword": "cooler",
+      "matched_as": "cooler",
+      "meaning": "equipment_role",
+      "label": "Cooler / product cooler mentioned",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "compression_system": 1.0,
+        "reaction_reforming_system": 0.8
+      },
+      "source": "equipment_name",
+      "ref": "R-202C",
+      "excerpt": "CATALYST COOLER"
+    },
+    {
+      "keyword": "compressor",
+      "matched_as": "compressor",
+      "meaning": "equipment_role",
+      "label": "Compression mentioned",
+      "system_display_name": "Compression System",
+      "pattern_bonuses": {
+        "compression_system": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "S-385",
+      "excerpt": "PSA COMPRESSOR SUCTION KO"
+    },
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "T-103",
+      "excerpt": "DRYER FEED BIN"
+    },
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "T-106",
+      "excerpt": "FEED HOPPER"
+    },
+    {
+      "keyword": "feed",
+      "matched_as": "feed",
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.5
+      },
+      "source": "equipment_name",
+      "ref": "T-207",
+      "excerpt": "CATALYST FEED BIN"
+    },
+    {
+      "keyword": "product",
+      "matched_as": "product",
+      "meaning": "process_duty",
+      "label": "Product service cue",
+      "system_display_name": null,
+      "pattern_bonuses": {
+        "reaction_reforming_system": 0.3,
+        "fuel_gas_system": 0.2
+      },
+      "source": "equipment_name",
+      "ref": "T-328",
+      "excerpt": "ORGANIC PRODUCT SURGE TANK"
+    },
+    {
+      "keyword": "compressor",
+      "matched_as": "compressor",
+      "meaning": "equipment_role",
+      "label": "Compression mentioned",
+      "system_display_name": "Compression System",
+      "pattern_bonuses": {
+        "compression_system": 2.0
+      },
+      "source": "equipment_name",
+      "ref": "T-377",
+      "excerpt": "COMPRESSOR CONDENSATE TANK"
+    }
+  ],
+  "meanings_present": [
+    "downstream_disposal",
+    "equipment_role",
+    "process_duty"
+  ],
+  "pattern_bonus_weights": {
+    "reaction_reforming_system": 3.6,
+    "compression_system": 3.0,
+    "pump_around_liquid_transfer": 2.0,
+    "fuel_gas_system": 1.2,
+    "separation_system": 0.8
+  },
+  "pattern_bonus_details": {
+    "reaction_reforming_system": [
+      {
+        "keyword": "feed",
+        "weight": 0.5,
+        "source": "equipment_name",
+        "ref": "C-101"
+      },
+      {
+        "keyword": "feed",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "C-102",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "exhaust",
+        "weight": 0.5,
+        "source": "equipment_name",
+        "ref": "C-102"
+      },
+      {
+        "keyword": "feed",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "C-104",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "exhaust",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "C-104",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "feed",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "C-105",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "exhaust",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "C-105",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "cooler",
+        "weight": 0.8,
+        "source": "equipment_name",
+        "ref": "C-202"
+      },
+      {
+        "keyword": "cooler",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-314",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "feed",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-314",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "feed",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-315",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "feed",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-316",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "feed",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-366",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "cooler",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-374",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "product",
+        "weight": 0.3,
+        "source": "equipment_name",
+        "ref": "P-331"
+      },
+      {
+        "keyword": "reactor",
+        "weight": 1.5,
+        "source": "equipment_name",
+        "ref": "R-201"
+      },
+      {
+        "keyword": "cooler",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "R-202C",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "feed",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "T-103",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "feed",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "T-106",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "feed",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "T-207",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "product",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "T-328",
+        "note": "duplicate_keyword_no_extra_bonus"
+      }
+    ],
+    "compression_system": [
+      {
+        "keyword": "cooler",
+        "weight": 1.0,
+        "source": "equipment_name",
+        "ref": "C-202"
+      },
+      {
+        "keyword": "cooler",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-314",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "cooler",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-374",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "compressor",
+        "weight": 2.0,
+        "source": "equipment_name",
+        "ref": "K-201"
+      },
+      {
+        "keyword": "compressor",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "K-202",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "compressor",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "K-390",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "compressor",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "P-377",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "cooler",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "R-202C",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "compressor",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "S-385",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "compressor",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "T-377",
+        "note": "duplicate_keyword_no_extra_bonus"
+      }
+    ],
+    "fuel_gas_system": [
+      {
+        "keyword": "heater",
+        "weight": 1.0,
+        "source": "equipment_name",
+        "ref": "H-201"
+      },
+      {
+        "keyword": "heater",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-209",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "heater",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-210C",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "heater",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-366",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "heater",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-367",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "product",
+        "weight": 0.2,
+        "source": "equipment_name",
+        "ref": "P-331"
+      },
+      {
+        "keyword": "product",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "T-328",
+        "note": "duplicate_keyword_no_extra_bonus"
+      }
+    ],
+    "separation_system": [
+      {
+        "keyword": "heater",
+        "weight": 0.8,
+        "source": "equipment_name",
+        "ref": "H-201"
+      },
+      {
+        "keyword": "heater",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-209",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "heater",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-210C",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "heater",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-366",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "heater",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "H-367",
+        "note": "duplicate_keyword_no_extra_bonus"
+      }
+    ],
+    "pump_around_liquid_transfer": [
+      {
+        "keyword": "pump",
+        "weight": 2.0,
+        "source": "equipment_name",
+        "ref": "P-318"
+      },
+      {
+        "keyword": "pump",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "P-323",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "pump",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "P-329",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "pump",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "P-331",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "pump",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "P-332",
+        "note": "duplicate_keyword_no_extra_bonus"
+      },
+      {
+        "keyword": "pump",
+        "weight": 0.0,
+        "source": "equipment_name",
+        "ref": "P-377",
+        "note": "duplicate_keyword_no_extra_bonus"
+      }
+    ]
+  },
+  "suggested_system_display_name": "Compression System",
+  "name_votes": {
+    "Compression System": 6.0,
+    "Liquid Transfer System": 6.0
+  },
+  "counts": {
+    "hits": 38,
+    "unique_keywords": 8,
+    "patterns_with_bonus": 5
+  }
+}

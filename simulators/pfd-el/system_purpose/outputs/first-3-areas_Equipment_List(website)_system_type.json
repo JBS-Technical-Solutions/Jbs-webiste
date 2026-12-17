@@ -1,0 +1,217 @@
+{
+  "schema_version": "system-purpose-system-type-1.0",
+  "step": 7,
+  "drawing": {
+    "name": "first-3-areas",
+    "number": "PFD-61712-A101+PFD-p2+PFD-61712-A102+PFD-p4+PFD-61712-A201+PFD-p6+PFD-61712-A301+PFD-p8+PFD-61712-A302+PFD-p10+PFD-61712-A303+PFD-p12+PFD-61712-A304+PFD-p14",
+    "plant_name": "first-3-areas",
+    "title": "first-3-areas",
+    "source_file": "C:\\Users\\krish\\JBS Tech\\Website\\P&ID to Knowledge Graph\\final hazop\\PFD to Knowledge Graph\\first 3 areas.pdf"
+  },
+  "match": {
+    "confirmed": true,
+    "message": "System type: Compression System",
+    "system_type_id": "pump_around_liquid_transfer",
+    "system_type_name": "Pump-around / liquid transfer",
+    "system_display_name": "Compression System",
+    "score": 0.8695652173913043,
+    "summary": "Liquid movement system with pump, vessel inventory, and heat exchange.",
+    "winner": {
+      "pattern_id": "pump_around_liquid_transfer",
+      "pattern_name": "Pump-around / liquid transfer",
+      "generic_summary": "Liquid movement system with pump, vessel inventory, and heat exchange.",
+      "is_fallback_only": false,
+      "required_ok": true,
+      "status": "scored",
+      "earned_weight": 10.0,
+      "max_weight": 11.5,
+      "structural_earned": 8.0,
+      "structural_max": 9.5,
+      "keyword_bonus": 2.0,
+      "keyword_bonus_cap": 2.0,
+      "score": 0.8695652173913043,
+      "required_signals": [
+        {
+          "signal": "has_pump",
+          "weight": 3.0,
+          "hit": true,
+          "detail": "has_pump=yes",
+          "note": null,
+          "required": true
+        }
+      ],
+      "optional_signals": [
+        {
+          "signal": "has_vessel_or_ko_drum",
+          "weight": 2.0,
+          "hit": true,
+          "detail": "has_vessel_or_ko_drum=yes",
+          "note": null,
+          "required": false
+        },
+        {
+          "signal": "has_exchanger",
+          "weight": 2.0,
+          "hit": true,
+          "detail": "has_exchanger=yes",
+          "note": null,
+          "required": false
+        },
+        {
+          "signal": "name_keyword:pump",
+          "weight": 1.0,
+          "hit": true,
+          "detail": "name_keyword:pump=yes",
+          "note": null,
+          "required": false
+        },
+        {
+          "signal": "liquid_phase_present",
+          "weight": 1.5,
+          "hit": false,
+          "detail": "liquid_phase_present=no",
+          "note": null,
+          "required": false
+        }
+      ]
+    },
+    "keyword_suggested_name": "Compression System",
+    "threshold": 0.55,
+    "all_scores": [
+      {
+        "pattern_id": "pump_around_liquid_transfer",
+        "pattern_name": "Pump-around / liquid transfer",
+        "score": 0.8695652173913043,
+        "status": "scored",
+        "earned_weight": 10.0,
+        "max_weight": 11.5,
+        "keyword_bonus": 2.0,
+        "required_ok": true
+      },
+      {
+        "pattern_id": "compression_system",
+        "pattern_name": "Compression system",
+        "score": 0.6875,
+        "status": "scored",
+        "earned_weight": 11.0,
+        "max_weight": 16.0,
+        "keyword_bonus": 3.0,
+        "required_ok": true
+      },
+      {
+        "pattern_id": "reaction_reforming_system",
+        "pattern_name": "Reaction / reforming system",
+        "score": 0.4383561643835617,
+        "status": "scored",
+        "earned_weight": 9.6,
+        "max_weight": 21.9,
+        "keyword_bonus": 3.6,
+        "required_ok": true
+      },
+      {
+        "pattern_id": "separation_system",
+        "pattern_name": "Separation system",
+        "score": 0.34523809523809523,
+        "status": "scored",
+        "earned_weight": 5.8,
+        "max_weight": 16.8,
+        "keyword_bonus": 0.8,
+        "required_ok": true
+      },
+      {
+        "pattern_id": "fuel_gas_system",
+        "pattern_name": "Fuel gas system",
+        "score": 0.0,
+        "status": "disqualified_missing_required",
+        "earned_weight": 6.7,
+        "max_weight": 26.9,
+        "keyword_bonus": 1.2,
+        "required_ok": false
+      },
+      {
+        "pattern_id": "flare_system",
+        "pattern_name": "Flare system",
+        "score": 0.0,
+        "status": "disqualified_missing_required",
+        "earned_weight": 3.5,
+        "max_weight": 14.0,
+        "keyword_bonus": 0.0,
+        "required_ok": false
+      },
+      {
+        "pattern_id": "glycol_utility",
+        "pattern_name": "Glycol utility",
+        "score": 0.0,
+        "status": "disqualified_missing_required",
+        "earned_weight": 3.5,
+        "max_weight": 11.5,
+        "keyword_bonus": 0.0,
+        "required_ok": false
+      },
+      {
+        "pattern_id": "cooling_water_utility",
+        "pattern_name": "Cooling water utility",
+        "score": 0.0,
+        "status": "disqualified_missing_required",
+        "earned_weight": 1.0,
+        "max_weight": 14.5,
+        "keyword_bonus": 0.0,
+        "required_ok": false
+      }
+    ]
+  },
+  "config_versions": {
+    "package_version": "1.4.0",
+    "manifest_schema": "system-purpose-config-manifest-1.0",
+    "files": {
+      "equipment_role_rules": {
+        "schema_version": "system-purpose-role-rules-1.1",
+        "path": "config\\equipment_role_rules.json"
+      },
+      "equipment_type_roles": {
+        "schema_version": "system-purpose-type-roles-1.1",
+        "path": "config\\equipment_type_roles.json"
+      },
+      "system_pattern_library": {
+        "schema_version": "system-purpose-pattern-library-1.1",
+        "path": "config\\system_pattern_library.json"
+      },
+      "keyword_dictionary": {
+        "schema_version": "system-purpose-keyword-dict-1.0",
+        "path": "config\\keyword_dictionary.json"
+      },
+      "sentence_templates": {
+        "schema_version": "system-purpose-sentence-templates-1.3",
+        "path": "config\\sentence_templates.json"
+      },
+      "number_sentence_templates": {
+        "schema_version": "system-purpose-number-templates-1.2",
+        "path": "config\\number_sentence_templates.json"
+      },
+      "confidence_rules": {
+        "schema_version": "system-purpose-confidence-rules-1.0",
+        "path": "config\\confidence_rules.json"
+      },
+      "signal_catalog": {
+        "schema_version": "system-purpose-signal-catalog-1.0",
+        "path": "config\\signal_catalog.json"
+      },
+      "condition_catalog": {
+        "schema_version": "system-purpose-condition-catalog-1.0",
+        "path": "config\\condition_catalog.json"
+      },
+      "sheet_layout": {
+        "schema_version": "system-purpose-sheet-layout-1.1",
+        "path": "config\\sheet_layout.json"
+      },
+      "validation_rules": {
+        "schema_version": "system-purpose-validation-rules-1.1",
+        "path": "config\\validation_rules.json"
+      }
+    }
+  },
+  "signal_context": {
+    "main_flow_display": "",
+    "order_tags": []
+  }
+}

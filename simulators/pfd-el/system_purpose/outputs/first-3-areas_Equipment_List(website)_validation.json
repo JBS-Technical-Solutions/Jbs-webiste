@@ -1,0 +1,1969 @@
+{
+  "schema_version": "system-purpose-validation-1.0",
+  "step": 12,
+  "generated_at": "2026-12-17T11:02:55.728079+00:00",
+  "rules_schema_version": "system-purpose-validation-rules-1.1",
+  "passed": false,
+  "counts": {
+    "checks_ok": 293,
+    "checks_failed": 2,
+    "assumptions": 5
+  },
+  "failed_checks": [
+    {
+      "check": "section_not_empty",
+      "ok": false,
+      "section": "inputs",
+      "message": "Validation: section 'inputs' is empty."
+    },
+    {
+      "check": "section_not_empty",
+      "ok": false,
+      "section": "outputs",
+      "message": "Validation: section 'outputs' is empty."
+    }
+  ],
+  "findings": [
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "C-101",
+      "role": "raises the gas pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "C-102",
+      "role": "raises the gas pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "C-103",
+      "role": "raises the gas pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "C-104",
+      "role": "raises the gas pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "C-105",
+      "role": "raises the gas pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "C-202",
+      "role": "raises the gas pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "D-301",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "D-302",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-201",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-208",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-209",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-210B",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-210C",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-310",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-312",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-313",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-314",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-315",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-316",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-318",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-320",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-326",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-366",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-367",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-369",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-372",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-373",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "H-374",
+      "role": "transfers heat between two streams.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "K-101",
+      "role": "raises the gas pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "K-201",
+      "role": "raises the gas pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "K-202",
+      "role": "raises the gas pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "K-390",
+      "role": "raises the gas pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "M-101",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "M-102",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "M-103",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "M-104",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "M-385",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "P-318",
+      "role": "raises the liquid pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "P-323",
+      "role": "raises the liquid pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "P-329",
+      "role": "raises the liquid pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "P-331",
+      "role": "raises the liquid pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "P-332",
+      "role": "raises the liquid pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "P-377",
+      "role": "raises the liquid pressure.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "R-201",
+      "role": "provides reaction duty for the process stream.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "R-202",
+      "role": "provides reaction duty for the process stream.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "R-202C",
+      "role": "provides reaction duty for the process stream.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "R-365",
+      "role": "provides reaction duty for the process stream.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-101",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-102",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-201",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-202",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-203",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-204",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-319",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-322",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-324",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-329",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-385",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "S-386",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-101",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-102",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-103",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-104",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-105",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-106",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-201",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-202",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-207",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-328",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-332",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "role_filled",
+      "ok": true,
+      "tag": "T-377",
+      "role": "separates liquid from gas.",
+      "flag_unknown": false
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "overall_purpose"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "calculated_number_sentences[0]"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "calculated_number_sentences[1]"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "calculated_number_sentences[2]"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "calculated_number_sentences[3]"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[0].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[1].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[2].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[3].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[4].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[5].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[6].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[7].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[8].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[9].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[10].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[11].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[12].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[13].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[14].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[15].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[16].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[17].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[18].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[19].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[20].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[21].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[22].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[23].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[24].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[25].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[26].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[27].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[28].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[29].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[30].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[31].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[32].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[33].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[34].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[35].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[36].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[37].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[38].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[39].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[40].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[41].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[42].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[43].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[44].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[45].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[46].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[47].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[48].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[49].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[50].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[51].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[52].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[53].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[54].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[55].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[56].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[57].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[58].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[59].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[60].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[61].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[62].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[63].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[64].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[65].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[66].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[67].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[68].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[69].arrival"
+    },
+    {
+      "check": "no_placeholders",
+      "ok": true,
+      "section": "process_summary_sentences[70].arrival"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "C-101"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "C-102"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "C-103"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "C-104"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "C-105"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "C-202"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "D-301"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "D-302"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-201"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-208"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-209"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-210B"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-210C"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-310"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-312"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-313"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-314"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-315"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-316"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-318"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-320"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-326"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-366"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-367"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-369"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-372"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-373"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "H-374"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "K-101"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "K-201"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "K-202"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "K-390"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "M-101"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "M-102"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "M-103"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "M-104"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "M-385"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "P-318"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "P-323"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "P-329"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "P-331"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "P-332"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "P-377"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "R-201"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "R-202"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "R-202C"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "R-365"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-101"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-102"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-201"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-202"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-203"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-204"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-319"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-322"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-324"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-329"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-385"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "S-386"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-101"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-102"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-103"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-104"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-105"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-106"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-201"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-202"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-207"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-328"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-332"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary",
+      "tag": "T-377"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[0].arrival",
+      "tag": "C-101"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[1].arrival",
+      "tag": "C-102"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[2].arrival",
+      "tag": "C-103"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[3].arrival",
+      "tag": "C-104"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[4].arrival",
+      "tag": "C-105"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[5].arrival",
+      "tag": "C-202"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[6].arrival",
+      "tag": "D-301"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[7].arrival",
+      "tag": "D-302"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[8].arrival",
+      "tag": "H-201"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[9].arrival",
+      "tag": "H-208"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[10].arrival",
+      "tag": "H-209"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[11].arrival",
+      "tag": "H-210B"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[12].arrival",
+      "tag": "H-210C"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[13].arrival",
+      "tag": "H-310"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[14].arrival",
+      "tag": "H-312"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[15].arrival",
+      "tag": "H-313"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[16].arrival",
+      "tag": "H-314"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[17].arrival",
+      "tag": "H-315"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[18].arrival",
+      "tag": "H-316"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[19].arrival",
+      "tag": "H-318"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[20].arrival",
+      "tag": "H-320"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[21].arrival",
+      "tag": "H-326"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[22].arrival",
+      "tag": "H-366"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[23].arrival",
+      "tag": "H-367"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[24].arrival",
+      "tag": "H-369"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[25].arrival",
+      "tag": "H-372"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[26].arrival",
+      "tag": "H-373"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[27].arrival",
+      "tag": "H-374"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[28].arrival",
+      "tag": "K-101"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[29].arrival",
+      "tag": "K-201"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[30].arrival",
+      "tag": "K-202"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[31].arrival",
+      "tag": "K-390"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[32].arrival",
+      "tag": "M-101"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[33].arrival",
+      "tag": "M-102"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[34].arrival",
+      "tag": "M-103"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[35].arrival",
+      "tag": "M-104"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[36].arrival",
+      "tag": "M-385"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[37].arrival",
+      "tag": "P-318"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[38].arrival",
+      "tag": "P-323"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[39].arrival",
+      "tag": "P-329"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[40].arrival",
+      "tag": "P-331"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[41].arrival",
+      "tag": "P-332"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[42].arrival",
+      "tag": "P-377"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[43].arrival",
+      "tag": "R-201"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[44].arrival",
+      "tag": "R-202"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[45].arrival",
+      "tag": "R-202C"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[46].arrival",
+      "tag": "R-365"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[47].arrival",
+      "tag": "S-101"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[48].arrival",
+      "tag": "S-102"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[49].arrival",
+      "tag": "S-201"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[50].arrival",
+      "tag": "S-202"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[51].arrival",
+      "tag": "S-203"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[52].arrival",
+      "tag": "S-204"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[53].arrival",
+      "tag": "S-319"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[54].arrival",
+      "tag": "S-322"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[55].arrival",
+      "tag": "S-324"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[56].arrival",
+      "tag": "S-329"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[57].arrival",
+      "tag": "S-385"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[58].arrival",
+      "tag": "S-386"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[59].arrival",
+      "tag": "T-101"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[60].arrival",
+      "tag": "T-102"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[61].arrival",
+      "tag": "T-103"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[62].arrival",
+      "tag": "T-104"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[63].arrival",
+      "tag": "T-105"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[64].arrival",
+      "tag": "T-106"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[65].arrival",
+      "tag": "T-201"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[66].arrival",
+      "tag": "T-202"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[67].arrival",
+      "tag": "T-207"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[68].arrival",
+      "tag": "T-328"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[69].arrival",
+      "tag": "T-332"
+    },
+    {
+      "check": "tags_exist_in_input",
+      "ok": true,
+      "section": "process_summary_sentences[70].arrival",
+      "tag": "T-377"
+    },
+    {
+      "check": "tags_scanned",
+      "ok": true,
+      "tags_found_in_sentences": [
+        "C-101",
+        "C-102",
+        "C-103",
+        "C-104",
+        "C-105",
+        "C-202",
+        "D-301",
+        "D-302",
+        "H-201",
+        "H-208",
+        "H-209",
+        "H-210B",
+        "H-210C",
+        "H-310",
+        "H-312",
+        "H-313",
+        "H-314",
+        "H-315",
+        "H-316",
+        "H-318",
+        "H-320",
+        "H-326",
+        "H-366",
+        "H-367",
+        "H-369",
+        "H-372",
+        "H-373",
+        "H-374",
+        "K-101",
+        "K-201",
+        "K-202",
+        "K-390",
+        "M-101",
+        "M-102",
+        "M-103",
+        "M-104",
+        "M-385",
+        "P-318",
+        "P-323",
+        "P-329",
+        "P-331",
+        "P-332",
+        "P-377",
+        "R-201",
+        "R-202",
+        "R-202C",
+        "R-365",
+        "S-101",
+        "S-102",
+        "S-201",
+        "S-202",
+        "S-203",
+        "S-204",
+        "S-319",
+        "S-322",
+        "S-324",
+        "S-329",
+        "S-385",
+        "S-386",
+        "T-101",
+        "T-102",
+        "T-103",
+        "T-104",
+        "T-105",
+        "T-106",
+        "T-201",
+        "T-202",
+        "T-207",
+        "T-328",
+        "T-332",
+        "T-377"
+      ],
+      "allowed_tags": [
+        "C-101",
+        "C-102",
+        "C-103",
+        "C-104",
+        "C-105",
+        "C-202",
+        "D-301",
+        "D-302",
+        "H-201",
+        "H-208",
+        "H-209",
+        "H-210B",
+        "H-210C",
+        "H-310",
+        "H-312",
+        "H-313",
+        "H-314",
+        "H-315",
+        "H-316",
+        "H-318",
+        "H-320",
+        "H-326",
+        "H-366",
+        "H-367",
+        "H-369",
+        "H-372",
+        "H-373",
+        "H-374",
+        "K-101",
+        "K-201",
+        "K-202",
+        "K-390",
+        "M-101",
+        "M-102",
+        "M-103",
+        "M-104",
+        "M-385",
+        "P-318",
+        "P-323",
+        "P-329",
+        "P-331",
+        "P-332",
+        "P-377",
+        "R-201",
+        "R-202",
+        "R-202C",
+        "R-365",
+        "S-101",
+        "S-102",
+        "S-201",
+        "S-202",
+        "S-203",
+        "S-204",
+        "S-319",
+        "S-322",
+        "S-324",
+        "S-329",
+        "S-385",
+        "S-386",
+        "T-101",
+        "T-102",
+        "T-103",
+        "T-104",
+        "T-105",
+        "T-106",
+        "T-201",
+        "T-202",
+        "T-207",
+        "T-328",
+        "T-332",
+        "T-377"
+      ]
+    },
+    {
+      "check": "section_not_empty",
+      "ok": true,
+      "section": "overall_purpose"
+    },
+    {
+      "check": "section_not_empty",
+      "ok": true,
+      "section": "process_summary"
+    },
+    {
+      "check": "section_not_empty",
+      "ok": false,
+      "section": "inputs",
+      "message": "Validation: section 'inputs' is empty."
+    },
+    {
+      "check": "section_not_empty",
+      "ok": false,
+      "section": "outputs",
+      "message": "Validation: section 'outputs' is empty."
+    }
+  ],
+  "Assumptions": [
+    "Calculated number unavailable: total_pressure_drop_bar.",
+    "Calculated number unavailable: total_temperature_rise_C.",
+    "Calculated number unavailable: gas_flow_mmscfd.",
+    "Validation: section 'inputs' is empty.",
+    "Validation: section 'outputs' is empty."
+  ],
+  "note": "Validation failures are recorded under Assumptions; pipeline continues (program does not stop).",
+  "sheet_ready": {
+    "overall_purpose": "The Compression System transfers / circulates liquid. Liquid is moved through the train and delivered to downstream liquid users.",
+    "process_summary": "Liquid enters C-101, which raises the gas pressure. Liquid enters C-102, which raises the gas pressure. Liquid enters C-103, which raises the gas pressure. Liquid enters C-104, which raises the gas pressure. Liquid enters C-105, which raises the gas pressure. Liquid enters C-202, which raises the gas pressure. Liquid enters D-301, which separates liquid from gas. Liquid enters D-302, which separates liquid from gas. Liquid enters H-201, which transfers heat between two streams. Liquid enters H-208, which transfers heat between two streams. Liquid enters H-209, which transfers heat between two streams. Liquid enters H-210B, which transfers heat between two streams. Liquid enters H-210C, which transfers heat between two streams. Liquid enters H-310, which transfers heat between two streams. Liquid enters H-312, which transfers heat between two streams. Liquid enters H-313, which transfers heat between two streams. Liquid enters H-314, which transfers heat between two streams. Liquid enters H-315, which transfers heat between two streams. Liquid enters H-316, which transfers heat between two streams. Liquid enters H-318, which transfers heat between two streams. Liquid enters H-320, which transfers heat between two streams. Liquid enters H-326, which transfers heat between two streams. Liquid enters H-366, which transfers heat between two streams. Liquid enters H-367, which transfers heat between two streams. Liquid enters H-369, which transfers heat between two streams. Liquid enters H-372, which transfers heat between two streams. Liquid enters H-373, which transfers heat between two streams. Liquid enters H-374, which transfers heat between two streams. Liquid enters K-101, which raises the gas pressure. Liquid enters K-201, which raises the gas pressure. Liquid enters K-202, which raises the gas pressure. Liquid enters K-390, which raises the gas pressure. Liquid enters M-101, which separates liquid from gas. Liquid enters M-102, which separates liquid from gas. Liquid enters M-103, which separates liquid from gas. Liquid enters M-104, which separates liquid from gas. Liquid enters M-385, which separates liquid from gas. Liquid enters P-318, which raises the liquid pressure. Liquid enters P-323, which raises the liquid pressure. Liquid enters P-329, which raises the liquid pressure. Liquid enters P-331, which raises the liquid pressure. Liquid enters P-332, which raises the liquid pressure. Liquid enters P-377, which raises the liquid pressure. Liquid enters R-201, which provides reaction duty for the process stream. Liquid enters R-202, which provides reaction duty for the process stream. Liquid enters R-202C, which provides reaction duty for the process stream. Liquid enters R-365, which provides reaction duty for the process stream. Liquid enters S-101, which separates liquid from gas. Liquid enters S-102, which separates liquid from gas. Liquid enters S-201, which separates liquid from gas. Liquid enters S-202, which separates liquid from gas. Liquid enters S-203, which separates liquid from gas. Liquid enters S-204, which separates liquid from gas. Liquid enters S-319, which separates liquid from gas. Liquid enters S-322, which separates liquid from gas. Liquid enters S-324, which separates liquid from gas. Liquid enters S-329, which separates liquid from gas. Liquid enters S-385, which separates liquid from gas. Liquid enters S-386, which separates liquid from gas. Liquid enters T-101, which separates liquid from gas. Liquid enters T-102, which separates liquid from gas. Liquid enters T-103, which separates liquid from gas. Liquid enters T-104, which separates liquid from gas. Liquid enters T-105, which separates liquid from gas. Liquid enters T-106, which separates liquid from gas. Liquid enters T-201, which separates liquid from gas. Liquid enters T-202, which separates liquid from gas. Liquid enters T-207, which separates liquid from gas. Liquid enters T-328, which separates liquid from gas. Liquid enters T-332, which separates liquid from gas. Liquid enters T-377, which separates liquid from gas.",
+    "inputs": [],
+    "outputs": [],
+    "side_streams": [],
+    "optional_lines": [],
+    "calculated_number_sentences": [
+      "Total pressure drop: Not Available in PFD HMB (first/last stream pressures missing).",
+      "Total temperature rise: Not Available in PFD HMB (first/last stream temperatures missing).",
+      "Gas flow (MMSCFD): Not Available in PFD HMB (std_gas_flow_mmscfd missing on linked streams).",
+      "Redundancy: none listed on equipment."
+    ],
+    "confidence": {
+      "level": "High",
+      "score": 0.9039957134109001,
+      "rationale": "High: 12 links inferred."
+    },
+    "Assumptions": [
+      "Calculated number unavailable: total_pressure_drop_bar.",
+      "Calculated number unavailable: total_temperature_rise_C.",
+      "Calculated number unavailable: gas_flow_mmscfd.",
+      "Validation: section 'inputs' is empty.",
+      "Validation: section 'outputs' is empty."
+    ],
+    "system_name": "Compression System"
+  }
+}

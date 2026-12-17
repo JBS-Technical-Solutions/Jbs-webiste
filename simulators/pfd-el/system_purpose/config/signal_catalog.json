@@ -1,0 +1,29 @@
+{
+  "schema_version": "system-purpose-signal-catalog-1.0",
+  "description": "Signal ids the pattern matcher understands. Use these in system_pattern_library.json required/optional lists. Prefixed forms take a keyword after the colon.",
+  "boolean_signals": [
+    {"id": "pressure_trend_decreasing", "meaning": "Main-path first→last pressure drops"},
+    {"id": "pressure_trend_increasing_on_compressor_path", "meaning": "A compressor path shows pressure increase"},
+    {"id": "has_ko_drum", "meaning": "KO / knockout drum present by type or name"},
+    {"id": "has_separator_or_ko_drum", "meaning": "Separator or KO drum present"},
+    {"id": "has_vessel_or_ko_drum", "meaning": "Vessel/drum or KO present"},
+    {"id": "has_heater", "meaning": "Heater present"},
+    {"id": "last_equipment_is_heater", "meaning": "Last equipment on main path is a heater"},
+    {"id": "has_exchanger", "meaning": "Heat exchanger present"},
+    {"id": "has_compressor", "meaning": "Compressor present"},
+    {"id": "has_pump", "meaning": "Pump present"},
+    {"id": "has_reactor", "meaning": "Reactor present"},
+    {"id": "has_filter", "meaning": "Filter present"},
+    {"id": "has_heat_recovery_exchanger", "meaning": "Refined role mentions heat recovery"},
+    {"id": "has_cooler_or_cooling_exchanger", "meaning": "Cooler / cooling exchanger role or name"},
+    {"id": "phase_split_observed", "meaning": "Any equipment path shows phase change"},
+    {"id": "liquid_phase_present", "meaning": "At least one liquid stream in package"},
+    {"id": "has_inferred_letdown", "meaning": "Step 3 inferred valve/letdown link exists"}
+  ],
+  "prefixed_signals": [
+    {"prefix": "name_keyword:", "meaning": "Keyword appears in equipment names"},
+    {"prefix": "service_keyword:", "meaning": "Keyword appears in stream/equipment service text"},
+    {"prefix": "drawing_keyword:", "meaning": "Keyword appears in drawing title/number/plant"},
+    {"prefix": "product_service_keyword:", "meaning": "Keyword appears in product-stream service"}
+  ]
+}

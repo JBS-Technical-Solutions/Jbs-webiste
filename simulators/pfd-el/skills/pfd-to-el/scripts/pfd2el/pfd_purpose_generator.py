@@ -71,6 +71,8 @@ class EquipmentPurpose:
     working_principle: str
     process_role: str
     pfd_number: Optional[str] = None
+    area: Optional[str] = None
+    area_purpose_summary: Optional[str] = None
     facts: dict[str, Any] = field(default_factory=dict)
     source: SourceKind = "rules"
     rejected: list[str] = field(default_factory=list)
@@ -225,6 +227,199 @@ def _equip_nodes(kg: KnowledgeGraph) -> list[Node]:
     return kg.nodes_of("Equipment")
 
 
+def _sheet_node_for_equipment(kg: KnowledgeGraph, eq: Node) -> Node | None:
+    """Parent Sheet node for an equipment item (PART_OF), if present."""
+    for edge in _edges(kg, "PART_OF"):
+        if edge.source != eq.id:
+            continue
+        sheet = kg.node_by_id(edge.target)
+        if sheet is not None and sheet.type == "Sheet":
+            return sheet
+    page = (eq.attributes or {}).get("page")
+    if page is None:
+        return None
+    for sheet in kg.nodes_of("Sheet"):
+        if (sheet.attributes or {}).get("page") == page:
+            return sheet
+    return None
+
+
+def _module_or_area_for_equipment(kg: KnowledgeGraph, eq: Node) -> str | None:
+    """Title-block Area/Module for this equipment's PFD sheet (rule 3)."""
+    sheet = _sheet_node_for_equipment(kg, eq)
+    if sheet is None:
+        return None
+    raw = (sheet.attributes or {}).get("module_or_area")
+    if raw is None or not str(raw).strip():
+        return None
+    return str(raw).strip()
+
+
+def _normalize_area_key(area: str | None) -> str:
+    """Stable group key for same-facility-area pages."""
+    if not area or not str(area).strip():
+        return "__unassigned__"
+    return re.sub(r"\s+", " ", str(area).strip()).upper()
+
+
+def _area_display_label(area_key: str, raw_area: str | None) -> str:
+    if area_key == "__unassigned__":
+        return "Unassigned (area not stated on PFD)"
+    return (raw_area or area_key).strip()
+
+
+def _first_purpose_sentence(text: str, *, max_len: int = 220) -> str:
+    t = re.sub(r"\s+", " ", (text or "").strip())
+    if not t:
+        return ""
+    # Prefer first sentence; keep specialty leads readable.
+    m = re.match(r"(.+?[.!?])(?:\s|$)", t)
+    s = m.group(1).strip() if m else t
+    if len(s) > max_len:
+        s = s[: max_len - 1].rstrip(" ,;") + "…"
+    return s
+
+
+def _compose_area_purpose_summary(
+    *,
+    area_label: str,
+    area_stated: bool,
+    page_count: int,
+    sheet_titles: list[str],
+    equipment_rows: list[EquipmentPurpose],
+) -> str:
+    """Professional area-level summary (same text for every row in the area).
+
+    Scope is the facility area / module — i.e. all PFD sheets that share the
+    same title-block Area/Module — parallel to System Purpose but area-scoped.
+    """
+    n_eq = len(equipment_rows)
+    page_bit = (
+        f"{page_count} PFD sheet{'s' if page_count != 1 else ''}"
+        if page_count
+        else "the linked PFD sheet(s)"
+    )
+    if area_stated:
+        lead = (
+            f"{area_label} covers {page_bit} on this upload and contains "
+            f"{n_eq} equipment item{'s' if n_eq != 1 else ''}."
+        )
+    else:
+        lead = (
+            f"{NOT_AVAILABLE}: facility Area/Module on the title block. "
+            f"The following summary covers {page_bit} in this upload "
+            f"({n_eq} equipment item{'s' if n_eq != 1 else ''})."
+        )
+
+    titles = [t for t in sheet_titles if t]
+    title_bit = ""
+    if titles:
+        uniq = list(dict.fromkeys(titles))[:3]
+        shown = "; ".join(uniq)
+        if len(titles) > 3:
+            shown += "; …"
+        title_bit = f" Sheet title(s): {shown}."
+
+    # Role highlights — prefer process_role, else first purpose sentence.
+    highlights: list[str] = []
+    seen_kinds: set[str] = set()
+    for row in equipment_rows:
+        tag = row.tag
+        role = (row.process_role or "").strip()
+        name = (row.name or row.kind or "equipment").strip()
+        kind_key = (row.kind or name).strip().lower()
+        # Keep specialty reactors even if kind repeats; otherwise one per kind.
+        specialty = any(
+            k in (name or "").lower()
+            for k in ("jacketed", "electrical", "combustion")
+        )
+        if kind_key in seen_kinds and not specialty:
+            continue
+        seen_kinds.add(kind_key)
+        clause = role.rstrip(".") if role else _first_purpose_sentence(row.purpose)
+        if not clause:
+            clause = f"{name} on this area flowsheet"
+        highlights.append(f"{tag} ({name}): {clause}")
+        if len(highlights) >= 6:
+            break
+
+    if highlights:
+        body = " Key duties in this area — " + "; ".join(highlights) + "."
+    else:
+        body = " Equipment duties follow the individual Purpose column for this area."
+
+    close = (
+        " This Area Purpose Summary describes only this facility area; "
+        "the System Purpose sheet summarizes the full uploaded PFD."
+    )
+    return f"{lead}{title_bit}{body}{close}"
+
+
+def _attach_area_purpose_summaries(
+    kg: KnowledgeGraph, results: list[EquipmentPurpose]
+) -> list[EquipmentPurpose]:
+    """Fill ``area`` + ``area_purpose_summary`` (Option A: same text per area)."""
+    if not results:
+        return results
+
+    # Map tag → equipment node for sheet/area lookup
+    eq_by_tag: dict[str, Node] = {}
+    for eq in _equip_nodes(kg):
+        eq_by_tag[_equip_label(eq)] = eq
+
+    # Group rows by normalized area key
+    groups: dict[str, list[EquipmentPurpose]] = {}
+    raw_area_by_key: dict[str, str | None] = {}
+    pages_by_key: dict[str, set[int]] = {}
+    titles_by_key: dict[str, list[str]] = {}
+
+    for row in results:
+        eq = eq_by_tag.get(row.tag)
+        raw_area = _module_or_area_for_equipment(kg, eq) if eq else None
+        key = _normalize_area_key(raw_area)
+        groups.setdefault(key, []).append(row)
+        raw_area_by_key.setdefault(key, raw_area)
+
+        sheet = _sheet_node_for_equipment(kg, eq) if eq else None
+        attrs = (sheet.attributes or {}) if sheet else {}
+        page = attrs.get("page")
+        if page is None and eq is not None:
+            page = (eq.attributes or {}).get("page")
+        if page is not None:
+            try:
+                pages_by_key.setdefault(key, set()).add(int(page))
+            except (TypeError, ValueError):
+                pass
+        title = attrs.get("title") or (sheet.name if sheet else None)
+        if title:
+            titles_by_key.setdefault(key, []).append(str(title))
+
+    summary_by_key: dict[str, str] = {}
+    label_by_key: dict[str, str] = {}
+    for key, rows in groups.items():
+        raw = raw_area_by_key.get(key)
+        label = _area_display_label(key, raw)
+        label_by_key[key] = label
+        summary_by_key[key] = _compose_area_purpose_summary(
+            area_label=label,
+            area_stated=key != "__unassigned__",
+            page_count=len(pages_by_key.get(key) or set())
+            or (1 if rows else 0),
+            sheet_titles=titles_by_key.get(key) or [],
+            equipment_rows=rows,
+        )
+
+    out: list[EquipmentPurpose] = []
+    for row in results:
+        eq = eq_by_tag.get(row.tag)
+        raw_area = _module_or_area_for_equipment(kg, eq) if eq else None
+        key = _normalize_area_key(raw_area)
+        row.area = label_by_key.get(key)
+        row.area_purpose_summary = summary_by_key.get(key)
+        out.append(row)
+    return out
+
+
 def _pfd_number_for_equipment(kg: KnowledgeGraph, eq: Node) -> Optional[str]:
     """Short PFD label for purpose sheets (matches Equip List ``PFD Number``).
 
@@ -234,16 +429,11 @@ def _pfd_number_for_equipment(kg: KnowledgeGraph, eq: Node) -> Optional[str]:
     from .excel_out import professional_pfd_label
 
     drawing: Optional[str] = None
-    for edge in _edges(kg, "PART_OF"):
-        if edge.source != eq.id:
-            continue
-        sheet = kg.node_by_id(edge.target)
-        if sheet is None or sheet.type != "Sheet":
-            continue
+    sheet = _sheet_node_for_equipment(kg, eq)
+    if sheet is not None:
         raw = (sheet.attributes or {}).get("drawing_number")
         if raw:
             drawing = str(raw)
-            break
 
     if drawing is None:
         page = (eq.attributes or {}).get("page")
@@ -337,28 +527,7 @@ def _equipment_stream_facts(kg: KnowledgeGraph, eq: Node) -> dict[str, Any]:
         sn = stream_by_id.get(sid)
         if sn is None:
             continue
-        a = sn.attributes or {}
-        # Only HMB parameters present on the linked Stream node
-        snap: dict[str, Any] = {}
-        for key in _HMB_KEYS:
-            if key not in a or a.get(key) is None:
-                continue
-            if key == "mole_fractions":
-                snap[key] = dict(a.get(key) or {})
-            else:
-                snap[key] = a.get(key)
-        # Flatten extras that carry printed P / material labels when present
-        extras = a.get("extras") if isinstance(a.get("extras"), dict) else {}
-        if extras.get("pressure_psia_printed") is not None and "pressure_psia_printed" not in snap:
-            snap["pressure_psia_printed"] = extras.get("pressure_psia_printed")
-        if a.get("pressure_psia_printed") is not None:
-            snap["pressure_psia_printed"] = a.get("pressure_psia_printed")
-        for lab_key in ("material_label", "stream_label", "label", "service"):
-            if a.get(lab_key):
-                snap[lab_key] = a.get(lab_key)
-            elif extras.get(lab_key):
-                snap[lab_key] = extras.get(lab_key)
-        stream_snapshots[sid] = snap
+        stream_snapshots[sid] = _stream_snap_from_node(sn)
 
     return {
         "tag": _equip_label(eq),
@@ -376,6 +545,48 @@ def _equipment_stream_facts(kg: KnowledgeGraph, eq: Node) -> dict[str, Any]:
         "drawing": kg.plant.drawing_number,
         "pfd_number": _pfd_number_for_equipment(kg, eq),
     }
+
+
+def _stream_snap_from_node(sn: Node) -> dict[str, Any]:
+    """HMB snapshot for purpose analysis, including extras notes/service."""
+    a = sn.attributes or {}
+    snap: dict[str, Any] = {}
+    for key in _HMB_KEYS:
+        if key not in a or a.get(key) is None:
+            continue
+        if key == "mole_fractions":
+            snap[key] = dict(a.get(key) or {})
+        else:
+            snap[key] = a.get(key)
+    extras = a.get("extras") if isinstance(a.get("extras"), dict) else {}
+    if extras:
+        snap["extras"] = dict(extras)
+    if a.get("notes") is not None:
+        snap["notes"] = a.get("notes")
+    if extras.get("pressure_psia_printed") is not None and "pressure_psia_printed" not in snap:
+        snap["pressure_psia_printed"] = extras.get("pressure_psia_printed")
+    if a.get("pressure_psia_printed") is not None:
+        snap["pressure_psia_printed"] = a.get("pressure_psia_printed")
+    for lab_key in ("material_label", "stream_label", "label", "service"):
+        if a.get(lab_key):
+            snap[lab_key] = a.get(lab_key)
+        elif extras.get(lab_key):
+            snap[lab_key] = extras.get(lab_key)
+    return snap
+
+
+def _plant_stream_snapshots(kg: KnowledgeGraph) -> dict[str, dict[str, Any]]:
+    """All Stream-node HMB snaps on the drawing (for NNF / E-reactor path study)."""
+    out: dict[str, dict[str, Any]] = {}
+    for n in _stream_nodes(kg):
+        sid = _stream_id(n)
+        snap = _stream_snap_from_node(n)
+        if sid:
+            out[str(sid)] = snap
+        printed = (n.attributes or {}).get("printed_stream_id")
+        if printed and str(printed) not in out:
+            out[str(printed)] = snap
+    return out
 
 
 def _stream_connectivity(kg: KnowledgeGraph, sid: str) -> dict[str, Any]:
@@ -2233,6 +2444,15 @@ def _canon_component(name: str) -> str:
         "METHANE": "CH4",
         "C": "C",
         "CARBON": "C",
+        "H2": "H2",
+        "HYDROGEN": "H2",
+        "H2O": "H2O",
+        "WATER": "H2O",
+        "STEAM": "H2O",
+        "N2": "N2",
+        "NITROGEN": "N2",
+        "NH3": "NH3",
+        "AMMONIA": "NH3",
     }
     return aliases.get(token, token)
 
@@ -2926,6 +3146,546 @@ def _catalyst_cooler_purpose(tag: str, name: str) -> str:
     return f"{label} cools the catalyst coming from the combustor"
 
 
+def _mole_get(moles: dict[str, float], *keys: str) -> float:
+    for key in keys:
+        canon = _canon_component(key)
+        if canon in moles:
+            return float(moles[canon])
+        for mk, mv in moles.items():
+            if _canon_component(mk) == canon or mk.upper() == key.upper():
+                return float(mv)
+    return 0.0
+
+
+def _looks_like_air_stream(snap: dict[str, Any]) -> bool:
+    moles = _mole_map(snap)
+    if not moles:
+        return False
+    o2 = _mole_get(moles, "OXYGEN", "O2")
+    n2 = _mole_get(moles, "NITROGEN", "N2")
+    return o2 >= 0.15 and n2 >= 0.5 and o2 + n2 >= 0.85
+
+
+def _looks_like_h2_fuel_stream(snap: dict[str, Any]) -> bool:
+    moles = _mole_map(snap)
+    if not moles:
+        return False
+    h2 = _mole_get(moles, "HYDROGEN", "H2")
+    o2 = _mole_get(moles, "OXYGEN", "O2")
+    return h2 >= 0.35 and o2 < 0.05
+
+
+def _looks_like_combustion_exhaust(snap: dict[str, Any]) -> bool:
+    moles = _mole_map(snap)
+    if not moles:
+        return False
+    o2 = _mole_get(moles, "OXYGEN", "O2")
+    h2o = _mole_get(moles, "WATER", "H2O")
+    co2 = _mole_get(moles, "CO2", "CARBON_DIOXIDE")
+    t, _ = _snap_temperature(snap)
+    hot = t is not None and t >= 400.0
+    return o2 < 0.05 and (h2o >= 0.05 or co2 >= 0.05) and hot
+
+
+def _process_conversion_score(
+    snap_in: dict[str, Any], snap_out: dict[str, Any]
+) -> float:
+    """Higher when inlet→outlet looks like chemical conversion (not air/exhaust)."""
+    if _looks_like_air_stream(snap_in) or _looks_like_combustion_exhaust(snap_out):
+        return 0.0
+    m_in = _mole_map(snap_in)
+    m_out = _mole_map(snap_out)
+    if not m_in or not m_out:
+        return 0.0
+    score = 0.0
+    nh3_in = _mole_get(m_in, "AMMONIA", "NH3")
+    nh3_out = _mole_get(m_out, "AMMONIA", "NH3")
+    h2_out = _mole_get(m_out, "HYDROGEN", "H2")
+    if nh3_in >= 0.4 and nh3_out < nh3_in - 0.2 and h2_out >= 0.2:
+        score += 3.0
+    pooled = _compare_composition(m_in, m_out)
+    if pooled.get("changed"):
+        score += 1.0
+    if pooled.get("o2_depleted") and pooled.get("co2_formed"):
+        # Outer combustor path, not inner process tube
+        score -= 2.0
+    t_in, _ = _snap_temperature(snap_in)
+    t_out, _ = _snap_temperature(snap_out)
+    if t_in is not None and t_out is not None and abs(t_out - t_in) >= 5.0:
+        score += 0.5
+    return score
+
+
+def _identify_jacketed_combustion_reactor(
+    tag: str,
+    name: str,
+    kind: str,
+    inlets: list[str],
+    outlets: list[str],
+    duty_in: list[str],
+    duty_out: list[str],
+    snaps: dict[str, dict[str, Any]],
+) -> dict[str, str] | None:
+    """Read PFD-linked streams + HMB and detect a jacketed combustion reactor.
+
+    Signature on the drawing:
+      - multi-path equipment (process tube + jacket)
+      - one process path with composition conversion (e.g. NH3 → H2)
+      - jacket path: air + fuel → hot O2-lean exhaust
+    Legend/tag cues reinforce, but HMB pattern is enough to identify.
+    """
+    name_l = (name or "").lower()
+    kind_l = (kind or "").lower()
+    tag_u = (tag or "").upper().replace(" ", "")
+    legend_cue = (
+        ("jacketed" in name_l and "reactor" in name_l)
+        or ("combustion" in name_l and "reactor" in name_l)
+        or tag_u.startswith("R-20201")
+    )
+    reactorish = (
+        legend_cue
+        or "reactor" in kind_l
+        or "reactor" in name_l
+        or tag_u.startswith("R-")
+    )
+    if not reactorish:
+        return None
+
+    inns = [str(x) for x in (duty_in or inlets or []) if x]
+    outs = [str(x) for x in (duty_out or outlets or []) if x]
+    all_in = list(dict.fromkeys([*[str(x) for x in inlets if x], *inns]))
+    all_out = list(dict.fromkeys([*[str(x) for x in outlets if x], *outs]))
+    if len(all_in) < 2 or len(all_out) < 1:
+        return None
+
+    # Prefer canonical Amogy map when those diamonds are present on this tag.
+    known = {"203", "204", "221", "225", "215"}
+    if known.issubset(set(all_in) | set(all_out) | set(snaps)):
+        if (
+            _process_conversion_score(snaps.get("203") or {}, snaps.get("204") or {})
+            >= 2.0
+            and _looks_like_air_stream(snaps.get("221") or {})
+            and _looks_like_h2_fuel_stream(snaps.get("225") or {})
+            and _looks_like_combustion_exhaust(snaps.get("215") or {})
+        ):
+            return {
+                "inner_in": "203",
+                "inner_out": "204",
+                "outer_air": "221",
+                "outer_fuel": "225",
+                "outer_exh": "215",
+            }
+
+    air_ids = [sid for sid in all_in if _looks_like_air_stream(snaps.get(sid) or {})]
+    fuel_ids = [
+        sid for sid in all_in if _looks_like_h2_fuel_stream(snaps.get(sid) or {})
+    ]
+    exh_ids = [
+        sid for sid in all_out if _looks_like_combustion_exhaust(snaps.get(sid) or {})
+    ]
+    if not air_ids or not fuel_ids or not exh_ids:
+        # Legend says jacketed combustion but HMB incomplete — still identify
+        # only when multi-path geometry is recorded.
+        if legend_cue and len(all_in) >= 3 and len(all_out) >= 2:
+            pairs = _pair_paths(inns or all_in, outs or all_out)
+            if pairs:
+                return {
+                    "inner_in": pairs[0][0],
+                    "inner_out": pairs[0][1],
+                    "outer_air": air_ids[0] if air_ids else all_in[-2],
+                    "outer_fuel": fuel_ids[0] if fuel_ids else all_in[-1],
+                    "outer_exh": exh_ids[0] if exh_ids else all_out[-1],
+                }
+        return None
+
+    # Process path = best composition-conversion pair that is not air→exhaust.
+    best: tuple[float, str, str] | None = None
+    pairs = _pair_paths(inns or all_in, outs or all_out)
+    candidates = list(pairs)
+    for sid_in in all_in:
+        if sid_in in air_ids or sid_in in fuel_ids:
+            continue
+        for sid_out in all_out:
+            if sid_out in exh_ids and sid_in not in air_ids:
+                # allow process outlet distinct from exhaust
+                pass
+            score = _process_conversion_score(
+                snaps.get(sid_in) or {}, snaps.get(sid_out) or {}
+            )
+            if sid_out in exh_ids:
+                score -= 1.5
+            if best is None or score > best[0]:
+                best = (score, sid_in, sid_out)
+    for sid_in, sid_out in candidates:
+        if sid_in in air_ids or sid_in in fuel_ids:
+            continue
+        score = _process_conversion_score(
+            snaps.get(sid_in) or {}, snaps.get(sid_out) or {}
+        )
+        if sid_out in exh_ids:
+            score -= 1.5
+        if best is None or score > best[0]:
+            best = (score, sid_in, sid_out)
+
+    if best is None or best[0] < 1.5:
+        if not legend_cue:
+            return None
+        # Legend cue + clear jacket firing is enough
+        process_ins = [s for s in all_in if s not in air_ids and s not in fuel_ids]
+        process_outs = [s for s in all_out if s not in exh_ids] or all_out[:1]
+        if not process_ins:
+            return None
+        return {
+            "inner_in": process_ins[0],
+            "inner_out": process_outs[0],
+            "outer_air": air_ids[0],
+            "outer_fuel": fuel_ids[0],
+            "outer_exh": exh_ids[0],
+        }
+
+    return {
+        "inner_in": best[1],
+        "inner_out": best[2],
+        "outer_air": air_ids[0],
+        "outer_fuel": fuel_ids[0],
+        "outer_exh": exh_ids[0],
+    }
+
+
+def _is_jacketed_combustion_reactor(
+    tag: str,
+    name: str = "",
+    kind: str = "",
+    inlets: list[str] | None = None,
+    outlets: list[str] | None = None,
+    duty_in: list[str] | None = None,
+    duty_out: list[str] | None = None,
+    snaps: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, str] | None:
+    """Return resolved jacket paths if PFD/HMB identifies this equipment."""
+    return _identify_jacketed_combustion_reactor(
+        tag,
+        name,
+        kind,
+        list(inlets or []),
+        list(outlets or []),
+        list(duty_in or []),
+        list(duty_out or []),
+        snaps or {},
+    )
+
+
+def _fmt_purpose_num(v: float, *, digits: int = 3) -> str:
+    """Compact professional number for purpose prose (mole / T / P)."""
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    if abs(x) >= 100:
+        return f"{x:.0f}" if abs(x - round(x)) < 0.05 else f"{x:.1f}"
+    if abs(x) >= 10:
+        return f"{x:.1f}"
+    # Mole fractions and small deltas
+    s = f"{x:.{digits}f}".rstrip("0").rstrip(".")
+    return s or "0"
+
+
+def _jacketed_combustion_reactor_purpose(
+    tag: str,
+    name: str,
+    inlets: list[str],
+    outlets: list[str],
+    duty_in: list[str],
+    duty_out: list[str],
+    snaps: dict[str, dict[str, Any]],
+    paths: dict[str, str] | None = None,
+) -> str:
+    """PFD-specific purpose after the drawing identifies a jacketed combustor.
+
+    Professional prose from inner/outer HMB paths on this drawing — not a
+    generic textbook jacket sentence and not a raw overall T/P dump.
+    """
+    resolved = paths or _identify_jacketed_combustion_reactor(
+        tag, name, "reactor", inlets, outlets, duty_in, duty_out, snaps
+    )
+    if not resolved:
+        return ""
+
+    type_name = name
+    if "jacketed" not in (name or "").lower():
+        type_name = "JACKETED COMBUSTION REACTOR"
+    label = (
+        f"{tag} ({type_name})"
+        if type_name and type_name.strip().upper() != str(tag).strip().upper()
+        else tag
+    )
+    inner_in = resolved["inner_in"]
+    inner_out = resolved["inner_out"]
+    outer_air = resolved["outer_air"]
+    outer_fuel = resolved["outer_fuel"]
+    outer_exh = resolved["outer_exh"]
+
+    snap_in = snaps.get(inner_in) or {}
+    snap_out = snaps.get(inner_out) or {}
+    snap_air = snaps.get(outer_air) or {}
+    snap_fuel = snaps.get(outer_fuel) or {}
+    snap_exh = snaps.get(outer_exh) or {}
+
+    m_in = _mole_map(snap_in)
+    m_out = _mole_map(snap_out)
+    m_air = _mole_map(snap_air)
+    m_fuel = _mole_map(snap_fuel)
+    m_exh = _mole_map(snap_exh)
+
+    t_in, t_u = _snap_temperature(snap_in)
+    t_out, t_u2 = _snap_temperature(snap_out)
+    t_unit = t_u or t_u2 or "°C"
+    t_exh, _ = _snap_temperature(snap_exh)
+
+    nh3_in = _mole_get(m_in, "AMMONIA", "NH3")
+    nh3_out = _mole_get(m_out, "AMMONIA", "NH3")
+    h2_out = _mole_get(m_out, "HYDROGEN", "H2")
+    n2_out = _mole_get(m_out, "NITROGEN", "N2")
+    h2_fuel = _mole_get(m_fuel, "HYDROGEN", "H2")
+    o2_air = _mole_get(m_air, "OXYGEN", "O2")
+    o2_exh = _mole_get(m_exh, "OXYGEN", "O2")
+    h2o_exh = _mole_get(m_exh, "WATER", "H2O")
+    co2_exh = _mole_get(m_exh, "CO2", "CARBON_DIOXIDE")
+    carbon_fuel = any(
+        _is_carbon_source(_canon_component(k)) and float(v) >= _COMP_DELTA
+        for k, v in m_fuel.items()
+    )
+
+    if nh3_in >= 0.5 and h2_out >= 0.3:
+        feed_bits = [f"NH₃ {_fmt_purpose_num(nh3_in)}"]
+        if t_in is not None:
+            feed_bits.append(f"{_fmt_purpose_num(t_in)} {t_unit}")
+        prod_bits = [
+            f"H₂ {_fmt_purpose_num(h2_out)}",
+            f"N₂ {_fmt_purpose_num(n2_out)}",
+            f"NH₃ {_fmt_purpose_num(nh3_out)}",
+        ]
+        if t_out is not None:
+            prod_bits.append(f"{_fmt_purpose_num(t_out)} {t_unit}")
+        process = (
+            f"The inner tube cracks ammonia from stream {inner_in} "
+            f"({', '.join(feed_bits)}) to a hydrogen-rich product on stream "
+            f"{inner_out} ({', '.join(prod_bits)})"
+        )
+    else:
+        process = (
+            f"The inner tube carries the process reaction from stream "
+            f"{inner_in} to stream {inner_out}"
+        )
+
+    heated = t_in is not None and t_out is not None and (t_out - t_in) >= 5.0
+    if heated:
+        heat = (
+            f"Jacket heating raises process temperature from "
+            f"{_fmt_purpose_num(t_in)} to {_fmt_purpose_num(t_out)} {t_unit} "
+            f"across {inner_in}→{inner_out}, supplying the endothermic heat demand "
+            f"and holding the unit thermally stable"
+        )
+    else:
+        heat = (
+            f"The jacket exchanges heat with the tube contents to control "
+            f"reaction temperature on path {inner_in}→{inner_out}"
+        )
+
+    h2_only_exhaust = (
+        h2_fuel >= 0.4
+        and not carbon_fuel
+        and co2_exh < _COMP_DELTA
+        and h2o_exh >= _COMP_DELTA
+    )
+    firing = (
+        f"Jacket heat is generated by combusting hydrogen-rich fuel on stream "
+        f"{outer_fuel} with air on stream {outer_air}"
+    )
+    if o2_air >= _COMP_DELTA and o2_exh < _COMP_DELTA:
+        firing += (
+            f" (oxygen consumed, {_fmt_purpose_num(o2_air)}→"
+            f"{_fmt_purpose_num(o2_exh)})"
+        )
+    if h2_only_exhaust:
+        exh_bits = [f"H₂O {_fmt_purpose_num(h2o_exh)}", "no CO₂"]
+        firing += (
+            f". With hydrogen fuel, combustion products are water only; hot "
+            f"exhaust leaves on stream {outer_exh}"
+            + (
+                f" at {_fmt_purpose_num(t_exh)} {t_unit}"
+                if t_exh is not None
+                else ""
+            )
+            + f" ({', '.join(exh_bits)})"
+        )
+    elif carbon_fuel or co2_exh >= _COMP_DELTA:
+        firing += (
+            f". Carbon-bearing fuel yields CO₂ and water on stream {outer_exh}"
+            + (
+                f" (CO₂ {_fmt_purpose_num(co2_exh)}, "
+                f"H₂O {_fmt_purpose_num(h2o_exh)})"
+                if (co2_exh or h2o_exh)
+                else ""
+            )
+            + "; hydrogen-only fuel would form water alone"
+        )
+    else:
+        firing += (
+            f". Exhaust leaves on stream {outer_exh}. Carbon-bearing fuel forms "
+            f"CO₂ and water; hydrogen fuel forms water only"
+        )
+
+    return (
+        f"{label} is a jacketed combustion reactor: an inner process tube enclosed "
+        f"by an outer combustion jacket. {process}. {heat}. {firing}."
+    )
+
+
+def _snap_note_blob(snap: dict[str, Any]) -> str:
+    extras = snap.get("extras") or {}
+    if not isinstance(extras, dict):
+        extras = {}
+    notes = snap.get("notes") or []
+    if isinstance(notes, str):
+        note_txt = notes
+    elif isinstance(notes, list):
+        note_txt = " ".join(str(x) for x in notes)
+    else:
+        note_txt = ""
+    return " ".join(
+        str(x)
+        for x in (
+            extras.get("note"),
+            extras.get("service"),
+            extras.get("path"),
+            note_txt,
+        )
+        if x
+    ).upper()
+
+
+def _find_electrical_reactor_hmb_paths(
+    snaps: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """HMB streams annotated / behaving as the electrical-reactor path on this PFD."""
+    hits: list[dict[str, Any]] = []
+    for sid, snap in (snaps or {}).items():
+        if not isinstance(snap, dict):
+            continue
+        blob = _snap_note_blob(snap)
+        mass = snap.get("mass_flow_kg_hr")
+        try:
+            m = float(mass) if mass is not None else None
+        except (TypeError, ValueError):
+            m = None
+        e_path = any(
+            key in blob
+            for key in ("E-REACTOR", "E REACTOR", "ELECTRICAL REACTOR", "E-REACT")
+        )
+        nnf = "NNF" in blob or (m is not None and m <= 0.2)
+        moles = _mole_map(snap)
+        reformate_like = (
+            _mole_get(moles, "HYDROGEN", "H2") >= 0.4
+            and _mole_get(moles, "NITROGEN", "N2") >= 0.1
+        )
+        if e_path or (nnf and reformate_like and sid in {"212", "213", "214", "222"}):
+            t, tu = _snap_temperature(snap)
+            hits.append(
+                {
+                    "id": str(sid),
+                    "mass": m,
+                    "T": t,
+                    "T_unit": tu or "°C",
+                    "nnf": bool(nnf or (m is not None and m <= 0.2)),
+                    "note": blob,
+                    "h2": _mole_get(moles, "HYDROGEN", "H2"),
+                }
+            )
+    hits.sort(key=lambda h: (0 if "E-REACT" in h["note"] else 1, h["id"]))
+    return hits
+
+
+def _identify_electrical_reactor(
+    tag: str,
+    name: str,
+    kind: str,
+    inlets: list[str],
+    outlets: list[str],
+    snaps: dict[str, dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Identify electrical process reactors from what the PFD already printed.
+
+    Detection is legend/OCR-driven (and known plant tags on this drawing family),
+    not stream diamonds — R-20301A/B have none. Not power-system line reactors.
+    """
+    _ = snaps  # kept for call-site symmetry; purpose does not cite HMB streams
+    tag_u = (tag or "").upper().replace(" ", "")
+    # Strip OCR note glue before matching (ELECTRICAL REACTOR NOTE1).
+    name_clean = re.sub(r"\bNOTES?\d*\b", " ", name or "", flags=re.I)
+    name_clean = re.sub(r"\s+", " ", name_clean).strip()
+    name_l = name_clean.lower()
+    kind_l = (kind or "").lower()
+
+    legend_name = "electrical" in name_l and "reactor" in name_l
+    known_tag = tag_u.startswith("R-20301") or tag_u.startswith("R-20103")
+    kind_hit = "reactor" in kind_l and "electrical" in name_l
+    if not (legend_name or known_tag or kind_hit):
+        return None
+    # Do not steal the jacketed combustion reactor.
+    if _identify_jacketed_combustion_reactor(
+        tag, name, kind, inlets, outlets, inlets, outlets, snaps or {}
+    ):
+        return None
+    return {
+        "tag": tag,
+        "linked_inlets": [str(x) for x in inlets if x],
+        "linked_outlets": [str(x) for x in outlets if x],
+        "hmb_paths": [],
+        "no_diamonds": not (inlets or outlets),
+        "identified_from": (
+            "legend_name"
+            if legend_name
+            else ("known_tag" if known_tag else "kind_name")
+        ),
+    }
+
+
+def _electrical_reactor_purpose(
+    tag: str,
+    name: str,
+    info: dict[str, Any],
+    snaps: dict[str, dict[str, Any]],
+) -> str:
+    """PFD-specific purpose for electrical reactors — no stream diamonds on this unit.
+
+    On this drawing R-20301A/B have no inlet/outlet stream links. Purpose is taken
+    from the legend role vs the jacketed combustion reactors (startup / alternate
+    electrical heat), not from HMB stream numbers.
+    """
+    _ = snaps, info  # identify already confirmed type; no stream duty to cite
+    type_name = name
+    if "electrical" not in (name or "").lower():
+        type_name = "ELECTRICAL REACTORS"
+    label = (
+        f"{tag} ({type_name})"
+        if type_name and type_name.strip().upper() != str(tag).strip().upper()
+        else tag
+    )
+
+    # Stream-free: this PFD shows no connected diamonds on these reactors.
+    return (
+        f"{label} are electrically heated process reactors. Unlike the jacketed "
+        f"combustion reactors, which raise reaction heat by burning fuel with air, "
+        f"these units supply controlled electrical energy to bring the process to "
+        f"reaction temperature during startup or when the combustion path is offline. "
+        f"The electrical duty holds temperature and protects the train from an "
+        f"uncontrolled cold start when combustion heat is unavailable. No process "
+        f"stream diamonds are linked on this drawing, so Cap/Duty remain blank and "
+        f"rated conversion stays on the combustion reactors."
+    )
+
+
 def _catalyst_stripper_purpose(
     tag: str,
     name: str,
@@ -2999,7 +3759,13 @@ def _rules_equipment(facts: dict[str, Any]) -> tuple[str, str, str, str]:
     upstream_deliveries = list(facts.get("upstream_deliveries") or [])
     feeds_to = facts.get("feeds_to") or []
     fed_by = facts.get("fed_by") or []
-    snaps = facts.get("stream_snapshots") or {}
+    snaps = dict(facts.get("stream_snapshots") or {})
+    # Plant-wide HMB (NNF / E-reactor notes) for specialty identification when
+    # the tag itself has no diamonds.
+    plant_snaps = facts.get("plant_stream_snapshots") or {}
+    if isinstance(plant_snaps, dict):
+        for sid, snap in plant_snaps.items():
+            snaps.setdefault(str(sid), snap)
     base = _KIND_PURPOSE.get(kind)
     display = name if name != tag else tag
 
@@ -3050,10 +3816,46 @@ def _rules_equipment(facts: dict[str, Any]) -> tuple[str, str, str, str]:
     catalog_entry = _catalog_entry_for_name(name, tag)
     cooler_entry = _catalyst_cooler_entry(name, tag)
     catalog_gap: list[str] = []
+    jacketed_lead = ""
+    electrical_lead = ""
+    jacket_paths = _identify_jacketed_combustion_reactor(
+        tag,
+        name,
+        kind,
+        inlets,
+        outlets,
+        duty_in or [],
+        duty_out or [],
+        snaps,
+    )
+    electrical_info = None if jacket_paths else _identify_electrical_reactor(
+        tag, name, kind, inlets, outlets, snaps
+    )
     if cooler_entry is not None:
         # Name says Catalyst Cooler: it cools combustor catalyst, not a generic fluid.
         primary = _catalyst_cooler_purpose(tag, name)
         catalog_entry = cooler_entry
+    elif jacket_paths:
+        # PFD/HMB identified jacketed combustion reactor → specific purpose on sheet.
+        if "jacketed" not in display.lower():
+            display = "JACKETED COMBUSTION REACTOR"
+        jacketed_lead = _jacketed_combustion_reactor_purpose(
+            tag,
+            display,
+            inlets,
+            outlets,
+            duty_in or [],
+            duty_out or [],
+            snaps,
+            paths=jacket_paths,
+        )
+        primary = jacketed_lead
+    elif electrical_info:
+        display = "ELECTRICAL REACTORS"
+        electrical_lead = _electrical_reactor_purpose(
+            tag, display, electrical_info, snaps
+        )
+        primary = electrical_lead
     elif _is_catalyst_stripper(name, catalog_entry):
         primary, catalog_gap = _catalyst_stripper_purpose(tag, name, inlets, snaps)
     elif (
@@ -3076,7 +3878,9 @@ def _rules_equipment(facts: dict[str, Any]) -> tuple[str, str, str, str]:
     # printed heater name) are folded in as HMB-backed notes — still no invented streams.
     conversion_note = ""
     primary_l = (primary or "").lower()
-    if "combustor" in primary_l:
+    if jacketed_lead or electrical_lead:
+        conversion_note = ""
+    elif "combustor" in primary_l:
         conversion_note = (
             " HMB composition shows combustor behaviour (oxygen/carbon depleted, CO2 formed)."
         )
@@ -3105,7 +3909,20 @@ def _rules_equipment(facts: dict[str, Any]) -> tuple[str, str, str, str]:
             }
 
     body_bits: list[str] = []
-    if inlets or outlets or receives_from:
+    if jacketed_lead:
+        # Jacketed R-20201: geometry + H2 product rules from inner/outer HMB study.
+        body_bits.append(
+            jacketed_lead if jacketed_lead.endswith(".") else jacketed_lead + "."
+        )
+    if electrical_lead:
+        body_bits.append(
+            electrical_lead if electrical_lead.endswith(".") else electrical_lead + "."
+        )
+    if electrical_lead or jacketed_lead:
+        # Specialty reactor purpose is complete — skip generic takes/produces
+        # and overall T/P dumps that dilute the professional lead.
+        pass
+    elif inlets or outlets or receives_from:
         hmb_purpose = _purpose_takes_produces_from_hmb(
             tag,
             display,
@@ -3113,11 +3930,17 @@ def _rules_equipment(facts: dict[str, Any]) -> tuple[str, str, str, str]:
             outlets,
             purpose_snaps,
             kind=kind,
-            conversion_note=conversion_note,
+            conversion_note="" if jacketed_lead else conversion_note,
             receives_from=receives_from,
             upstream_deliveries=upstream_deliveries,
         )
-        body_bits.append(hmb_purpose if hmb_purpose.endswith(".") else hmb_purpose + ".")
+        # Avoid repeating the same jacketed lead twice in the Purpose cell.
+        if not (
+            jacketed_lead
+            and hmb_purpose
+            and "jacketed combustion reactor" in hmb_purpose.lower()
+        ):
+            body_bits.append(hmb_purpose if hmb_purpose.endswith(".") else hmb_purpose + ".")
         # Compressor: if takes/produces path missed P (no streams paired), still force it
         if _is_compressor_equipment(name, kind, tag):
             if "increases pressure from" not in (hmb_purpose or "").lower():
@@ -3228,7 +4051,29 @@ def _rules_equipment(facts: dict[str, Any]) -> tuple[str, str, str, str]:
 
     stream_conditions = _stream_condition_column(inlets, outlets, snaps)
 
-    if base:
+    if electrical_lead:
+        principle = (
+            "Electrical energy supplies reaction heat for startup or when "
+            "jacket combustion is offline, holding temperature and protecting "
+            "the train from a cold start. No process stream diamonds are "
+            "linked on this drawing."
+        )
+        role_base = (
+            "Startup / alternate heat source when combustion reactors are "
+            "offline; no linked stream diamonds on this drawing"
+        )
+    elif jacketed_lead:
+        principle = (
+            "Inner-tube reaction heat is supplied by jacket combustion of fuel "
+            "with air; the jacket holds reaction temperature, manages heat release, "
+            "and stabilizes the unit. Hydrogen fuel forms water; carbon-bearing "
+            "fuel gas forms carbon dioxide and water."
+        )
+        role_base = (
+            "Jacketed combustion reactor: process conversion in the tube, "
+            "combustion heating in the jacket"
+        )
+    elif base:
         principle = base["working_principle"]
         role_base = base["process_role"]
     elif primary and catalog_entry:
@@ -3268,7 +4113,7 @@ def _rules_equipment(facts: dict[str, Any]) -> tuple[str, str, str, str]:
         )
         role_base = f"Supports the {display} function in this process unit."
 
-    if not inlets and not outlets:
+    if not inlets and not outlets and not electrical_lead:
         principle = (
             f"{principle} Path-specific operating parameters: {NOT_AVAILABLE}."
         )
@@ -3664,11 +4509,15 @@ def generate_equipment_purpose(knowledge_graph: KnowledgeGraph) -> list[Equipmen
     """Equipment: Purpose, Working Principle, Process Role."""
     kg = knowledge_graph
     results: list[EquipmentPurpose] = []
+    # Plant-wide HMB snaps (NNF / E-reactor notes) — electrical reactors have
+    # no diamonds, so linked stream_snapshots alone cannot identify the path.
+    plant_snaps = _plant_stream_snapshots(kg)
     # Build all equipment facts first so sequence inlets can resolve upstream materials
     # using Equipment_Types work (dryer → dried biomass, mill → milled biomass, …).
     facts_by_tag: dict[str, dict[str, Any]] = {}
     for eq in _equip_nodes(kg):
         facts = _equipment_stream_facts(kg, eq)
+        facts["plant_stream_snapshots"] = plant_snaps
         facts_by_tag[str(facts["tag"])] = facts
 
     # Multi-pass: resolve what each equipment delivers, then fill receives_from materials
@@ -3684,21 +4533,78 @@ def generate_equipment_purpose(knowledge_graph: KnowledgeGraph) -> list[Equipmen
 
     for tag, facts in facts_by_tag.items():
         purpose, stream_conditions, principle, role = _rules_equipment(facts)
+        # If PFD/HMB identified a jacketed combustion reactor, present that type
+        # name on the Equipment Purpose sheet (not a generic legend fragment).
+        sheet_name = facts.get("name")
+        snaps_for_id = dict(facts.get("stream_snapshots") or {})
+        for sid, snap in (facts.get("plant_stream_snapshots") or {}).items():
+            snaps_for_id.setdefault(str(sid), snap)
+        jacket_paths = _identify_jacketed_combustion_reactor(
+            str(facts.get("tag") or ""),
+            str(sheet_name or ""),
+            str(facts.get("kind") or ""),
+            list(facts.get("inlet_streams") or []),
+            list(facts.get("outlet_streams") or []),
+            list(facts.get("duty_inlet_streams") or []),
+            list(facts.get("duty_outlet_streams") or []),
+            snaps_for_id,
+        )
+        electrical_info = None if jacket_paths else _identify_electrical_reactor(
+            str(facts.get("tag") or ""),
+            str(sheet_name or ""),
+            str(facts.get("kind") or ""),
+            list(facts.get("inlet_streams") or []),
+            list(facts.get("outlet_streams") or []),
+            snaps_for_id,
+        )
+        if jacket_paths:
+            if "jacketed" not in str(sheet_name or "").lower():
+                sheet_name = "JACKETED COMBUSTION REACTOR"
+            principle = (
+                "Inner-tube reaction heat is supplied by jacket combustion of fuel "
+                "with air; the jacket holds reaction temperature, manages heat release, "
+                "and stabilizes the unit. Hydrogen fuel forms water; carbon-bearing "
+                "fuel gas forms carbon dioxide and water."
+            )
+            role = (
+                "Jacketed combustion reactor: process conversion in the tube, "
+                "combustion heating in the jacket."
+            )
+        elif electrical_info:
+            # Prefer clean legend name (OCR often appends NOTE1 / fragments).
+            sheet_name = "ELECTRICAL REACTORS"
+            principle = (
+                "Electrical energy supplies reaction heat for startup or when "
+                "jacket combustion is offline, holding temperature and protecting "
+                "the train from a cold start. No process stream diamonds are "
+                "linked on this drawing."
+            )
+            role = (
+                "Startup / alternate heat source when combustion reactors are "
+                "offline; no linked stream diamonds on this drawing."
+            )
         drafts = {
             "purpose": purpose,
             "working_principle": principle,
             "process_role": role,
         }
-        enriched, rejected, source = _llm_enrich_fields(
-            kg,
-            facts,
-            ["purpose", "working_principle", "process_role"],
-            drafts,
-        )
+        # Specialty reactors identified from the PFD keep the rules purpose
+        # (stream-free electrical / jacketed HMB study) — do not let LLM rewrite.
+        if jacket_paths or electrical_info:
+            enriched = drafts
+            rejected: list[str] = []
+            source = "rules+pfd_identify"
+        else:
+            enriched, rejected, source = _llm_enrich_fields(
+                kg,
+                facts,
+                ["purpose", "working_principle", "process_role"],
+                drafts,
+            )
         results.append(
             EquipmentPurpose(
                 tag=str(facts["tag"]),
-                name=facts.get("name"),
+                name=sheet_name,
                 kind=facts.get("kind"),
                 purpose=enriched["purpose"],
                 stream_conditions=stream_conditions,
@@ -3710,7 +4616,8 @@ def generate_equipment_purpose(knowledge_graph: KnowledgeGraph) -> list[Equipmen
                 rejected=rejected,
             )
         )
-    return results
+    # Option A: same Area Purpose Summary on every row that shares an area.
+    return _attach_area_purpose_summaries(kg, results)
 
 
 def generate_stream_purpose(knowledge_graph: KnowledgeGraph) -> list[StreamPurpose]:

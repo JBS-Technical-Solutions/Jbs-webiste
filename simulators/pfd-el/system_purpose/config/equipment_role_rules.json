@@ -1,0 +1,217 @@
+{
+  "schema_version": "system-purpose-role-rules-1.1",
+  "description": "Type + stream-change rules (English role text). Most specific matching rule wins. No match → unknown + Assumptions flag.",
+  "type_aliases": {
+    "heater": ["heater", "fired heater", "electric heater", "preheater"],
+    "exchanger": ["exchanger", "heat exchanger", "hex"],
+    "ko_drum": ["ko drum", "ko_drum", "knockout", "knockout drum", "knock-out drum", "knock out drum", "vessel", "drum"],
+    "pump": ["pump"],
+    "compressor": ["compressor"],
+    "cooler": ["cooler"],
+    "filter": ["filter"],
+    "reactor": ["reactor"]
+  },
+  "rules": [
+    {
+      "id": "heater_temp_up_downstream",
+      "type": "heater",
+      "specificity": 30,
+      "conditions": ["temperature_increased", "outlet_has_downstream_equipment"],
+      "role": "heats the gas to keep it above the dew point.",
+      "evidence_templates": [
+        "Temperature from {t_in} °C to {t_out} °C.",
+        "Outlet stream {out_stream} has downstream equipment ({downstream_tags})."
+      ]
+    },
+    {
+      "id": "heater_temp_up_product",
+      "type": "heater",
+      "specificity": 30,
+      "conditions": ["temperature_increased", "outlet_is_product_stream"],
+      "role": "brings the gas to the required user temperature.",
+      "evidence_templates": [
+        "Temperature from {t_in} °C to {t_out} °C.",
+        "Outlet stream {out_stream} is a product stream."
+      ]
+    },
+    {
+      "id": "heater_temp_up_generic",
+      "type": "heater",
+      "specificity": 10,
+      "conditions": ["temperature_increased"],
+      "role": "increases the stream temperature.",
+      "evidence_templates": [
+        "Temperature from {t_in} °C to {t_out} °C."
+      ]
+    },
+    {
+      "id": "heater_generic",
+      "type": "heater",
+      "specificity": 5,
+      "conditions": [],
+      "role": "adds heat to the process stream.",
+      "evidence_templates": [
+        "Type heater; temperature-rise evidence was not confirmed in the package."
+      ]
+    },
+    {
+      "id": "ko_drum_phase_split",
+      "type": "ko_drum",
+      "specificity": 30,
+      "conditions": ["phase_split"],
+      "role": "separates liquid from gas.",
+      "evidence_templates": [
+        "Phase from {phase_in} to {phase_out}.",
+        "Streams {in_stream} → {out_stream}."
+      ]
+    },
+    {
+      "id": "ko_drum_generic",
+      "type": "ko_drum",
+      "specificity": 5,
+      "conditions": [],
+      "role": "separates liquid from gas.",
+      "evidence_templates": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ]
+    },
+    {
+      "id": "exchanger_heat_recovery",
+      "type": "exchanger",
+      "specificity": 40,
+      "conditions": ["exchanger_one_path_heated_one_cooled"],
+      "role": "recovers heat between process streams.",
+      "evidence_templates": [
+        "Heated path: {hot_path_in} → {hot_path_out}, temperature from {hot_t_in} °C to {hot_t_out} °C.",
+        "Cooled path: {cold_path_in} → {cold_path_out}, temperature from {cold_t_in} °C to {cold_t_out} °C."
+      ]
+    },
+    {
+      "id": "exchanger_process_cooling_utility_warm",
+      "type": "exchanger",
+      "specificity": 45,
+      "conditions": ["exchanger_process_cooled_utility_heated"],
+      "role": "cools the process stream (and heats the utility).",
+      "evidence_templates": [
+        "Process path {proc_in} → {proc_out}: temperature from {proc_t_in} °C to {proc_t_out} °C.",
+        "Utility path {util_in} → {util_out}: temperature from {util_t_in} °C to {util_t_out} °C."
+      ]
+    },
+    {
+      "id": "exchanger_temp_up_downstream",
+      "type": "exchanger",
+      "specificity": 25,
+      "conditions": ["temperature_increased", "outlet_has_downstream_equipment"],
+      "role": "heats the stream so the next equipment operates at the correct temperature.",
+      "evidence_templates": [
+        "Temperature from {t_in} °C to {t_out} °C.",
+        "Outlet stream {out_stream} has downstream equipment ({downstream_tags})."
+      ]
+    },
+    {
+      "id": "exchanger_temp_down_product",
+      "type": "exchanger",
+      "specificity": 25,
+      "conditions": ["temperature_decreased", "outlet_is_product_stream"],
+      "role": "brings the product stream to delivery temperature.",
+      "evidence_templates": [
+        "Temperature from {t_in} °C to {t_out} °C.",
+        "Outlet stream {out_stream} is a product stream."
+      ]
+    },
+    {
+      "id": "exchanger_generic_heat_transfer",
+      "type": "exchanger",
+      "specificity": 5,
+      "conditions": [],
+      "role": "transfers heat between two streams.",
+      "evidence_templates": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ]
+    },
+    {
+      "id": "compressor_pressure_up",
+      "type": "compressor",
+      "specificity": 20,
+      "conditions": ["pressure_increased"],
+      "role": "raises the gas pressure.",
+      "evidence_templates": [
+        "Pressure from {p_in} barg to {p_out} barg.",
+        "Streams {in_stream} → {out_stream}."
+      ]
+    },
+    {
+      "id": "compressor_generic",
+      "type": "compressor",
+      "specificity": 5,
+      "conditions": [],
+      "role": "raises the gas pressure.",
+      "evidence_templates": [
+        "Type compressor; pressure-rise evidence is missing."
+      ]
+    },
+    {
+      "id": "pump_pressure_up",
+      "type": "pump",
+      "specificity": 20,
+      "conditions": ["pressure_increased"],
+      "role": "raises the liquid pressure.",
+      "evidence_templates": [
+        "Pressure from {p_in} barg to {p_out} barg.",
+        "Streams {in_stream} → {out_stream}."
+      ]
+    },
+    {
+      "id": "pump_generic",
+      "type": "pump",
+      "specificity": 5,
+      "conditions": [],
+      "role": "raises the liquid pressure.",
+      "evidence_templates": [
+        "Type pump; pressure-rise evidence is missing."
+      ]
+    },
+    {
+      "id": "filter_low_dp",
+      "type": "filter",
+      "specificity": 15,
+      "conditions": ["pressure_decreased"],
+      "role": "removes solids / contaminants from the stream (small pressure drop).",
+      "evidence_templates": [
+        "Pressure from {p_in} barg to {p_out} barg.",
+        "Streams {in_stream} → {out_stream}."
+      ]
+    },
+    {
+      "id": "filter_generic",
+      "type": "filter",
+      "specificity": 5,
+      "conditions": [],
+      "role": "removes solids / contaminants from the stream.",
+      "evidence_templates": [
+        "Type filter; pressure-drop evidence was not confirmed in the package."
+      ]
+    },
+    {
+      "id": "reactor_temp_up",
+      "type": "reactor",
+      "specificity": 15,
+      "conditions": ["temperature_increased"],
+      "role": "changes stream conditions for reaction (temperature increase).",
+      "evidence_templates": [
+        "Temperature from {t_in} °C to {t_out} °C.",
+        "Streams {in_stream} → {out_stream}."
+      ]
+    },
+    {
+      "id": "reactor_generic",
+      "type": "reactor",
+      "specificity": 5,
+      "conditions": [],
+      "role": "provides reaction duty for the process stream.",
+      "evidence_templates": [
+        "Type reactor; detailed delta evidence was not confirmed in the package."
+      ]
+    }
+  ]
+}

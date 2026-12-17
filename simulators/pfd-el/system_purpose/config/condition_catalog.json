@@ -1,0 +1,23 @@
+{
+  "schema_version": "system-purpose-condition-catalog-1.0",
+  "description": "Condition ids usable in equipment_role_rules.json \"conditions\" arrays. Engine builds these facts from Step 4 deltas + flow context.",
+  "conditions": [
+    {"id": "temperature_increased", "meaning": "At least one path temperature direction = increased"},
+    {"id": "temperature_decreased", "meaning": "At least one path temperature direction = decreased"},
+    {"id": "pressure_increased", "meaning": "At least one path pressure direction = increased"},
+    {"id": "pressure_decreased", "meaning": "At least one path pressure direction = decreased"},
+    {"id": "outlet_has_downstream_equipment", "meaning": "An outlet stream feeds another equipment"},
+    {"id": "outlet_is_product_stream", "meaning": "An outlet stream is a product / OSBL stream"},
+    {"id": "phase_split", "meaning": "Path phase changed inlet→outlet"},
+    {"id": "exchanger_one_path_heated_one_cooled", "meaning": "Exchanger heat-recovery (one path up, one down; not utility-cooler pattern)"},
+    {"id": "exchanger_process_cooled_utility_heated", "meaning": "Process vapour cooled while liquid utility heated"}
+  ],
+  "evidence_placeholders": [
+    "t_in", "t_out", "p_in", "p_out", "in_stream", "out_stream",
+    "phase_in", "phase_out", "downstream_tags",
+    "hot_path_in", "hot_path_out", "hot_t_in", "hot_t_out",
+    "cold_path_in", "cold_path_out", "cold_t_in", "cold_t_out",
+    "proc_in", "proc_out", "proc_t_in", "proc_t_out",
+    "util_in", "util_out", "util_t_in", "util_t_out"
+  ]
+}
