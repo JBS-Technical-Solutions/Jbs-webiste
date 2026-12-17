@@ -163,6 +163,118 @@ def _clean_role_clause(role: str) -> str:
     return text.rstrip(" .")
 
 
+_MINOR_TOKENS = (
+    "filter",
+    "strainer",
+    "conveyor",
+    "feeder",
+    "hopper",
+    "bin",
+    "loader",
+    "screen",
+    "magnet",
+    "pulley",
+    "stacker",
+    "valve",
+    "orifice",
+    "instrument",
+    "trap",
+    "silencer",
+    "muffler",
+    "nozzle",
+    "fitting",
+)
+_MAJOR_TOKENS = (
+    "reactor",
+    "combustion",
+    "reformer",
+    "compressor",
+    "exchanger",
+    "heater",
+    "cooler",
+    "furnace",
+    "boiler",
+    "drum",
+    "separator",
+    "column",
+    "tower",
+    "pump",
+    "turbine",
+    "blower",
+    "fan",
+    "superheater",
+    "condenser",
+)
+_MAJOR_CANONICAL = {
+    "heater",
+    "exchanger",
+    "ko_drum",
+    "pump",
+    "compressor",
+    "reactor",
+}
+_MAX_MAJOR_IN_SUMMARY = 8
+
+
+def _title_equipment_name(name: Optional[str], tag: str) -> str:
+    raw = (name or "").strip()
+    if not raw:
+        return tag
+    if raw.isupper() or raw.islower():
+        return raw.title()
+    return raw
+
+
+def is_major_equipment(
+    *,
+    tag: str,
+    name: Optional[str] = None,
+    kind: Optional[str] = None,
+    canonical_type: Optional[str] = None,
+) -> bool:
+    """Process summary revolves around major process equipment only."""
+    blob = " ".join(
+        x for x in (tag or "", name or "", kind or "", canonical_type or "") if x
+    ).lower()
+    if any(tok in blob for tok in _MINOR_TOKENS):
+        return False
+    if (canonical_type or "").strip().lower() in _MAJOR_CANONICAL:
+        return True
+    return any(tok in blob for tok in _MAJOR_TOKENS)
+
+
+def build_major_process_sentence(
+    *,
+    index: int,
+    tag: str,
+    name: Optional[str],
+    role: str,
+    first_tmpl: Optional[str],
+    next_tmpl: Optional[str],
+) -> str:
+    """One narrative sentence for a major item in the process train."""
+    role_clause = _clean_role_clause(role)
+    display_name = _title_equipment_name(name, tag)
+    display = f"{display_name} ({tag})" if name else tag
+    tmpl = (
+        (first_tmpl or "{display} {role}.")
+        if index == 0
+        else (next_tmpl or "Next, {display} {role}.")
+    )
+    sentence = _safe_format(
+        tmpl,
+        {
+            "display": display,
+            "name": display_name,
+            "tag": tag,
+            "role": role_clause,
+        },
+    ).strip()
+    if sentence and not sentence.endswith("."):
+        sentence += "."
+    return sentence
+
+
 def build_equipment_sentence(
     *,
     tag: str,
@@ -174,6 +286,7 @@ def build_equipment_sentence(
     """Return (combined_or_arrival, role_sentence, display_block_arrival).
 
     Prefers one professional ``equipment_sentence``; falls back to arrival + role.
+    Kept for optional / legacy use; process summary uses major narrative instead.
     """
     role_clause = _clean_role_clause(role)
     if equip_tmpl:
@@ -291,53 +404,97 @@ def fill_templates(
     )
 
     role_by = {r["tag"]: r for r in (roles.get("equipment_roles") or []) if r.get("tag")}
-    delta_by = {d["tag"]: d for d in (deltas.get("equipment_deltas") or []) if d.get("tag")}
     eq_by = {e["tag"]: e for e in (joined.get("equipment") or []) if e.get("tag")}
+    # deltas remain an input for API compatibility / future outcome lines
+    _ = deltas
 
-    ps = pattern.get("process_summary") or {}
-    equip_tmpl = ps.get("equipment_sentence") or defaults.get("equipment_sentence")
-    arrival_tmpl = ps.get("arrival_sentence") or defaults.get("arrival_sentence")
-    role_tmpl = ps.get("role_sentence") or defaults.get("role_sentence")
-    outcome_tmpl = ps.get("outcome_sentence") or defaults.get("outcome_sentence")
+    ps = pattern.get("process_summary") or defaults.get("process_summary") or {}
+    first_tmpl = ps.get("first_major_sentence") or defaults.get("first_major_sentence")
+    next_tmpl = ps.get("next_major_sentence") or defaults.get("next_major_sentence")
+    lead_tmpl = ps.get("lead") or defaults.get("process_summary_lead") or ""
 
     process_sentences: list[dict[str, Any]] = []
     process_summary_parts: list[str] = []
+    major_index = 0
     for tag in equipment_order_tags(flow, roles):
-        role = ((role_by.get(tag) or {}).get("role") or "performs its process duty")
-        outcome = (outcome_from_delta(delta_by.get(tag)) or "").strip()
-        arrival, role_sentence, lead = build_equipment_sentence(
+        role_row = role_by.get(tag) or {}
+        eq_row = eq_by.get(tag) or {}
+        name = role_row.get("name") or eq_row.get("name")
+        kind = role_row.get("type_raw") or eq_row.get("type") or eq_row.get("kind")
+        canonical = role_row.get("canonical_type")
+        if not is_major_equipment(
             tag=tag,
+            name=name,
+            kind=kind if isinstance(kind, str) else None,
+            canonical_type=canonical if isinstance(canonical, str) else None,
+        ):
+            continue
+        if major_index >= _MAX_MAJOR_IN_SUMMARY:
+            break
+
+        role = role_row.get("role") or "performs its process duty"
+        sentence = build_major_process_sentence(
+            index=major_index,
+            tag=tag,
+            name=name if isinstance(name, str) else None,
             role=role,
-            equip_tmpl=equip_tmpl,
-            arrival_tmpl=arrival_tmpl,
-            role_tmpl=role_tmpl,
+            first_tmpl=first_tmpl,
+            next_tmpl=next_tmpl,
         )
-        outcome_sentence = ""
-        if outcome:
-            # outcome may already be a full sentence from outcome_from_delta
-            if outcome_tmpl in (None, "", "{outcome}"):
-                outcome_sentence = outcome if outcome.endswith(".") else outcome + "."
-            else:
-                outcome_sentence = _safe_format(
-                    outcome_tmpl,
-                    {"tag": tag, "outcome": outcome.rstrip(" .")},
-                ).strip()
-                if outcome_sentence and not outcome_sentence.endswith("."):
-                    outcome_sentence += "."
         block = {
             "tag": tag,
-            "arrival": lead,
-            "role_sentence": role_sentence,
-            "outcome_sentence": outcome_sentence,
+            "name": name,
+            "major": True,
+            "arrival": sentence,
+            "role_sentence": "",
+            "outcome_sentence": "",
             "role": _clean_role_clause(role),
-            "outcome": outcome,
+            "outcome": "",
         }
         process_sentences.append(block)
-        process_summary_parts.append(arrival)
-        if role_sentence:
-            process_summary_parts.append(role_sentence)
-        if outcome_sentence:
-            process_summary_parts.append(outcome_sentence)
+        process_summary_parts.append(sentence)
+        major_index += 1
+
+    # If no major item was classified, fall back to the first few flow items
+    # so Process summary is never blank.
+    if not process_summary_parts:
+        for tag in equipment_order_tags(flow, roles)[:4]:
+            role_row = role_by.get(tag) or {}
+            eq_row = eq_by.get(tag) or {}
+            name = role_row.get("name") or eq_row.get("name")
+            role = role_row.get("role") or "performs its process duty"
+            sentence = build_major_process_sentence(
+                index=len(process_summary_parts),
+                tag=tag,
+                name=name if isinstance(name, str) else None,
+                role=role,
+                first_tmpl=first_tmpl,
+                next_tmpl=next_tmpl,
+            )
+            process_sentences.append(
+                {
+                    "tag": tag,
+                    "name": name,
+                    "major": False,
+                    "arrival": sentence,
+                    "role_sentence": "",
+                    "outcome_sentence": "",
+                    "role": _clean_role_clause(role),
+                    "outcome": "",
+                }
+            )
+            process_summary_parts.append(sentence)
+
+    if lead_tmpl and process_summary_parts:
+        lead = _safe_format(
+            lead_tmpl,
+            {
+                "system_name": system_name,
+                "destination": destination,
+            },
+        ).strip()
+        if lead:
+            process_summary_parts.insert(0, lead if lead.endswith(".") else lead + ".")
 
     input_tmpl = defaults.get("input_line")
     output_tmpl = defaults.get("output_line")
@@ -453,6 +610,9 @@ def fill_templates(
         },
         "counts": {
             "process_equipment_sentences": len(process_sentences),
+            "major_equipment_in_summary": sum(
+                1 for row in process_sentences if row.get("major")
+            ),
             "inputs": len(inputs),
             "outputs": len(outputs),
             "side_streams": len(side_lines),

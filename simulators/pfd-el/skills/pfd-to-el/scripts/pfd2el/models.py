@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class StreamRef(BaseModel):
@@ -58,6 +58,13 @@ class EquipmentItem(BaseModel):
     notes: Optional[str] = None
     confidence: float = 0.9
 
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _confidence_number(cls, value: Any) -> Any:
+        if value is None or value == "":
+            return 0.9
+        return value
+
 
 class SheetConnector(BaseModel):
     """Off-page / inter-PFD inlet or outlet connector (rule 5).
@@ -83,6 +90,13 @@ class SheetConnector(BaseModel):
     )
     label: Optional[str] = Field(None, description="Raw connector text as printed")
     confidence: float = 0.8
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _confidence_number(cls, value: Any) -> Any:
+        if value is None or value == "":
+            return 0.8
+        return value
 
 
 class PfdExtraction(BaseModel):

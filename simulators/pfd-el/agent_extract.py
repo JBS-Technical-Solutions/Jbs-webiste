@@ -131,6 +131,23 @@ async def agent_lock(work_root: Path, on_wait) -> AsyncIterator[None]:
         lock_path.unlink(missing_ok=True)
 
 
+async def _model_for_plan(client, model_id: str):
+    """Plus only runs included models when their fixed variant settings are sent."""
+    from cursor_sdk import ModelSelection
+
+    models = await client.list_models()
+    chosen = next((item for item in models if item.id == model_id), None)
+    if chosen is None:
+        chosen = next((item for item in models if item.id == "composer-2.5"), None)
+    if chosen is None and models:
+        chosen = models[0]
+    if chosen is None:
+        return model_id
+    default = next((variant for variant in chosen.variants if variant.is_default), None)
+    params = tuple(default.params) if default is not None else ()
+    return ModelSelection(id=chosen.id, params=params)
+
+
 async def fill_equipment_json(work: Path) -> str:
     """Run one local agent. Returns the assistant's final text."""
     try:
@@ -147,9 +164,10 @@ async def fill_equipment_json(work: Path) -> str:
     started = time.time()
     try:
         async with await AsyncClient.launch_bridge(workspace=str(work)) as client:
+            selection = await _model_for_plan(client, model)
             create = getattr(client, "create_agent", None) or client.agents.create
             async with await create(
-                model=model,
+                model=selection,
                 api_key=key,
                 name="pfd-equipment-extract",
                 local=LocalAgentOptions(cwd=str(work)),
@@ -168,8 +186,10 @@ async def fill_equipment_json(work: Path) -> str:
     status = getattr(result, "status", None)
     text = getattr(result, "result", None) or ""
     if status != "finished":
+        code = getattr(result, "error_code", None) or ""
+        message = getattr(result, "error_message", None) or ""
         raise RuntimeError(
-            f"Cursor agent ended with status {status}. {str(text)[:1500]}".strip()
+            f"Cursor agent ended with status {status}. {code} {message} {str(text)[:1500]}".strip()
         )
     _require_valid_extracts(work, started)
     _sync_pages_index(work)
