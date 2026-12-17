@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
-"""Build a chemical-engineering Process Summary from major equipment + streams.
+"""Build a layman-friendly Process Summary from major equipment + materials.
 
-Style (PFD-2 example):
-  The process begins with ammonia (NH3) feed. The feed–product heat exchanger
-  (E-20101A/B/C/D/E/F) takes ammonia (NH3) feed and reformate. The combustion
-  reactors (R-20201A/B/C/D/E/F) crack ammonia (NH3) to hydrogen (H2) and
-  nitrogen (N2). The product cooler (E-20401) cools reformate against cooling
-  water. The air compressor (C-20501) supplies air. The process concludes with
-  cooled reformate.
+Style goal (illustrative — do not copy verbatim):
+  Incoming feed is heated by reactor product and sent to the reactor. The
+  reactor converts the feed into product. Fuel is burned with air from the
+  compressor. Hot product is cooled in the product cooler and then supplied.
 
 Rules:
-  - no stream numbers
-  - no equipment definitions (no ``is a shell-and-tube…``)
-  - equipment tags in parentheses after the everyday name (Excel-linked)
-  - compound names as ``ammonia (NH3)``, never formula alone
+  - one plain paragraph, easy everyday language
+  - connect major equipment in process sequence
+  - name the materials (ammonia, reformate, air, …) — no stream numbers
+  - no equipment tags, no equipment definitions, no hyperlinks
 """
 
 from __future__ import annotations
@@ -23,7 +20,6 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fill_sentence_templates import (
-    destination_from_product,
     equipment_order_tags,
     is_major_equipment,
     pick_primary_feed,
@@ -417,6 +413,14 @@ def _usable_materials(values: list[str]) -> list[str]:
     return [m for m in values if m and not _is_generic_material(m)]
 
 
+def _plain_material(label: str) -> str:
+    """Everyday material name — drop formula parentheticals and trailing 'feed'."""
+    text = re.sub(r"\s*\([^)]*\)", "", label or "").strip()
+    text = re.sub(r"\s+feed$", "", text, flags=re.I).strip()
+    text = re.sub(r"\s+", " ", text).strip()
+    return text or "feed"
+
+
 def _drawing_material_context(
     *,
     system_name: Optional[str],
@@ -436,6 +440,7 @@ def _drawing_material_context(
     feed = "feed"
     product = "product"
     reaction_products = "product"
+    uses_fuel_combustion = False
 
     is_reformer = any(
         k in blob
@@ -443,22 +448,16 @@ def _drawing_material_context(
     ) or ("reform" in (system_name or "").lower())
 
     if is_reformer or "ammonia" in blob or "nh3" in blob:
-        feed = "ammonia (NH3) feed"
+        feed = "ammonia"
     if is_reformer or "reformate" in blob:
         product = "reformate"
     if is_reformer or ("combustion" in blob and "reactor" in blob):
-        # Typical ammonia reformer / cracking product slate.
-        reaction_products = "hydrogen (H2) and nitrogen (N2)"
+        reaction_products = "hydrogen and nitrogen (reformate)"
+        uses_fuel_combustion = True
         if feed == "feed":
-            feed = "ammonia (NH3) feed"
+            feed = "ammonia"
         if product == "product":
             product = "reformate"
-
-    if "feed-product" in blob or "feed product" in blob:
-        if feed == "feed":
-            feed = "feed"
-        if product == "product":
-            product = "product"
 
     return {
         "feed": feed,
@@ -466,102 +465,162 @@ def _drawing_material_context(
         "reaction_products": reaction_products,
         "cooling_water": "cooling water",
         "air": "air",
+        "uses_fuel_combustion": "yes" if uses_fuel_combustion else "",
     }
 
 
-def _major_clause(
-    *,
-    name: Optional[str],
-    kind: Optional[str],
-    purpose: str,
-    in_mats: list[str],
-    out_mats: list[str],
-    ctx: dict[str, str],
-    tag: Optional[str] = None,
-) -> str:
-    """One short process clause — name + tag ref, materials, no equipment definition."""
-    label = _equipment_ref(_equipment_label(name), tag)
-    bare = _equipment_label(name)
-    blob = f"{name or ''} {kind or ''} {bare}".lower()
-    in_mats = _usable_materials(in_mats)
-    out_mats = _usable_materials(out_mats)
-    in_text = _join_materials(in_mats)
-    out_text = _join_materials(out_mats)
-    feed = ctx.get("feed") or "feed"
-    product = ctx.get("product") or "product"
-    reaction_products = ctx.get("reaction_products") or product
-    cooling_water = ctx.get("cooling_water") or "cooling water"
-
-    if "reactor" in blob or "combustion" in blob:
-        reaction = _reaction_clause_from_purpose(purpose)
-        if reaction:
-            verb = _subject_verb(bare, "cracks", "crack")
-            reaction = re.sub(
-                r"\b(cracks|converts)\b",
-                verb
-                if "crack" in reaction
-                else _subject_verb(bare, "converts", "convert"),
-                reaction,
-                count=1,
-            )
-            return f"The {label} {reaction}"
-        reactant = re.sub(r"\s+feed$", "", feed, flags=re.I).strip() or feed
-        if "ammonia" in reactant.lower() or "nh3" in reactant.lower():
-            verb = _subject_verb(bare, "cracks", "crack")
-            return f"The {label} {verb} {reactant} to {reaction_products}"
-        verb = _subject_verb(bare, "converts", "convert")
-        return f"The {label} {verb} {reactant} to {reaction_products}"
-
-    if "compressor" in blob:
-        if "air" in f"{in_text} {out_text} {bare}".lower() or not in_text:
-            verb = _subject_verb(bare, "supplies", "supply")
-            return f"The {label} {verb} air"
-        verb = _subject_verb(bare, "compresses", "compress")
-        return f"The {label} {verb} {in_text or out_text}"
-
-    if "cooler" in blob:
-        mats = [_simplify_material(m) for m in in_mats + out_mats]
-        hot = next(
-            (
-                m
-                for m in mats
-                if "cooling" not in m.lower() and m.lower() not in {"water", "cooling water"}
-            ),
-            None,
-        )
-        cold = next(
-            (m for m in mats if "cooling" in m.lower() or m.lower() == "water"),
-            None,
-        )
-        hot = hot or product
-        cold = cold or cooling_water
-        verb = _subject_verb(bare, "cools", "cool")
-        return f"The {label} {verb} {hot} against {cold}"
-
+def _classify_equipment(name: Optional[str], kind: Optional[str]) -> str:
+    """Bucket major equipment for layman sequencing."""
+    blob = f"{name or ''} {kind or ''}".lower()
+    if any(k in blob for k in ("startup", "start-up", "spare", "alternate", "standby")):
+        return "skip"
+    if any(k in blob for k in ("feed product", "feed-product", "feed/product")):
+        return "feed_product_hex"
+    if "combustion" in blob and "reactor" in blob:
+        return "combustion_reactor"
+    if "reactor" in blob and "electrical" not in blob:
+        return "reactor"
+    if "product cooler" in blob or ("cooler" in blob and "exchanger" in blob):
+        return "product_cooler"
+    if "compressor" in blob and "filter" not in blob:
+        return "compressor"
+    if "electrical" in blob and "reactor" in blob:
+        return "electrical_reactor"
     if "exchanger" in blob or "heater" in blob:
-        pair = _hex_material_pair(in_mats, out_mats)
-        if len(pair) < 2:
-            # Feed–product exchangers: always name both fluids from context.
-            if "feed" in blob and "product" in blob:
-                pair = [feed, product]
-            elif pair:
-                other = product if _material_family(pair[0]) == _material_family(feed) else feed
-                pair = [pair[0], other]
-            else:
-                pair = [feed, product]
-        verb = _subject_verb(bare, "takes", "take")
-        return f"The {label} {verb} {_join_materials(pair[:2])}"
-
+        return "exchanger"
+    if "cooler" in blob:
+        return "cooler"
     if "pump" in blob:
-        mat = in_text or feed or "liquid"
-        verb = _subject_verb(bare, "transfers", "transfer")
-        return f"The {label} {verb} {mat}"
+        return "pump"
+    return "other"
 
-    if in_text and out_text:
-        return f"The {label} takes {in_text} and delivers {out_text}"
-    if in_text:
-        return f"The {label} takes {in_text}"
-    return f"The {label} handles {feed} and {product}"
+
+def _simple_equipment_phrase(name: Optional[str], kind: Optional[str]) -> str:
+    """Short everyday equipment phrase for fallback sentences."""
+    label = _equipment_label(name)
+    blob = f"{name or ''} {kind or ''} {label}".lower()
+    if "compressor" in blob:
+        return "compressor"
+    if "cooler" in blob:
+        return "product cooler" if "product" in blob else "cooler"
+    if "reactor" in blob:
+        return "reactor"
+    if "pump" in blob:
+        return "pump"
+    if "exchanger" in blob or "heater" in blob:
+        return "heat exchanger"
+    return label or "equipment"
+
+
+def _build_layman_paragraph(
+    *,
+    majors: list[dict[str, Any]],
+    ctx: dict[str, str],
+) -> str:
+    """Connect major equipment in sequence with easy everyday wording."""
+    feed = _plain_material(ctx.get("feed") or "feed")
+    product = _plain_material(ctx.get("product") or "product")
+    reaction_products = (ctx.get("reaction_products") or product).strip()
+    uses_fuel = bool(ctx.get("uses_fuel_combustion"))
+
+    by_role: dict[str, dict[str, Any]] = {}
+    ordered_roles: list[str] = []
+    for item in majors:
+        role = _classify_equipment(item.get("name"), item.get("kind"))
+        if role == "skip":
+            continue
+        if role not in by_role:
+            by_role[role] = item
+            ordered_roles.append(role)
+
+    sentences: list[str] = []
+    compressor_used = False
+
+    if "feed_product_hex" in by_role:
+        sentences.append(
+            f"Incoming {feed} is heated by the reactor product and supplied to the reactor."
+        )
+    elif any(r in by_role for r in ("combustion_reactor", "reactor")):
+        sentences.append(f"Incoming {feed} is supplied to the reactor.")
+
+    if "combustion_reactor" in by_role or (
+        "reactor" in by_role and uses_fuel
+    ):
+        if uses_fuel or "ammonia" in feed.lower():
+            sentences.append(
+                f"The reactor converts {feed} into {reaction_products}, "
+                f"using fuel gas taken from the {product}."
+            )
+            if "compressor" in by_role:
+                sentences.append(
+                    "Fuel gas is combusted in the combustion chamber using air "
+                    "supplied by the compressor."
+                )
+                compressor_used = True
+            else:
+                sentences.append(
+                    "Fuel gas is combusted in the combustion chamber to provide "
+                    "heat for the reaction."
+                )
+        else:
+            sentences.append(f"The reactor converts {feed} into {reaction_products}.")
+    elif "reactor" in by_role:
+        sentences.append(f"The reactor converts {feed} into {reaction_products}.")
+
+    if "product_cooler" in by_role or "cooler" in by_role:
+        sentences.append(
+            f"Hot {product} from the reactor is cooled in the product cooler "
+            "and is then supplied onward."
+        )
+    elif product and any(r in by_role for r in ("combustion_reactor", "reactor")):
+        sentences.append(f"The {product} from the reactor is then supplied onward.")
+
+    if "compressor" in by_role and not compressor_used:
+        sentences.append("Air is supplied by the compressor.")
+
+    # Remaining majors that were not covered by the main train story.
+    covered = {
+        "feed_product_hex",
+        "combustion_reactor",
+        "reactor",
+        "product_cooler",
+        "cooler",
+        "compressor",
+    }
+    for role in ordered_roles:
+        if role in covered:
+            continue
+        item = by_role[role]
+        phrase = _simple_equipment_phrase(item.get("name"), item.get("kind"))
+        if role == "pump":
+            sentences.append(f"A {phrase} moves {feed} through the system.")
+        elif role == "exchanger":
+            sentences.append(
+                f"A {phrase} exchanges heat between {feed} and {product}."
+            )
+        elif role == "electrical_reactor":
+            sentences.append(
+                "An electrical reactor can provide heat when the combustion path "
+                "is not in use."
+            )
+        else:
+            sentences.append(f"The {phrase} handles {feed} and {product}.")
+
+    if not sentences:
+        return (
+            f"Incoming {feed} is processed through the main equipment and leaves "
+            f"as {product}."
+        )
+
+    # Ensure each sentence ends with a single period and join as one paragraph.
+    cleaned: list[str] = []
+    for raw in sentences:
+        text = re.sub(r"\s+", " ", (raw or "").strip()).rstrip(".")
+        if text:
+            # Capitalize first letter for consistent paragraph reading.
+            text = text[0].upper() + text[1:]
+            cleaned.append(text + ".")
+    return " ".join(cleaned)
 
 
 def _row_name(
@@ -681,15 +740,10 @@ def compose_engineer_process_summary(
     roles: dict[str, Any],
     system_name: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Return process_summary text + supporting sentence blocks."""
+    """Return a layman process_summary paragraph + supporting sentence blocks."""
     purpose_by_tag = read_equipment_purpose_rows(excel_path) if excel_path else {}
     role_by = {r["tag"]: r for r in (roles.get("equipment_roles") or []) if r.get("tag")}
     eq_by = {e["tag"]: e for e in (joined.get("equipment") or []) if e.get("tag")}
-    streams_by_id = {
-        str(s.get("stream_id")): s
-        for s in (joined.get("streams") or [])
-        if s.get("stream_id") is not None
-    }
 
     side_ids = {str(s.get("stream_id")) for s in (flow.get("side_streams") or [])}
     feed = pick_primary_feed(flow, side_ids)
@@ -701,20 +755,16 @@ def compose_engineer_process_summary(
         eq_by=eq_by,
     )
 
-    clauses: list[str] = []
-    blocks: list[dict[str, Any]] = []
-    segments: list[dict[str, Any]] = []
-
+    # Prefer named materials from streams when available; otherwise drawing context.
     feed_mat = _stream_material(feed)
-    if not feed_mat or _is_generic_material(feed_mat):
-        feed_mat = ctx["feed"]
-    opening = f"The process begins with {feed_mat}"
-    if system_name:
-        opening += f" entering the {system_name}"
-    opening = opening.rstrip(".") + "."
-    clauses.append(opening)
-    segments.append({"text": opening, "tag": None})
+    if feed_mat and not _is_generic_material(feed_mat):
+        ctx["feed"] = _plain_material(feed_mat)
+    product_mat = _stream_material(product)
+    if product_mat and not _is_generic_material(product_mat):
+        ctx["product"] = _plain_material(product_mat)
 
+    major_rows: list[dict[str, Any]] = []
+    blocks: list[dict[str, Any]] = []
     for tag in majors:
         purpose_row = purpose_by_tag.get(tag) or {}
         role_row = role_by.get(tag) or {}
@@ -726,87 +776,53 @@ def compose_engineer_process_summary(
             or eq_row.get("type")
             or eq_row.get("kind")
         )
-        purpose = (purpose_row.get("purpose") or "").strip()
-        in_mats, out_mats = _materials_for_equipment(eq_row, streams_by_id)
-        # Recover named compounds from purpose text when streams are generic.
-        guessed: list[str] = []
-        purpose_l = purpose.lower()
-        for token, formula in (
-            ("ammonia", "NH3"),
-            ("reformate", "reformate"),
-            ("hydrogen", "H2"),
-            ("nitrogen", "N2"),
-            ("cooling water", "cooling water"),
-            ("air", "air"),
-        ):
-            if token in purpose_l:
-                guessed.append(
-                    expand_compound_names(formula) if formula in {"NH3", "H2", "N2"} else token
-                )
-        if guessed:
-            in_mats = _unique_materials(list(in_mats) + guessed)
-
-        clause = _major_clause(
-            name=name if isinstance(name, str) else None,
-            kind=kind if isinstance(kind, str) else None,
-            purpose=purpose,
-            in_mats=in_mats,
-            out_mats=out_mats,
-            ctx=ctx,
-            tag=tag,
+        major_rows.append(
+            {
+                "tag": tag,
+                "name": name if isinstance(name, str) else None,
+                "kind": kind if isinstance(kind, str) else None,
+            }
         )
-        # Strip stream noise only — keep the intentional tag reference.
-        clause = expand_compound_names(strip_stream_noise(clause))
-        # Drop leftover equipment-definition phrasing if any slipped in.
-        clause = _EQUIP_DEFINE.sub(" ", clause)
-        clause = re.sub(r"\s{2,}", " ", clause).strip(" ,;")
-        if clause and not clause.endswith("."):
-            clause += "."
-        if clause:
-            clauses.append(clause)
-            segments.append({"text": clause, "tag": tag})
         blocks.append(
             {
                 "tag": tag,
                 "name": name,
                 "major": True,
-                "arrival": clause,
+                "arrival": "",
                 "role_sentence": "",
                 "outcome_sentence": "",
                 "role": "",
                 "outcome": "",
-                "source": "concise_process_narrative",
+                "source": "layman_process_narrative",
             }
         )
 
-    product_mat = _stream_material(product)
-    if not product_mat or _is_generic_material(product_mat):
-        end_mat = f"cooled {ctx['product']}"
-    else:
-        end_mat = product_mat
-    dest = destination_from_product(product, "")
-    ending = f"The process concludes with {end_mat}"
-    if dest and "downstream" not in dest.lower() and "stream" not in dest.lower():
-        ending += f" toward {dest}"
-    ending = ending.rstrip(".") + "."
-    clauses.append(ending)
-    segments.append({"text": ending, "tag": None})
-
-    summary = expand_compound_names(
-        strip_stream_noise(" ".join(c for c in clauses if c).strip())
-    )
+    summary = _build_layman_paragraph(majors=major_rows, ctx=ctx)
+    summary = strip_stream_noise(summary)
+    summary = _TAG_TOKEN.sub("", summary)
+    summary = _EQUIP_DEFINE.sub(" ", summary)
+    summary = re.sub(r"\s*\(\s*\)", "", summary)
     summary = re.sub(r"\s{2,}", " ", summary).strip()
+    # Keep everyday names; only expand a bare leftover formula if one slipped in.
+    summary = expand_compound_names(summary)
+    # Layman style prefers plain compound words — strip formula parentheticals
+    # except the intentional "(reformate)" gloss on hydrogen/nitrogen.
+    summary = re.sub(
+        r"\b(ammonia|hydrogen|nitrogen|oxygen|methane)\s*\((?:NH3|H2|N2|O2|CH4)\)",
+        r"\1",
+        summary,
+        flags=re.I,
+    )
     if not summary:
         summary = (
             "Insufficient linked stream and equipment data were available to write "
             "a process summary for this drawing."
         )
-        segments = [{"text": summary, "tag": None}]
 
     return {
         "process_summary": summary,
         "process_summary_sentences": blocks,
-        "process_summary_segments": segments,
+        "process_summary_segments": [{"text": summary, "tag": None}],
         "major_tags": majors,
-        "method": "concise_process_narrative",
+        "method": "layman_process_narrative",
     }
