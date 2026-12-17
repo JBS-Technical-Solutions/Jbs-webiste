@@ -3,14 +3,16 @@
 
 Style (PFD-2 example):
   The process begins with ammonia (NH3) feed. The feed–product heat exchanger
-  takes ammonia (NH3) feed and reformate. The jacketed combustion reactor cracks
-  ammonia (NH3) to hydrogen (H2) and nitrogen (N2). The product cooler cools
-  reformate against cooling water. The air compressor supplies air. The process
-  concludes with cooled product.
+  (E-20101A/B/C/D/E/F) takes ammonia (NH3) feed and reformate. The combustion
+  reactors (R-20201A/B/C/D/E/F) crack ammonia (NH3) to hydrogen (H2) and
+  nitrogen (N2). The product cooler (E-20401) cools reformate against cooling
+  water. The air compressor (C-20501) supplies air. The process concludes with
+  cooled reformate.
 
 Rules:
   - no stream numbers
-  - no equipment definitions / tags
+  - no equipment definitions (no ``is a shell-and-tube…``)
+  - equipment tags in parentheses after the everyday name (Excel-linked)
   - compound names as ``ammonia (NH3)``, never formula alone
 """
 
@@ -133,17 +135,33 @@ def expand_compound_names(text: str) -> str:
     return out
 
 
-def strip_stream_and_tag_noise(text: str) -> str:
-    """Remove stream numbers and equipment tags from narrative text."""
+def strip_stream_noise(text: str) -> str:
+    """Remove stream numbers from narrative text (keep equipment tags)."""
     cleaned = _STREAM_NUM.sub("", text or "")
     cleaned = _BARE_STREAM_ID.sub("", cleaned)
-    cleaned = _TAG_TOKEN.sub("", cleaned)
-    cleaned = re.sub(r"\s*\(\s*\)", "", cleaned)
     cleaned = re.sub(r"\s{2,}", " ", cleaned)
     cleaned = re.sub(r"\s+,", ",", cleaned)
     cleaned = re.sub(r",\s*,+", ", ", cleaned)
     cleaned = re.sub(r"\s+\.", ".", cleaned)
     return cleaned.strip(" ,;")
+
+
+def strip_stream_and_tag_noise(text: str) -> str:
+    """Remove stream numbers and stray equipment tags from material labels."""
+    cleaned = strip_stream_noise(text or "")
+    cleaned = _TAG_TOKEN.sub("", cleaned)
+    cleaned = re.sub(r"\s*\(\s*\)", "", cleaned)
+    cleaned = re.sub(r"\s{2,}", " ", cleaned)
+    return cleaned.strip(" ,;")
+
+
+def _equipment_ref(label: str, tag: Optional[str]) -> str:
+    """Everyday equipment name with tag reference: ``feed–product heat exchanger (E-20101)``."""
+    base = (label or "major equipment").strip()
+    tag_text = (tag or "").strip()
+    if not tag_text:
+        return base
+    return f"{base} ({tag_text})"
 
 
 def read_equipment_purpose_rows(excel_path: Path) -> dict[str, dict[str, str]]:
@@ -459,10 +477,12 @@ def _major_clause(
     in_mats: list[str],
     out_mats: list[str],
     ctx: dict[str, str],
+    tag: Optional[str] = None,
 ) -> str:
-    """One short process clause — no definition, no stream numbers, no tags."""
-    label = _equipment_label(name)
-    blob = f"{name or ''} {kind or ''} {label}".lower()
+    """One short process clause — name + tag ref, materials, no equipment definition."""
+    label = _equipment_ref(_equipment_label(name), tag)
+    bare = _equipment_label(name)
+    blob = f"{name or ''} {kind or ''} {bare}".lower()
     in_mats = _usable_materials(in_mats)
     out_mats = _usable_materials(out_mats)
     in_text = _join_materials(in_mats)
@@ -475,21 +495,28 @@ def _major_clause(
     if "reactor" in blob or "combustion" in blob:
         reaction = _reaction_clause_from_purpose(purpose)
         if reaction:
-            verb = _subject_verb(label, "cracks", "crack")
-            reaction = re.sub(r"\b(cracks|converts)\b", verb if "crack" in reaction else _subject_verb(label, "converts", "convert"), reaction, count=1)
+            verb = _subject_verb(bare, "cracks", "crack")
+            reaction = re.sub(
+                r"\b(cracks|converts)\b",
+                verb
+                if "crack" in reaction
+                else _subject_verb(bare, "converts", "convert"),
+                reaction,
+                count=1,
+            )
             return f"The {label} {reaction}"
         reactant = re.sub(r"\s+feed$", "", feed, flags=re.I).strip() or feed
         if "ammonia" in reactant.lower() or "nh3" in reactant.lower():
-            verb = _subject_verb(label, "cracks", "crack")
+            verb = _subject_verb(bare, "cracks", "crack")
             return f"The {label} {verb} {reactant} to {reaction_products}"
-        verb = _subject_verb(label, "converts", "convert")
+        verb = _subject_verb(bare, "converts", "convert")
         return f"The {label} {verb} {reactant} to {reaction_products}"
 
     if "compressor" in blob:
-        if "air" in f"{in_text} {out_text} {label}".lower() or not in_text:
-            verb = _subject_verb(label, "supplies", "supply")
+        if "air" in f"{in_text} {out_text} {bare}".lower() or not in_text:
+            verb = _subject_verb(bare, "supplies", "supply")
             return f"The {label} {verb} air"
-        verb = _subject_verb(label, "compresses", "compress")
+        verb = _subject_verb(bare, "compresses", "compress")
         return f"The {label} {verb} {in_text or out_text}"
 
     if "cooler" in blob:
@@ -508,7 +535,7 @@ def _major_clause(
         )
         hot = hot or product
         cold = cold or cooling_water
-        verb = _subject_verb(label, "cools", "cool")
+        verb = _subject_verb(bare, "cools", "cool")
         return f"The {label} {verb} {hot} against {cold}"
 
     if "exchanger" in blob or "heater" in blob:
@@ -522,12 +549,12 @@ def _major_clause(
                 pair = [pair[0], other]
             else:
                 pair = [feed, product]
-        verb = _subject_verb(label, "takes", "take")
+        verb = _subject_verb(bare, "takes", "take")
         return f"The {label} {verb} {_join_materials(pair[:2])}"
 
     if "pump" in blob:
         mat = in_text or feed or "liquid"
-        verb = _subject_verb(label, "transfers", "transfer")
+        verb = _subject_verb(bare, "transfers", "transfer")
         return f"The {label} {verb} {mat}"
 
     if in_text and out_text:
@@ -676,6 +703,7 @@ def compose_engineer_process_summary(
 
     clauses: list[str] = []
     blocks: list[dict[str, Any]] = []
+    segments: list[dict[str, Any]] = []
 
     feed_mat = _stream_material(feed)
     if not feed_mat or _is_generic_material(feed_mat):
@@ -683,7 +711,9 @@ def compose_engineer_process_summary(
     opening = f"The process begins with {feed_mat}"
     if system_name:
         opening += f" entering the {system_name}"
-    clauses.append(opening.rstrip(".") + ".")
+    opening = opening.rstrip(".") + "."
+    clauses.append(opening)
+    segments.append({"text": opening, "tag": None})
 
     for tag in majors:
         purpose_row = purpose_by_tag.get(tag) or {}
@@ -723,8 +753,10 @@ def compose_engineer_process_summary(
             in_mats=in_mats,
             out_mats=out_mats,
             ctx=ctx,
+            tag=tag,
         )
-        clause = expand_compound_names(strip_stream_and_tag_noise(clause))
+        # Strip stream noise only — keep the intentional tag reference.
+        clause = expand_compound_names(strip_stream_noise(clause))
         # Drop leftover equipment-definition phrasing if any slipped in.
         clause = _EQUIP_DEFINE.sub(" ", clause)
         clause = re.sub(r"\s{2,}", " ", clause).strip(" ,;")
@@ -732,6 +764,7 @@ def compose_engineer_process_summary(
             clause += "."
         if clause:
             clauses.append(clause)
+            segments.append({"text": clause, "tag": tag})
         blocks.append(
             {
                 "tag": tag,
@@ -755,23 +788,25 @@ def compose_engineer_process_summary(
     ending = f"The process concludes with {end_mat}"
     if dest and "downstream" not in dest.lower() and "stream" not in dest.lower():
         ending += f" toward {dest}"
-    clauses.append(ending.rstrip(".") + ".")
+    ending = ending.rstrip(".") + "."
+    clauses.append(ending)
+    segments.append({"text": ending, "tag": None})
 
     summary = expand_compound_names(
-        strip_stream_and_tag_noise(" ".join(c for c in clauses if c).strip())
+        strip_stream_noise(" ".join(c for c in clauses if c).strip())
     )
-    # Final hygiene: no stream numbers, no tags.
-    summary = strip_stream_and_tag_noise(summary)
     summary = re.sub(r"\s{2,}", " ", summary).strip()
     if not summary:
         summary = (
             "Insufficient linked stream and equipment data were available to write "
             "a process summary for this drawing."
         )
+        segments = [{"text": summary, "tag": None}]
 
     return {
         "process_summary": summary,
         "process_summary_sentences": blocks,
+        "process_summary_segments": segments,
         "major_tags": majors,
         "method": "concise_process_narrative",
     }

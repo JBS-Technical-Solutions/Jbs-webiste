@@ -181,6 +181,9 @@ def run_system_purpose_pipeline(
         filled["process_summary_sentences"] = narrative.get(
             "process_summary_sentences"
         ) or filled.get("process_summary_sentences")
+        filled["process_summary_segments"] = narrative.get(
+            "process_summary_segments"
+        ) or filled.get("process_summary_segments") or []
         filled["process_summary_method"] = narrative.get("method")
         filled["process_summary_major_tags"] = narrative.get("major_tags") or []
         counts = dict(filled.get("counts") or {})
@@ -233,6 +236,7 @@ def run_system_purpose_pipeline(
         validation["sheet_ready"] = {
             "overall_purpose": with_nums.get("overall_purpose"),
             "process_summary": with_nums.get("process_summary"),
+            "process_summary_segments": with_nums.get("process_summary_segments") or [],
             "inputs": with_nums.get("inputs"),
             "outputs": with_nums.get("outputs"),
             "side_streams": with_nums.get("side_streams"),
