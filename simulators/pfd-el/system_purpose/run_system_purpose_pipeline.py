@@ -66,6 +66,7 @@ def run_system_purpose_pipeline(
             read_drawing_meta,
         )
         from extract_keywords import extract_keywords, read_drawing_meta as kw_drawing
+        from compose_process_summary import compose_engineer_process_summary
         from fill_sentence_templates import fill_templates
         from calculate_sentence_numbers import (
             compute_numbers,
@@ -165,6 +166,28 @@ def run_system_purpose_pipeline(
             joined=joined,
             missing=missing,
         )
+        # Replace template Process Summary with a start-to-end engineer narrative
+        # that names the materials carried by the major-equipment streams.
+        narrative = compose_engineer_process_summary(
+            excel_path=excel_path,
+            flow=flow,
+            joined=joined,
+            roles=roles,
+            system_name=filled.get("system_name"),
+        )
+        filled["process_summary"] = narrative.get("process_summary") or filled.get(
+            "process_summary"
+        )
+        filled["process_summary_sentences"] = narrative.get(
+            "process_summary_sentences"
+        ) or filled.get("process_summary_sentences")
+        filled["process_summary_method"] = narrative.get("method")
+        filled["process_summary_major_tags"] = narrative.get("major_tags") or []
+        counts = dict(filled.get("counts") or {})
+        counts["major_equipment_in_summary"] = len(
+            filled.get("process_summary_major_tags") or []
+        )
+        filled["counts"] = counts
         filled_path = out_dir / f"{joined_path.stem.replace('_joined_system_data', '')}_filled_sentences.json"
         filled_path.write_text(json.dumps(filled, indent=2, ensure_ascii=False), encoding="utf-8")
         result["steps_ok"].append("9_sentences")
