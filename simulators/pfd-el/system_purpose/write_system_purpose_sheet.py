@@ -23,6 +23,7 @@ from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
+
 def _sheet_layout() -> dict[str, Any]:
     try:
         from load_config import load_config
@@ -109,6 +110,72 @@ def _write_paragraph(ws, row: int, text: str) -> int:
     return row + 1
 
 
+def _equipment_purpose_tag_rows(wb) -> dict[str, int]:
+    """Map equipment tag → 1-based row on the Equipment Purpose sheet."""
+    if "Equipment Purpose" not in wb.sheetnames:
+        return {}
+    ws = wb["Equipment Purpose"]
+    headers = [c.value for c in next(ws.iter_rows(min_row=1, max_row=1))]
+    try:
+        tag_col = next(
+            i for i, h in enumerate(headers) if h and str(h).strip().lower() == "tag"
+        )
+    except StopIteration:
+        tag_col = 0
+    out: dict[str, int] = {}
+    for r in range(2, ws.max_row + 1):
+        value = ws.cell(r, tag_col + 1).value
+        if value is None:
+            continue
+        tag = str(value).strip()
+        if tag:
+            out[tag] = r
+            out[tag.upper()] = r
+    return out
+
+
+def _apply_equipment_hyperlink(cell, tag: str, tag_rows: dict[str, int]) -> None:
+    """Link a Process Summary sentence to its Equipment Purpose row."""
+    row = tag_rows.get(tag) or tag_rows.get(tag.upper())
+    if not row:
+        return
+    # Internal workbook jump — opens the Equipment Purpose row for this tag.
+    cell.hyperlink = f"'Equipment Purpose'!A{row}"
+    cell.font = Font(color="0563C1", underline="single")
+
+
+def _write_process_summary(
+    ws,
+    row: int,
+    *,
+    summary: str,
+    segments: Optional[list[dict[str, Any]]],
+    tag_rows: dict[str, int],
+) -> int:
+    """Write Process Summary with professional per-equipment hyperlinks.
+
+    Each major-equipment sentence is its own row and links to Equipment Purpose.
+    Opening / closing lines stay plain text.
+    """
+    wrap = Alignment(wrap_text=True, vertical="top")
+    segs = [s for s in (segments or []) if isinstance(s, dict) and (s.get("text") or "").strip()]
+    if not segs:
+        return _write_paragraph(ws, row, summary)
+
+    for seg in segs:
+        text = str(seg.get("text") or "").strip()
+        if not text:
+            continue
+        cell = ws.cell(row, 1, text)
+        cell.alignment = wrap
+        ws.row_dimensions[row].height = max(22, min(90, 14 * (1 + len(text) // 90)))
+        tag = seg.get("tag")
+        if isinstance(tag, str) and tag.strip():
+            _apply_equipment_hyperlink(cell, tag.strip(), tag_rows)
+        row += 1
+    return row
+
+
 def _write_bullets(ws, row: int, lines: list[str]) -> int:
     for line in lines:
         ws.cell(row, 1, f"• {line}")
@@ -149,6 +216,11 @@ def build_sheet_payload(
 
     overall = ready.get("overall_purpose") or sentences.get("overall_purpose") or ""
     process = ready.get("process_summary") or sentences.get("process_summary") or ""
+    process_segments = (
+        ready.get("process_summary_segments")
+        or sentences.get("process_summary_segments")
+        or []
+    )
     inputs = ready.get("inputs") or sentences.get("inputs") or []
     outputs = ready.get("outputs") or sentences.get("outputs") or []
     sides = ready.get("side_streams") or sentences.get("side_streams") or []
@@ -191,6 +263,7 @@ def build_sheet_payload(
         "review_note": REVIEW_NOTE,
         "overall_purpose": overall,
         "process_summary": process,
+        "process_summary_segments": process_segments,
         "area_purpose_summaries": area_purpose_summaries,
         "inputs": inputs,
         "outputs": outputs,
@@ -236,7 +309,14 @@ def write_system_purpose_sheet(excel_path: Path, payload: dict[str, Any]) -> Pat
     row += 1
 
     row = _write_section_header(ws, row, sections.get("process_summary") or "2. Process summary")
-    row = _write_paragraph(ws, row, str(payload.get("process_summary") or ""))
+    tag_rows = _equipment_purpose_tag_rows(wb)
+    row = _write_process_summary(
+        ws,
+        row,
+        summary=str(payload.get("process_summary") or ""),
+        segments=list(payload.get("process_summary_segments") or []),
+        tag_rows=tag_rows,
+    )
     row += 1
 
     # Area purpose summary — one column per facility area / module
