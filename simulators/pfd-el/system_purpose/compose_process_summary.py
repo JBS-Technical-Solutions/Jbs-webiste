@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Build a chemical-engineering Process Summary from major equipment + streams.
 
-Uses Equipment Purpose prose (already material-aware) when present, otherwise
-synthesizes from equipment names and HMB/stream service labels. Filters and
-other minor items are omitted so the narrative follows the main process train
-from feed to product.
+Style (PFD-2 example):
+  The process begins with ammonia (NH3) feed. The feed–product heat exchanger
+  takes ammonia (NH3) feed and reformate. The jacketed combustion reactor cracks
+  ammonia (NH3) to hydrogen (H2) and nitrogen (N2). The product cooler cools
+  reformate against cooling water. The air compressor supplies air. The process
+  concludes with cooled product.
+
+Rules:
+  - no stream numbers
+  - no equipment definitions / tags
+  - compound names as ``ammonia (NH3)``, never formula alone
 """
 
 from __future__ import annotations
@@ -14,7 +21,6 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fill_sentence_templates import (
-    _title_equipment_name,
     destination_from_product,
     equipment_order_tags,
     is_major_equipment,
@@ -25,11 +31,7 @@ from fill_sentence_templates import (
 # Feed HEX → reactor → product cooler → compressor (PFD-2 style train).
 _MAX_MAJOR_IN_SUMMARY = 4
 
-_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
-_ON_PATH = re.compile(r"\s*On path\b.{0,220}?(?:\.|$)", re.I | re.S)
-
-# Formula → everyday compound / material name. Process summary must not leave
-# formulas standing alone without the chemical name.
+# Formula → everyday compound / material name.
 _COMPOUND_NAMES: dict[str, str] = {
     "NH3": "ammonia",
     "NH₃": "ammonia",
@@ -66,6 +68,20 @@ _COMPOUND_NAMES: dict[str, str] = {
     "HE": "helium",
 }
 
+_STREAM_NUM = re.compile(
+    r"\b(?:stream|streams)\s+\d{1,4}[A-Za-z]?\b|\bon\s+stream\s+\d{1,4}[A-Za-z]?\b",
+    re.I,
+)
+_BARE_STREAM_ID = re.compile(r"\bstream\s+\d{1,4}[A-Za-z]?\b", re.I)
+_TAG_TOKEN = re.compile(r"\b[A-Z]{1,3}-?\d{2,5}(?:[A-Z](?:/[A-Z])*)?\b")
+_EQUIP_DEFINE = re.compile(
+    r"\bis\s+an?\s+(?:plate-and-frame|shell-and-tube|jacketed|electrically\s+heated|"
+    r"air|centrifugal|reciprocating)?\s*[\w\-/\s]{0,40}?"
+    r"(?:heat\s+exchanger|reactor|compressor|pump|cooler|heater|vessel|drum)\b"
+    r"(?:\s*:\s*)?",
+    re.I,
+)
+
 
 def _as_str(value: Any) -> Optional[str]:
     if value is None:
@@ -75,24 +91,16 @@ def _as_str(value: Any) -> Optional[str]:
 
 
 def _formula_variants(formula: str) -> list[str]:
-    """ASCII + common Unicode subscript forms for matching."""
     sub = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
     plain = formula.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
-    variants = {formula, plain, plain.translate(sub)}
-    return sorted(variants, key=len, reverse=True)
+    return sorted({formula, plain, plain.translate(sub)}, key=len, reverse=True)
 
 
 def expand_compound_names(text: str) -> str:
-    """Ensure formulas appear with compound names, never formula-only.
-
-    Examples:
-      NH3 feed → ammonia (NH3) feed
-      (H₂ 0.72, N₂ 0.24) → (hydrogen (H₂) 0.72, nitrogen (N₂) 0.24)
-    """
+    """Ensure formulas appear with compound names, never formula-only."""
     if not text:
         return text
 
-    # Unique formula strings, longest first (CO2 before CO).
     forms: list[tuple[str, str]] = []
     seen_forms: set[str] = set()
     for formula, name in sorted(_COMPOUND_NAMES.items(), key=lambda kv: len(kv[0]), reverse=True):
@@ -111,17 +119,31 @@ def expand_compound_names(text: str) -> str:
         for match in pattern.finditer(out):
             start, end = match.span()
             lookbehind = out[max(0, start - len(name) - 4) : start]
-            # Already written as "ammonia (NH3)" — leave the formula alone.
             if re.search(rf"{re.escape(name)}\s*\(\s*$", lookbehind, re.I):
                 continue
             pieces.append(out[last:start])
-            pieces.append(f"{name} ({match.group(0)})")
+            # Prefer ASCII formula in the parenthetical: ammonia (NH3)
+            ascii_form = form.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+            pieces.append(f"{name} ({ascii_form})")
             last = end
             changed = True
         if changed:
             pieces.append(out[last:])
             out = "".join(pieces)
     return out
+
+
+def strip_stream_and_tag_noise(text: str) -> str:
+    """Remove stream numbers and equipment tags from narrative text."""
+    cleaned = _STREAM_NUM.sub("", text or "")
+    cleaned = _BARE_STREAM_ID.sub("", cleaned)
+    cleaned = _TAG_TOKEN.sub("", cleaned)
+    cleaned = re.sub(r"\s*\(\s*\)", "", cleaned)
+    cleaned = re.sub(r"\s{2,}", " ", cleaned)
+    cleaned = re.sub(r"\s+,", ",", cleaned)
+    cleaned = re.sub(r",\s*,+", ", ", cleaned)
+    cleaned = re.sub(r"\s+\.", ".", cleaned)
+    return cleaned.strip(" ,;")
 
 
 def read_equipment_purpose_rows(excel_path: Path) -> dict[str, dict[str, str]]:
@@ -170,107 +192,274 @@ def read_equipment_purpose_rows(excel_path: Path) -> dict[str, dict[str, str]]:
     return out
 
 
+def _clean_material_label(raw: str) -> str:
+    text = raw or ""
+    # Drop equipment references embedded in HMB/service notes.
+    text = re.sub(
+        r"\b(?:to|from|near|after|before|via|at)\s+[A-Z]{1,3}-?\d[\w/]*\b",
+        "",
+        text,
+        flags=re.I,
+    )
+    text = strip_stream_and_tag_noise(text)
+    text = re.sub(r"\([^)]*(?:NOT|filter|OSBL|printed HMB)[^)]*\)", "", text, flags=re.I)
+    text = re.sub(r"\b(?:branch|related|suction|discharge)\b", "", text, flags=re.I)
+    text = re.sub(r"\s+", " ", text).strip(" ,.-/")
+    text = re.sub(r"\b(?:to|from|near|after|before|via|at)\s*$", "", text, flags=re.I)
+    text = re.sub(r"^(?:to|from|near|after|before|via|at)\b\s*", "", text, flags=re.I)
+    text = text.strip(" ,.-/")
+    # Prefer the material noun phrase; keep feed/product/cooling-water sense.
+    text = re.sub(r"^(?:small|hot|cold)\s+", "", text, flags=re.I)
+    if not text or text.lower() in {"process fluid", "vapour process fluid", "liquid process fluid"}:
+        return ""
+    # Utility shorthand → readable material names.
+    low = text.lower()
+    if re.search(r"\bcws\b|cooling\s*water\s*supply", low):
+        text = "cooling water"
+    elif re.search(r"\bcwr\b|cooling\s*water\s*return", low):
+        text = "cooling water return"
+    return expand_compound_names(text)
+
+
 def _stream_material(stream: Optional[dict[str, Any]]) -> Optional[str]:
     if not stream:
         return None
     service = _as_str(stream.get("service"))
     if service:
-        # Drop leading boilerplate such as "NH3 feed to E-20101"
-        cleaned = re.sub(r"\bto\s+[A-Z]-?\d[\w/]*\b", "", service, flags=re.I)
-        cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.-")
+        cleaned = _clean_material_label(service)
         if cleaned:
-            return expand_compound_names(cleaned)
-    phase = _as_str(stream.get("phase"))
-    if phase:
-        return f"{phase} process fluid"
+            return cleaned
     return None
 
 
-def _condense_purpose(text: str, *, max_sentences: int = 2, max_chars: int = 520) -> str:
-    """Keep the engineer description; drop path-by-path HMB commentary."""
-    cleaned = _ON_PATH.sub(" ", text or "")
-    # Drop measured delta tails. Do not use [^.]* — values like -0.1 contain dots.
-    cleaned = re.sub(
-        r"\s*(?:,\s*)?(?:and\s+)?(?:increases|decreases|raises|lowers|rises|falls)\s+"
-        r"(?:the\s+)?(?:pressure|temperature|enthalpy(?:\s+flow)?)"
-        r"(?:\s+from\s+-?\d+(?:\.\d+)?\s+to\s+-?\d+(?:\.\d+)?(?:\s*[A-Za-z°/%]+)?)?",
-        "",
-        cleaned,
-        flags=re.I,
-    )
-    cleaned = re.sub(
-        r"\s*(?:,\s*)?(?:and\s+)?(?:enthalpy flow|temperature|pressure)\s+"
-        r"(?:rises|falls|increases|decreases)\s+from\s+-?\d+(?:\.\d+)?\s+to\s+-?\d+(?:\.\d+)?"
-        r"(?:\s*[A-Za-z°/%]+)?",
-        "",
-        cleaned,
-        flags=re.I,
-    )
-    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,;")
-    cleaned = re.sub(r"\s*\.\s*\.", ".", cleaned)
-    if cleaned and not cleaned.endswith("."):
-        cleaned += "."
-    sentences = [s.strip(" ,;") for s in _SENTENCE_SPLIT.split(cleaned) if s.strip()]
-    keep: list[str] = []
-    total = 0
-    for sentence in sentences:
-        if not sentence or not sentence[0].isalpha():
-            continue
-        if len(sentence) < 28:
-            continue
-        # Skip leftover number-only fragments.
-        if re.match(r"^[\d.\-\s]+", sentence):
-            continue
-        if not sentence.endswith("."):
-            sentence += "."
-        if total + len(sentence) > max_chars and keep:
-            break
-        keep.append(sentence)
-        total += len(sentence) + 1
-        if len(keep) >= max_sentences:
-            break
-    return " ".join(keep).strip()
+def _equipment_label(name: Optional[str]) -> str:
+    """Short everyday equipment phrase — no tag, no definition."""
+    raw = (name or "").strip()
+    if not raw:
+        return "major equipment"
+    label = raw.replace("_", " ").replace("/", " ")
+    label = re.sub(r"\s+", " ", label).strip()
+    # Prefer title-ish lower for mid-sentence use: "feed–product heat exchanger"
+    lower = label.lower()
+    lower = lower.replace("feed product", "feed–product")
+    lower = lower.replace("re for mate", "reformate")
+    return lower
 
 
-def _synthesize_from_streams(
-    *,
-    tag: str,
-    name: Optional[str],
-    role: str,
+def _unique_materials(values: list[str]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        key = re.sub(r"\s+", " ", value.lower()).strip()
+        # Collapse "ammonia (NH3) feed" vs "ammonia feed"
+        key_norm = re.sub(r"\s*\([^)]*\)", "", key).strip()
+        if not key_norm or key_norm in seen:
+            continue
+        if "process fluid" in key_norm:
+            continue
+        seen.add(key_norm)
+        out.append(value)
+    return out
+
+
+def _materials_for_equipment(
     eq: dict[str, Any],
     streams_by_id: dict[str, dict[str, Any]],
-) -> str:
-    display = _title_equipment_name(name, tag)
-    inlets = [_as_str(s) for s in (eq.get("inlet_streams") or [])]
-    outlets = [_as_str(s) for s in (eq.get("outlet_streams") or [])]
-    in_mats = []
-    for sid in inlets:
-        if not sid:
-            continue
-        mat = _stream_material(streams_by_id.get(sid))
+) -> tuple[list[str], list[str]]:
+    inlets: list[str] = []
+    outlets: list[str] = []
+    for sid in eq.get("inlet_streams") or []:
+        mat = _stream_material(streams_by_id.get(str(sid)))
         if mat:
-            in_mats.append(f"{mat} (stream {sid})")
-        else:
-            in_mats.append(f"stream {sid}")
-    out_mats = []
-    for sid in outlets:
-        if not sid:
-            continue
-        mat = _stream_material(streams_by_id.get(sid))
+            inlets.append(mat)
+    for sid in eq.get("outlet_streams") or []:
+        mat = _stream_material(streams_by_id.get(str(sid)))
         if mat:
-            out_mats.append(f"{mat} (stream {sid})")
-        else:
-            out_mats.append(f"stream {sid}")
+            outlets.append(mat)
+    # Duty streams often carry the second fluid on HEX / coolers.
+    for sid in eq.get("duty_inlet_streams") or []:
+        mat = _stream_material(streams_by_id.get(str(sid)))
+        if mat:
+            inlets.append(mat)
+    for sid in eq.get("duty_outlet_streams") or []:
+        mat = _stream_material(streams_by_id.get(str(sid)))
+        if mat:
+            outlets.append(mat)
+    return _unique_materials(inlets), _unique_materials(outlets)
 
-    role_clause = re.sub(r"^(which|that)\s+", "", (role or "").strip(), flags=re.I).rstrip(" .")
-    if in_mats and out_mats:
-        return (
-            f"{display} ({tag}) receives {', '.join(in_mats)} and delivers "
-            f"{', '.join(out_mats)}; it {role_clause}."
+
+def _join_materials(items: list[str]) -> str:
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return ", ".join(items[:-1]) + f", and {items[-1]}"
+
+
+def _reaction_clause_from_purpose(purpose: str) -> Optional[str]:
+    """Pull a short conversion clause from Equipment Purpose if present."""
+    text = purpose or ""
+    # Prefer explicit ammonia cracking with named products (ignore decimals in HMB).
+    if re.search(r"\bcracks\b", text, flags=re.I) and re.search(r"\bammonia\b|\bNH[3₃]\b", text, flags=re.I):
+        if re.search(r"\bH[₂2]\b", text) and re.search(r"\bN[₂2]\b", text):
+            return "cracks ammonia (NH3) to hydrogen (H2) and nitrogen (N2)"
+        return "cracks ammonia (NH3) to a hydrogen-rich product"
+    if re.search(r"\bconverts\b", text, flags=re.I) and re.search(r"\bammonia\b|\bNH[3₃]\b", text, flags=re.I):
+        if re.search(r"\bH[₂2]\b", text) and re.search(r"\bN[₂2]\b", text):
+            return "converts ammonia (NH3) to hydrogen (H2) and nitrogen (N2)"
+    return None
+
+
+def _simplify_material(label: str) -> str:
+    """Shorten service labels for narrative use."""
+    text = label.strip()
+    text = re.sub(r"^(?:heated|cooled|combined|hot|cold)\s+", "", text, flags=re.I)
+    text = re.sub(r"\s+/.*$", "", text)  # "reformate / fuel" → reformate
+    return text.strip()
+
+
+def _material_family(label: str) -> str:
+    key = re.sub(r"\s*\([^)]*\)", "", label.lower()).strip()
+    for family in (
+        "ammonia",
+        "reformate",
+        "hydrogen",
+        "nitrogen",
+        "cooling water",
+        "water",
+        "air",
+        "glycol",
+        "steam",
+        "methane",
+        "feed",
+        "product",
+    ):
+        if family in key:
+            return family
+    return key
+
+
+def _hex_material_pair(in_mats: list[str], out_mats: list[str]) -> list[str]:
+    """Two materials for an exchanger clause — prefer feed + reformate style."""
+    candidates = [_simplify_material(m) for m in (in_mats + out_mats)]
+    # Rank: reformate/product/utility before a second ammonia-like label.
+    def rank(mat: str) -> int:
+        fam = _material_family(mat)
+        order = {
+            "feed": 0,
+            "ammonia": 1,
+            "reformate": 2,
+            "product": 3,
+            "cooling water": 4,
+            "water": 5,
+            "air": 6,
+            "glycol": 7,
+            "steam": 8,
+        }
+        return order.get(fam, 20)
+
+    ranked = sorted(candidates, key=rank)
+    pair: list[str] = []
+    families: set[str] = set()
+    for mat in ranked:
+        fam = _material_family(mat)
+        if not fam or fam in families:
+            continue
+        families.add(fam)
+        # Prefer the feed-labelled ammonia over bare ammonia.
+        if fam == "ammonia":
+            feedish = next((m for m in candidates if "feed" in m.lower() and "ammonia" in m.lower()), mat)
+            pair.append(feedish)
+        else:
+            pair.append(mat)
+        if len(pair) >= 2:
+            break
+    return pair
+
+
+def _major_clause(
+    *,
+    name: Optional[str],
+    kind: Optional[str],
+    purpose: str,
+    in_mats: list[str],
+    out_mats: list[str],
+) -> str:
+    """One short process clause — no definition, no stream numbers, no tags."""
+    label = _equipment_label(name)
+    blob = f"{name or ''} {kind or ''} {label}".lower()
+    in_text = _join_materials(in_mats)
+    out_text = _join_materials(out_mats)
+
+    if "reactor" in blob or "combustion" in blob:
+        reaction = _reaction_clause_from_purpose(purpose)
+        if reaction:
+            return f"The {label} {reaction}"
+        # Keep only the main process reactant / product, not utility air / exhaust.
+        process_in = [
+            m
+            for m in in_mats
+            if not any(x in m.lower() for x in ("air", "exhaust", "fuel", "cooling"))
+        ]
+        process_out = [
+            m
+            for m in out_mats
+            if not any(x in m.lower() for x in ("air", "exhaust", "fuel", "cooling"))
+        ]
+        if process_in and process_out:
+            return f"The {label} converts {_join_materials(process_in[:1])} to {_join_materials(process_out[:1])}"
+        if process_in:
+            return f"The {label} reacts {_join_materials(process_in[:1])}"
+        return f"The {label} provides the reaction duty"
+
+    if "compressor" in blob:
+        mat = in_text or out_text or ""
+        if "air" in f"{mat} {label}".lower() or not mat:
+            return f"The {label} supplies air"
+        return f"The {label} compresses {mat}"
+
+    if "cooler" in blob:
+        mats = [_simplify_material(m) for m in in_mats + out_mats]
+        hot = next(
+            (
+                m
+                for m in mats
+                if "cooling" not in m.lower() and m.lower() not in {"water", "cooling water"}
+            ),
+            None,
         )
-    if in_mats:
-        return f"{display} ({tag}) receives {', '.join(in_mats)} and {role_clause}."
-    return f"{display} ({tag}) {role_clause}."
+        cold = next(
+            (m for m in mats if "cooling" in m.lower() or m.lower() == "water"),
+            None,
+        )
+        if hot and cold:
+            return f"The {label} cools {hot} against {cold}"
+        if hot:
+            return f"The {label} cools {hot}"
+        return f"The {label} cools the product"
+
+    if "exchanger" in blob or "heater" in blob:
+        # Prefer two distinct process/utility materials: "takes ammonia feed and reformate"
+        pair = _hex_material_pair(in_mats, out_mats)
+        if len(pair) >= 2:
+            return f"The {label} takes {_join_materials(pair[:2])}"
+        if pair:
+            return f"The {label} takes {pair[0]}"
+        if in_text:
+            return f"The {label} takes {in_text}"
+        return f"The {label} exchanges heat between the process streams"
+
+    if "pump" in blob:
+        mat = in_text or "liquid"
+        return f"The {label} transfers {mat}"
+
+    if in_text and out_text:
+        return f"The {label} takes {in_text} and delivers {out_text}"
+    if in_text:
+        return f"The {label} takes {in_text}"
+    return f"The {label} continues the process train"
 
 
 def _row_name(
@@ -308,9 +497,7 @@ def _is_major_row(
 
 
 def _major_priority(name: str, kind: str = "") -> int:
-    """Lower score = earlier / more important in the process story."""
     blob = f"{name} {kind}".lower()
-    # Startup / spare / alternate trains are secondary to the main path.
     penalty = 3 if any(k in blob for k in ("startup", "start-up", "spare", "alternate", "standby")) else 0
     if any(k in blob for k in ("feed product", "feed-product", "feed/product")):
         return 0 + penalty
@@ -363,7 +550,6 @@ def _major_tags(
         scored.append((_major_priority(name, kind), index, tag))
 
     scored.sort(key=lambda item: (item[0], item[1]))
-    # Keep process order among the selected top majors.
     selected = {tag for _, _, tag in scored[:_MAX_MAJOR_IN_SUMMARY]}
     return [tag for tag in candidates if tag in selected]
 
@@ -391,69 +577,83 @@ def compose_engineer_process_summary(
     product = pick_primary_product(flow, side_ids)
     majors = _major_tags(flow, roles, purpose_by_tag, eq_by)
 
-    paragraphs: list[str] = []
+    clauses: list[str] = []
     blocks: list[dict[str, Any]] = []
 
     feed_mat = _stream_material(feed)
-    if feed_mat and feed and feed.get("stream_id") is not None:
-        opening = (
-            f"The process begins with {feed_mat} on stream {feed.get('stream_id')}"
-        )
+    if feed_mat:
+        opening = f"The process begins with {feed_mat}"
         if system_name:
             opening += f" entering the {system_name}"
-        opening += "."
-        paragraphs.append(opening)
+        clauses.append(opening.rstrip(".") + ".")
 
     for tag in majors:
         purpose_row = purpose_by_tag.get(tag) or {}
         role_row = role_by.get(tag) or {}
         eq_row = eq_by.get(tag) or {}
         name = purpose_row.get("name") or role_row.get("name") or eq_row.get("name")
-        role = role_row.get("role") or purpose_row.get("process_role") or "performs its process duty"
+        kind = (
+            purpose_row.get("kind")
+            or role_row.get("type_raw")
+            or eq_row.get("type")
+            or eq_row.get("kind")
+        )
         purpose = (purpose_row.get("purpose") or "").strip()
-        if purpose:
-            sentence = expand_compound_names(_condense_purpose(purpose))
-        else:
-            sentence = expand_compound_names(
-                _synthesize_from_streams(
-                    tag=tag,
-                    name=name if isinstance(name, str) else None,
-                    role=str(role),
-                    eq=eq_row,
-                    streams_by_id=streams_by_id,
-                )
-            )
-        if not sentence.endswith("."):
-            sentence += "."
-        paragraphs.append(sentence)
+        in_mats, out_mats = _materials_for_equipment(eq_row, streams_by_id)
+        # If connectivity is thin, recover materials mentioned in purpose text.
+        if not in_mats and purpose:
+            guessed = []
+            for token in ("ammonia", "reformate", "air", "cooling water", "hydrogen", "nitrogen"):
+                if token in purpose.lower():
+                    guessed.append(expand_compound_names(token if token != "ammonia" else "NH3"))
+            in_mats = _unique_materials(guessed)
+
+        clause = _major_clause(
+            name=name if isinstance(name, str) else None,
+            kind=kind if isinstance(kind, str) else None,
+            purpose=purpose,
+            in_mats=in_mats,
+            out_mats=out_mats,
+        )
+        clause = expand_compound_names(strip_stream_and_tag_noise(clause))
+        # Drop leftover equipment-definition phrasing if any slipped in.
+        clause = _EQUIP_DEFINE.sub(" ", clause)
+        clause = re.sub(r"\s{2,}", " ", clause).strip(" ,;")
+        if clause and not clause.endswith("."):
+            clause += "."
+        if clause:
+            clauses.append(clause)
         blocks.append(
             {
                 "tag": tag,
                 "name": name,
                 "major": True,
-                "arrival": sentence,
+                "arrival": clause,
                 "role_sentence": "",
                 "outcome_sentence": "",
-                "role": str(role),
+                "role": "",
                 "outcome": "",
-                "source": "equipment_purpose" if purpose else "synthesized",
+                "source": "concise_process_narrative",
             }
         )
 
     product_mat = _stream_material(product)
-    if product and product.get("stream_id") is not None:
-        dest = destination_from_product(product, "the downstream destination")
-        # Prefer a named service; avoid generic "vapour process fluid" endings.
-        if product_mat and "process fluid" not in product_mat.lower():
-            end_mat = product_mat
-        else:
-            end_mat = "the cooled product"
-        paragraphs.append(
-            f"The process concludes with {end_mat} leaving on stream "
-            f"{product.get('stream_id')} toward {dest}."
-        )
+    if product_mat and "process fluid" not in product_mat.lower():
+        end_mat = product_mat
+    else:
+        end_mat = "cooled product"
+    dest = destination_from_product(product, "")
+    ending = f"The process concludes with {end_mat}"
+    if dest and "downstream" not in dest.lower() and "stream" not in dest.lower():
+        ending += f" toward {dest}"
+    clauses.append(ending.rstrip(".") + ".")
 
-    summary = expand_compound_names(" ".join(p for p in paragraphs if p).strip())
+    summary = expand_compound_names(
+        strip_stream_and_tag_noise(" ".join(c for c in clauses if c).strip())
+    )
+    # Final hygiene: no stream numbers, no tags.
+    summary = strip_stream_and_tag_noise(summary)
+    summary = re.sub(r"\s{2,}", " ", summary).strip()
     if not summary:
         summary = (
             "Insufficient linked stream and equipment data were available to write "
@@ -464,5 +664,5 @@ def compose_engineer_process_summary(
         "process_summary": summary,
         "process_summary_sentences": blocks,
         "major_tags": majors,
-        "method": "equipment_purpose_narrative",
+        "method": "concise_process_narrative",
     }
