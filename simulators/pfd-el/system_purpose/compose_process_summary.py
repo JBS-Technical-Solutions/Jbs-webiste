@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
 """Build a layman-friendly Process Summary from major equipment + materials.
 
-Style goal (illustrative — do not copy verbatim):
-  Incoming feed is heated by reactor product and sent to the reactor. The
-  reactor converts the feed into product. Fuel is burned with air from the
-  compressor. Hot product is cooled in the product cooler and then supplied.
-
-Rules:
-  - one plain paragraph, easy everyday language
-  - connect major equipment in process sequence
-  - name the materials (ammonia, reformate, air, …) — no stream numbers
-  - no equipment tags, no equipment definitions, no hyperlinks
+Style: one plain paragraph that walks the process in order, names the real
+equipment from the drawing, and says what happens to the materials — easy
+enough for a non-engineer to follow. No tags, no hyperlinks, no copied stock
+text.
 """
 
 from __future__ import annotations
@@ -495,21 +489,39 @@ def _classify_equipment(name: Optional[str], kind: Optional[str]) -> str:
     return "other"
 
 
-def _simple_equipment_phrase(name: Optional[str], kind: Optional[str]) -> str:
-    """Short everyday equipment phrase for fallback sentences."""
+def _display_equipment_name(name: Optional[str], kind: Optional[str] = None) -> str:
+    """Use the real equipment name from the drawing (lowercase everyday form)."""
     label = _equipment_label(name)
-    blob = f"{name or ''} {kind or ''} {label}".lower()
+    if label and label != "major equipment":
+        return label
+    blob = (kind or "").lower()
     if "compressor" in blob:
         return "compressor"
-    if "cooler" in blob:
-        return "product cooler" if "product" in blob else "cooler"
     if "reactor" in blob:
         return "reactor"
-    if "pump" in blob:
-        return "pump"
     if "exchanger" in blob or "heater" in blob:
         return "heat exchanger"
-    return label or "equipment"
+    if "cooler" in blob:
+        return "cooler"
+    if "pump" in blob:
+        return "pump"
+    return "equipment"
+
+
+def _is_plural_equipment(label: str) -> bool:
+    words = [w for w in re.split(r"\s+", (label or "").strip().lower()) if w]
+    for word in reversed(words):
+        if word in {"heat", "and", "or", "the", "a", "an", "of", "for"}:
+            continue
+        return bool(
+            word.endswith("ies")
+            or (word.endswith("s") and not word.endswith(("ss", "us", "is", "gas")))
+        )
+    return False
+
+
+def _verb(label: str, singular: str, plural: str) -> str:
+    return plural if _is_plural_equipment(label) else singular
 
 
 def _build_layman_paragraph(
@@ -517,94 +529,109 @@ def _build_layman_paragraph(
     majors: list[dict[str, Any]],
     ctx: dict[str, str],
 ) -> str:
-    """Connect major equipment in sequence with easy everyday wording."""
+    """Connect named major equipment in sequence with easy everyday wording."""
     feed = _plain_material(ctx.get("feed") or "feed")
     product = _plain_material(ctx.get("product") or "product")
     reaction_products = (ctx.get("reaction_products") or product).strip()
     uses_fuel = bool(ctx.get("uses_fuel_combustion"))
 
-    by_role: dict[str, dict[str, Any]] = {}
-    ordered_roles: list[str] = []
+    items: list[tuple[str, dict[str, Any], str]] = []
     for item in majors:
         role = _classify_equipment(item.get("name"), item.get("kind"))
         if role == "skip":
             continue
-        if role not in by_role:
-            by_role[role] = item
-            ordered_roles.append(role)
+        eq_name = _display_equipment_name(item.get("name"), item.get("kind"))
+        items.append((role, item, eq_name))
+
+    def first_named(*roles: str) -> Optional[str]:
+        for role, _item, eq_name in items:
+            if role in roles:
+                return eq_name
+        return None
+
+    reactor_name = first_named("combustion_reactor", "reactor") or "reactor"
+    cooler_name = first_named("product_cooler", "cooler")
+    compressor_name = first_named("compressor")
+    hex_name = first_named("feed_product_hex", "exchanger")
 
     sentences: list[str] = []
-    compressor_used = False
+    used_roles: set[str] = set()
+    compressor_mentioned = False
 
-    if "feed_product_hex" in by_role:
-        sentences.append(
-            f"Incoming {feed} is heated by the reactor product and supplied to the reactor."
-        )
-    elif any(r in by_role for r in ("combustion_reactor", "reactor")):
-        sentences.append(f"Incoming {feed} is supplied to the reactor.")
+    for role, _item, eq_name in items:
+        if role in used_roles and role != "other":
+            continue
 
-    if "combustion_reactor" in by_role or (
-        "reactor" in by_role and uses_fuel
-    ):
-        if uses_fuel or "ammonia" in feed.lower():
+        if role == "feed_product_hex":
             sentences.append(
-                f"The reactor converts {feed} into {reaction_products}, "
-                f"using fuel gas taken from the {product}."
+                f"Incoming {feed} is heated by {product} in the {eq_name} "
+                f"and then supplied to the {reactor_name}."
             )
-            if "compressor" in by_role:
+            used_roles.add(role)
+
+        elif role in {"combustion_reactor", "reactor"}:
+            convert = _verb(eq_name, "converts", "convert")
+            if uses_fuel:
                 sentences.append(
-                    "Fuel gas is combusted in the combustion chamber using air "
-                    "supplied by the compressor."
+                    f"The {eq_name} {convert} {feed} into {reaction_products}, "
+                    f"with fuel gas taken from the {product}."
                 )
-                compressor_used = True
+                if compressor_name:
+                    supply = _verb(compressor_name, "supplies", "supply")
+                    sentences.append(
+                        f"The fuel gas is burned with air that the {compressor_name} "
+                        f"{supply}."
+                    )
+                    compressor_mentioned = True
+                    used_roles.add("compressor")
             else:
                 sentences.append(
-                    "Fuel gas is combusted in the combustion chamber to provide "
-                    "heat for the reaction."
+                    f"The {eq_name} {convert} {feed} into {reaction_products}."
                 )
-        else:
-            sentences.append(f"The reactor converts {feed} into {reaction_products}.")
-    elif "reactor" in by_role:
-        sentences.append(f"The reactor converts {feed} into {reaction_products}.")
+            used_roles.add(role)
+            used_roles.add("combustion_reactor")
+            used_roles.add("reactor")
 
-    if "product_cooler" in by_role or "cooler" in by_role:
-        sentences.append(
-            f"Hot {product} from the reactor is cooled in the product cooler "
-            "and is then supplied onward."
-        )
-    elif product and any(r in by_role for r in ("combustion_reactor", "reactor")):
-        sentences.append(f"The {product} from the reactor is then supplied onward.")
-
-    if "compressor" in by_role and not compressor_used:
-        sentences.append("Air is supplied by the compressor.")
-
-    # Remaining majors that were not covered by the main train story.
-    covered = {
-        "feed_product_hex",
-        "combustion_reactor",
-        "reactor",
-        "product_cooler",
-        "cooler",
-        "compressor",
-    }
-    for role in ordered_roles:
-        if role in covered:
-            continue
-        item = by_role[role]
-        phrase = _simple_equipment_phrase(item.get("name"), item.get("kind"))
-        if role == "pump":
-            sentences.append(f"A {phrase} moves {feed} through the system.")
-        elif role == "exchanger":
+        elif role in {"product_cooler", "cooler"}:
+            cool = _verb(eq_name, "cools", "cool")
             sentences.append(
-                f"A {phrase} exchanges heat between {feed} and {product}."
+                f"The {eq_name} {cool} the hot {product} from the {reactor_name}, "
+                f"and the cooled {product} is then supplied onward."
             )
+            used_roles.add("product_cooler")
+            used_roles.add("cooler")
+
+        elif role == "compressor":
+            if compressor_mentioned:
+                used_roles.add(role)
+                continue
+            supply = _verb(eq_name, "supplies", "supply")
+            sentences.append(f"The {eq_name} {supply} air for the process.")
+            used_roles.add(role)
+            compressor_mentioned = True
+
+        elif role == "exchanger":
+            if hex_name and eq_name == hex_name and "feed_product_hex" in used_roles:
+                continue
+            sentences.append(
+                f"The {eq_name} exchanges heat between {feed} and {product}."
+            )
+            used_roles.add(role)
+
+        elif role == "pump":
+            move = _verb(eq_name, "moves", "move")
+            sentences.append(f"The {eq_name} {move} {feed} through the system.")
+            used_roles.add(role)
+
         elif role == "electrical_reactor":
             sentences.append(
-                "An electrical reactor can provide heat when the combustion path "
-                "is not in use."
+                f"The {eq_name} can provide heat when combustion heat is unavailable."
             )
+            used_roles.add(role)
+
         else:
-            sentences.append(f"The {phrase} handles {feed} and {product}.")
+            sentences.append(f"The {eq_name} handles {feed} and {product}.")
+            used_roles.add(role)
 
     if not sentences:
         return (
@@ -612,12 +639,10 @@ def _build_layman_paragraph(
             f"as {product}."
         )
 
-    # Ensure each sentence ends with a single period and join as one paragraph.
     cleaned: list[str] = []
     for raw in sentences:
         text = re.sub(r"\s+", " ", (raw or "").strip()).rstrip(".")
         if text:
-            # Capitalize first letter for consistent paragraph reading.
             text = text[0].upper() + text[1:]
             cleaned.append(text + ".")
     return " ".join(cleaned)
