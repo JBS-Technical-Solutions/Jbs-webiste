@@ -1,0 +1,20 @@
+{
+  "schema_version": "system-purpose-sheet-layout-1.1",
+  "sheet_name": "System Purpose",
+  "review_note": "Auto-generated system purpose — engineer review required. Existing Equip List / KG / purpose sheets were not modified.",
+  "sections": {
+    "overall_purpose": "1. Overall purpose",
+    "process_summary": "2. Process summary",
+    "area_purpose_summary": "2b. Area purpose summary",
+    "inputs": "3. Inputs",
+    "outputs": "4. Outputs",
+    "side_streams": "4b. Side streams",
+    "calculated_numbers": "5. Calculated numbers",
+    "optional_notes": "6. Optional notes",
+    "equipment_roles": "7. Equipment roles"
+  },
+  "include_assumptions": false,
+  "include_confidence": false,
+  "equipment_role_headers": ["Tag", "Name", "Type", "Role", "Rule ID", "Evidence", "Unknown?"],
+  "empty_bullet": "(none)"
+}

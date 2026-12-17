@@ -150,15 +150,26 @@ def _append_system_purpose_sheet_safe(output_path: Path) -> None:
     Toggle with env ``PFD2EL_SYSTEM_PURPOSE_SHEET`` (default ``1`` / on).
     """
     try:
-        # Prefer project ``system purpose`` folder beside this skill tree
+        # Prefer vendored / sibling ``system_purpose`` (website Docker: /app/system_purpose)
         here = Path(__file__).resolve()
-        # workflow.py → .../final hazop/skills/pfd-to-el/scripts/pfd2el/
-        candidates = []
-        for i in range(2, min(7, len(here.parents))):
-            candidates.append(here.parents[i] / "PFD to Knowledge Graph" / "system purpose")
+        candidates = [
+            Path("/app/system_purpose"),
+            # workflow.py → …/pfd-el/skills/pfd-to-el/scripts/pfd2el → parents[4]=pfd-el
+            here.parents[4] / "system_purpose",
+            here.parents[5] / "system_purpose",
+        ]
+        for i in range(2, min(8, len(here.parents))):
+            candidates.append(here.parents[i] / "system_purpose")
             candidates.append(here.parents[i] / "system purpose")
-        sp_dir = next((p for p in candidates if (p / "run_system_purpose_pipeline.py").exists()), None)
+            candidates.append(
+                here.parents[i] / "PFD to Knowledge Graph" / "system purpose"
+            )
+        sp_dir = next(
+            (p for p in candidates if (p / "run_system_purpose_pipeline.py").exists()),
+            None,
+        )
         if sp_dir is None:
+            print("system purpose sheet: skipped — pipeline not found in image")
             return
         import sys
 

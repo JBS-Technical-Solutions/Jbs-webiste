@@ -1,0 +1,354 @@
+{
+  "schema_version": "system-purpose-confidence-1.0",
+  "step": 11,
+  "generated_at": "2026-12-17T11:02:55.720831+00:00",
+  "method": "rules_weighted_blend_no_llm",
+  "rules_schema_version": "system-purpose-confidence-rules-1.0",
+  "level": "High",
+  "score": 0.9039957134109001,
+  "rationale": "High: 12 links inferred.",
+  "rationale_detail": "pattern match score 0.870 (Pump-around / liquid transfer); KG equipment confidence average 0.900; all equipment roles known; 12 links inferred.",
+  "applied_overrides": [],
+  "factors": {
+    "pattern_match": {
+      "score": 0.8695652173913043,
+      "confirmed": true,
+      "system_type_id": "pump_around_liquid_transfer",
+      "system_display_name": "Compression System",
+      "component": 0.8695652173913043,
+      "weight": 0.35
+    },
+    "kg_equipment_confidence": {
+      "average": 0.9,
+      "count": 71,
+      "with_value": 71,
+      "component": 0.9,
+      "weight": 0.25,
+      "items": [
+        {
+          "tag": "M-101",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-101",
+          "confidence": 0.9
+        },
+        {
+          "tag": "C-101",
+          "confidence": 0.9
+        },
+        {
+          "tag": "C-102",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-101",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-102",
+          "confidence": 0.9
+        },
+        {
+          "tag": "C-103",
+          "confidence": 0.9
+        },
+        {
+          "tag": "M-103",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-103",
+          "confidence": 0.9
+        },
+        {
+          "tag": "C-104",
+          "confidence": 0.9
+        },
+        {
+          "tag": "M-104",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-104",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-105",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-106",
+          "confidence": 0.9
+        },
+        {
+          "tag": "M-102",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-102",
+          "confidence": 0.9
+        },
+        {
+          "tag": "C-105",
+          "confidence": 0.9
+        },
+        {
+          "tag": "K-101",
+          "confidence": 0.9
+        },
+        {
+          "tag": "K-202",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-209",
+          "confidence": 0.9
+        },
+        {
+          "tag": "K-201",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-201",
+          "confidence": 0.9
+        },
+        {
+          "tag": "R-201",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-201",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-202",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-201",
+          "confidence": 0.9
+        },
+        {
+          "tag": "R-202C",
+          "confidence": 0.9
+        },
+        {
+          "tag": "R-202",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-203",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-204",
+          "confidence": 0.9
+        },
+        {
+          "tag": "C-202",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-210C",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-210B",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-202",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-207",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-208",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-310",
+          "confidence": 0.9
+        },
+        {
+          "tag": "D-301",
+          "confidence": 0.9
+        },
+        {
+          "tag": "P-318",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-318",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-312",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-313",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-319",
+          "confidence": 0.9
+        },
+        {
+          "tag": "P-332",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-314",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-332",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-315",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-320",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-316",
+          "confidence": 0.9
+        },
+        {
+          "tag": "D-302",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-326",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-322",
+          "confidence": 0.9
+        },
+        {
+          "tag": "P-329",
+          "confidence": 0.9
+        },
+        {
+          "tag": "P-323",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-329",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-324",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-328",
+          "confidence": 0.9
+        },
+        {
+          "tag": "P-331",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-366",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-367",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-369",
+          "confidence": 0.9
+        },
+        {
+          "tag": "R-365",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-372",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-373",
+          "confidence": 0.9
+        },
+        {
+          "tag": "H-374",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-385",
+          "confidence": 0.9
+        },
+        {
+          "tag": "K-390",
+          "confidence": 0.9
+        },
+        {
+          "tag": "T-377",
+          "confidence": 0.9
+        },
+        {
+          "tag": "S-386",
+          "confidence": 0.9
+        },
+        {
+          "tag": "P-377",
+          "confidence": 0.9
+        },
+        {
+          "tag": "M-385",
+          "confidence": 0.9
+        }
+      ]
+    },
+    "unknown_roles": {
+      "unknown_count": 0,
+      "total_equipment": 71,
+      "known_fraction": 1.0,
+      "unknown_tags": [],
+      "component": 1.0,
+      "weight": 0.25
+    },
+    "inferred_links": {
+      "inferred_count": 12,
+      "inferred_ids": [
+        "INFERRED:102->101",
+        "INFERRED:103->105",
+        "INFERRED:104->105",
+        "INFERRED:300->311",
+        "INFERRED:312->313",
+        "INFERRED:313->314",
+        "INFERRED:314->316",
+        "INFERRED:318->320",
+        "INFERRED:319->318",
+        "INFERRED:324->325",
+        "INFERRED:325->323",
+        "INFERRED:326->327"
+      ],
+      "inferred_ratio_vs_equipment": 0.16901408450704225,
+      "component": 0.8309859154929577,
+      "weight": 0.15
+    }
+  },
+  "weights": {
+    "pattern_match": 0.35,
+    "kg_equipment_confidence": 0.25,
+    "known_roles": 0.25,
+    "link_quality": 0.15
+  },
+  "thresholds": {
+    "High": 0.75,
+    "Medium": 0.5,
+    "Low": "<0.5"
+  }
+}

@@ -17,10 +17,10 @@
 		# PFD extract / OCR can run several minutes — do not cut the proxy early.
 		reverse_proxy web:3000 {
 			transport http {
-				read_timeout 10m
-				write_timeout 10m
-				dial_timeout 10s
-				response_header_timeout 10m
+				read_timeout 15m
+				write_timeout 15m
+				dial_timeout 30s
+				response_header_timeout 15m
 			}
 		}
 	}

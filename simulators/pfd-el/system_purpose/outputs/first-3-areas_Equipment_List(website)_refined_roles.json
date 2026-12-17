@@ -1,0 +1,2146 @@
+{
+  "schema_version": "system-purpose-refined-roles-1.0",
+  "step": 6,
+  "generated_at": "2026-12-17T11:02:50.666187+00:00",
+  "method": "rules_engine_type_plus_stream_changes",
+  "rules_file": "config/equipment_role_rules.json",
+  "equipment_roles": [
+    {
+      "tag": "C-101",
+      "name": "HOPPER FEEDER",
+      "type_raw": "compressor",
+      "canonical_type": "compressor",
+      "role": "raises the gas pressure.",
+      "rule_id": "compressor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type compressor; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "compressor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "C-102",
+      "name": "SCREENER FEEDER CONVEYOR",
+      "type_raw": "compressor",
+      "canonical_type": "compressor",
+      "role": "raises the gas pressure.",
+      "rule_id": "compressor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type compressor; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "compressor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "C-103",
+      "name": "RADIAL STACKER CONVEYOR",
+      "type_raw": "compressor",
+      "canonical_type": "compressor",
+      "role": "raises the gas pressure.",
+      "rule_id": "compressor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type compressor; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "compressor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "C-104",
+      "name": "DRYER FEED SCREW CONVEYOR",
+      "type_raw": "compressor",
+      "canonical_type": "compressor",
+      "role": "raises the gas pressure.",
+      "rule_id": "compressor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type compressor; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "compressor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "C-105",
+      "name": "BIOMASS FEED SCREW CONVEYOR",
+      "type_raw": "compressor",
+      "canonical_type": "compressor",
+      "role": "raises the gas pressure.",
+      "rule_id": "compressor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type compressor; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "compressor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "C-202",
+      "name": "FINES PURGE COOLER",
+      "type_raw": "compressor",
+      "canonical_type": "compressor",
+      "role": "raises the gas pressure.",
+      "rule_id": "compressor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type compressor; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "compressor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "D-301",
+      "name": "HEAVY FRACTION CONDENSER ABSORBER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "D-302",
+      "name": "LIGHT FRACTION CONDENSER ABSORBER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-201",
+      "name": "FLUIDIZING GAS HEATER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-208",
+      "name": "FLUE GAS HEAT RECOVERY",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-209",
+      "name": "AIR PREHEATER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-210B",
+      "name": "STEAM STRIPPER BOILER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-210C",
+      "name": "STEAM STRIPPER SUPERHEATER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-310",
+      "name": "PYROLYSIS VAPOR HEAT RECOVERY",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-312",
+      "name": "D-301 VAPOR HEAT RECOVERY",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-313",
+      "name": "D-301 VAPOR ACHE",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-314",
+      "name": "D-302 FEED COOLER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-315",
+      "name": "D-302 FEED/OVERHEAD HEAT EXCHANGER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-316",
+      "name": "D-302 LIQUID FEED CHILLER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-318",
+      "name": "D-301 BOTTOMS HEAT RECOVERY",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-320",
+      "name": "HEAVY FRACTION ACHE",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-326",
+      "name": "D-302 QUENCH CIRCULATION CHILLER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-366",
+      "name": "WGS FEED SUPERHEATER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-367",
+      "name": "WGS STEAM SUPERHEATER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-369",
+      "name": "PRE-WGS HEAT RECOVERY",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-372",
+      "name": "POST-WGS HEAT RECOVERY",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-373",
+      "name": "POST-WGS ACHE",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "H-374",
+      "name": "POST-WGS COOLER",
+      "type_raw": "exchanger",
+      "canonical_type": "exchanger",
+      "role": "transfers heat between two streams.",
+      "rule_id": "exchanger_generic_heat_transfer",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type exchanger; detailed heat-recovery path pattern did not match."
+      ],
+      "all_matched_rule_ids": [
+        "exchanger_generic_heat_transfer"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "K-101",
+      "name": "FLUE GAS BLOWER",
+      "type_raw": "compressor",
+      "canonical_type": "compressor",
+      "role": "raises the gas pressure.",
+      "rule_id": "compressor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type compressor; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "compressor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "K-201",
+      "name": "FLUIDIZING GAS RECYCLE COMPRESSOR",
+      "type_raw": "compressor",
+      "canonical_type": "compressor",
+      "role": "raises the gas pressure.",
+      "rule_id": "compressor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type compressor; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "compressor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "K-202",
+      "name": "COMBUSTOR AIR COMPRESSOR",
+      "type_raw": "compressor",
+      "canonical_type": "compressor",
+      "role": "raises the gas pressure.",
+      "rule_id": "compressor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type compressor; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "compressor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "K-390",
+      "name": "PSA COMPRESSOR MULTISTAGE",
+      "type_raw": "compressor",
+      "canonical_type": "compressor",
+      "role": "raises the gas pressure.",
+      "rule_id": "compressor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type compressor; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "compressor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "M-101",
+      "name": "HYDRAULIC TRUCK DUMP WITH SCALE",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "M-102",
+      "name": "HAMMERMILL",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "M-103",
+      "name": "FRONT END LOADERS",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "M-104",
+      "name": "CROSS FLOW PELLET DRYER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "M-385",
+      "name": "PSA",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "P-318",
+      "name": "D-301 BOTTOMS PUMP",
+      "type_raw": "pump",
+      "canonical_type": "pump",
+      "role": "raises the liquid pressure.",
+      "rule_id": "pump_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type pump; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "pump_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "P-323",
+      "name": "CIRCULATION FILTER CHARGE PUMP",
+      "type_raw": "pump",
+      "canonical_type": "pump",
+      "role": "raises the liquid pressure.",
+      "rule_id": "pump_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type pump; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "pump_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "P-329",
+      "name": "AQUEOUS FILTER CHARGE PUMP",
+      "type_raw": "pump",
+      "canonical_type": "pump",
+      "role": "raises the liquid pressure.",
+      "rule_id": "pump_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type pump; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "pump_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "P-331",
+      "name": "ORGANIC PRODUCT PUMP",
+      "type_raw": "pump",
+      "canonical_type": "pump",
+      "role": "raises the liquid pressure.",
+      "rule_id": "pump_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type pump; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "pump_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "P-332",
+      "name": "QUENCH RECYCLE PUMP",
+      "type_raw": "pump",
+      "canonical_type": "pump",
+      "role": "raises the liquid pressure.",
+      "rule_id": "pump_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type pump; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "pump_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "P-377",
+      "name": "COMPRESSOR CONDENSATE PUMP",
+      "type_raw": "pump",
+      "canonical_type": "pump",
+      "role": "raises the liquid pressure.",
+      "rule_id": "pump_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type pump; pressure-rise evidence is missing."
+      ],
+      "all_matched_rule_ids": [
+        "pump_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "R-201",
+      "name": "CATALYTIC FLUIDIZED BED REACTOR",
+      "type_raw": "reactor",
+      "canonical_type": "reactor",
+      "role": "provides reaction duty for the process stream.",
+      "rule_id": "reactor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type reactor; detailed delta evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "reactor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "R-202",
+      "name": "CHAR COMBUSTOR",
+      "type_raw": "reactor",
+      "canonical_type": "reactor",
+      "role": "provides reaction duty for the process stream.",
+      "rule_id": "reactor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type reactor; detailed delta evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "reactor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "R-202C",
+      "name": "CATALYST COOLER",
+      "type_raw": "reactor",
+      "canonical_type": "reactor",
+      "role": "provides reaction duty for the process stream.",
+      "rule_id": "reactor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type reactor; detailed delta evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "reactor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "R-365",
+      "name": "HIGH-TEMPERATURE WGS",
+      "type_raw": "reactor",
+      "canonical_type": "reactor",
+      "role": "provides reaction duty for the process stream.",
+      "rule_id": "reactor_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type reactor; detailed delta evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "reactor_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-101",
+      "name": "MAGNETIC HEAD PULLEY",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-102",
+      "name": "VIBRATORY CONVEYOR",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-201",
+      "name": "PRIMARY CYCLONE",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-202",
+      "name": "SECONDARY CYCLONE",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-203",
+      "name": "CHAR COMBUSTOR PRIMARY CYCLONE",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-204",
+      "name": "CHAR COMBUSTOR SECONDARY CYCLONE",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-319",
+      "name": "D-301 BOTTOMS FILTER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-322",
+      "name": "D-302 BOTTOMS DECANTER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-324",
+      "name": "QUENCH CIRCULATION FILTER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-329",
+      "name": "AQUEOUS PHASE FILTER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-385",
+      "name": "PSA COMPRESSOR SUCTION KO",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "S-386",
+      "name": "PSA COMPR DISCH KO",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-101",
+      "name": "DUMP HOPPER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-102",
+      "name": "HAMMERMILL SURGE BIN",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-103",
+      "name": "DRYER FEED BIN",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-104",
+      "name": "DRIED BIOMASS HOPPER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-105",
+      "name": "LOCK HOPPER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-106",
+      "name": "FEED HOPPER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-201",
+      "name": "CATALYST STEAM STRIPPER",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-202",
+      "name": "DEPLETED CATALYST AND ASH STORAGE BIN",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-207",
+      "name": "CATALYST FEED BIN",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-328",
+      "name": "ORGANIC PRODUCT SURGE TANK",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-332",
+      "name": "D-301 CIRCULATION SURGE TANK",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    },
+    {
+      "tag": "T-377",
+      "name": "COMPRESSOR CONDENSATE TANK",
+      "type_raw": "vessel",
+      "canonical_type": "ko_drum",
+      "role": "separates liquid from gas.",
+      "rule_id": "ko_drum_generic",
+      "specificity": 5,
+      "matched_conditions": [],
+      "evidence": [
+        "Type KO drum / vessel; phase-split evidence was not confirmed in the package."
+      ],
+      "all_matched_rule_ids": [
+        "ko_drum_generic"
+      ],
+      "flag_unknown": false,
+      "assumption": null,
+      "context": {
+        "temperature_increased": false,
+        "temperature_decreased": false,
+        "pressure_increased": false,
+        "pressure_decreased": false,
+        "outlet_has_downstream_equipment": false,
+        "outlet_is_product_stream": false,
+        "phase_split": false,
+        "exchanger_one_path_heated_one_cooled": false,
+        "downstream_tags": [],
+        "delta_status": "no_stream_numbers"
+      }
+    }
+  ],
+  "assumptions": [],
+  "counts": {
+    "equipment": 71,
+    "matched": 71,
+    "unknown": 0,
+    "assumptions": 0
+  }
+}

@@ -1,0 +1,608 @@
+{
+  "schema_version": "system-purpose-filled-sentences-1.0",
+  "step": 9,
+  "generated_at": "2026-12-17T11:02:51.666794+00:00",
+  "pattern_id": "pump_around_liquid_transfer",
+  "system_name": "Compression System",
+  "system_type_confirmed": true,
+  "overall_purpose": "The Compression System transfers / circulates liquid. Liquid is moved through the train and delivered to downstream liquid users.",
+  "overall_variables": {
+    "system_name": "Compression System",
+    "main_goal": "transfers / circulates liquid",
+    "destination": "downstream liquid users"
+  },
+  "process_summary": "Liquid enters C-101, which raises the gas pressure. Liquid enters C-102, which raises the gas pressure. Liquid enters C-103, which raises the gas pressure. Liquid enters C-104, which raises the gas pressure. Liquid enters C-105, which raises the gas pressure. Liquid enters C-202, which raises the gas pressure. Liquid enters D-301, which separates liquid from gas. Liquid enters D-302, which separates liquid from gas. Liquid enters H-201, which transfers heat between two streams. Liquid enters H-208, which transfers heat between two streams. Liquid enters H-209, which transfers heat between two streams. Liquid enters H-210B, which transfers heat between two streams. Liquid enters H-210C, which transfers heat between two streams. Liquid enters H-310, which transfers heat between two streams. Liquid enters H-312, which transfers heat between two streams. Liquid enters H-313, which transfers heat between two streams. Liquid enters H-314, which transfers heat between two streams. Liquid enters H-315, which transfers heat between two streams. Liquid enters H-316, which transfers heat between two streams. Liquid enters H-318, which transfers heat between two streams. Liquid enters H-320, which transfers heat between two streams. Liquid enters H-326, which transfers heat between two streams. Liquid enters H-366, which transfers heat between two streams. Liquid enters H-367, which transfers heat between two streams. Liquid enters H-369, which transfers heat between two streams. Liquid enters H-372, which transfers heat between two streams. Liquid enters H-373, which transfers heat between two streams. Liquid enters H-374, which transfers heat between two streams. Liquid enters K-101, which raises the gas pressure. Liquid enters K-201, which raises the gas pressure. Liquid enters K-202, which raises the gas pressure. Liquid enters K-390, which raises the gas pressure. Liquid enters M-101, which separates liquid from gas. Liquid enters M-102, which separates liquid from gas. Liquid enters M-103, which separates liquid from gas. Liquid enters M-104, which separates liquid from gas. Liquid enters M-385, which separates liquid from gas. Liquid enters P-318, which raises the liquid pressure. Liquid enters P-323, which raises the liquid pressure. Liquid enters P-329, which raises the liquid pressure. Liquid enters P-331, which raises the liquid pressure. Liquid enters P-332, which raises the liquid pressure. Liquid enters P-377, which raises the liquid pressure. Liquid enters R-201, which provides reaction duty for the process stream. Liquid enters R-202, which provides reaction duty for the process stream. Liquid enters R-202C, which provides reaction duty for the process stream. Liquid enters R-365, which provides reaction duty for the process stream. Liquid enters S-101, which separates liquid from gas. Liquid enters S-102, which separates liquid from gas. Liquid enters S-201, which separates liquid from gas. Liquid enters S-202, which separates liquid from gas. Liquid enters S-203, which separates liquid from gas. Liquid enters S-204, which separates liquid from gas. Liquid enters S-319, which separates liquid from gas. Liquid enters S-322, which separates liquid from gas. Liquid enters S-324, which separates liquid from gas. Liquid enters S-329, which separates liquid from gas. Liquid enters S-385, which separates liquid from gas. Liquid enters S-386, which separates liquid from gas. Liquid enters T-101, which separates liquid from gas. Liquid enters T-102, which separates liquid from gas. Liquid enters T-103, which separates liquid from gas. Liquid enters T-104, which separates liquid from gas. Liquid enters T-105, which separates liquid from gas. Liquid enters T-106, which separates liquid from gas. Liquid enters T-201, which separates liquid from gas. Liquid enters T-202, which separates liquid from gas. Liquid enters T-207, which separates liquid from gas. Liquid enters T-328, which separates liquid from gas. Liquid enters T-332, which separates liquid from gas. Liquid enters T-377, which separates liquid from gas.",
+  "process_summary_sentences": [
+    {
+      "tag": "C-101",
+      "arrival": "Liquid enters C-101, which raises the gas pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the gas pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "C-102",
+      "arrival": "Liquid enters C-102, which raises the gas pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the gas pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "C-103",
+      "arrival": "Liquid enters C-103, which raises the gas pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the gas pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "C-104",
+      "arrival": "Liquid enters C-104, which raises the gas pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the gas pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "C-105",
+      "arrival": "Liquid enters C-105, which raises the gas pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the gas pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "C-202",
+      "arrival": "Liquid enters C-202, which raises the gas pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the gas pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "D-301",
+      "arrival": "Liquid enters D-301, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "D-302",
+      "arrival": "Liquid enters D-302, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "H-201",
+      "arrival": "Liquid enters H-201, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-208",
+      "arrival": "Liquid enters H-208, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-209",
+      "arrival": "Liquid enters H-209, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-210B",
+      "arrival": "Liquid enters H-210B, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-210C",
+      "arrival": "Liquid enters H-210C, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-310",
+      "arrival": "Liquid enters H-310, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-312",
+      "arrival": "Liquid enters H-312, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-313",
+      "arrival": "Liquid enters H-313, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-314",
+      "arrival": "Liquid enters H-314, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-315",
+      "arrival": "Liquid enters H-315, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-316",
+      "arrival": "Liquid enters H-316, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-318",
+      "arrival": "Liquid enters H-318, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-320",
+      "arrival": "Liquid enters H-320, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-326",
+      "arrival": "Liquid enters H-326, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-366",
+      "arrival": "Liquid enters H-366, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-367",
+      "arrival": "Liquid enters H-367, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-369",
+      "arrival": "Liquid enters H-369, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-372",
+      "arrival": "Liquid enters H-372, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-373",
+      "arrival": "Liquid enters H-373, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "H-374",
+      "arrival": "Liquid enters H-374, which transfers heat between two streams.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "transfers heat between two streams",
+      "outcome": ""
+    },
+    {
+      "tag": "K-101",
+      "arrival": "Liquid enters K-101, which raises the gas pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the gas pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "K-201",
+      "arrival": "Liquid enters K-201, which raises the gas pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the gas pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "K-202",
+      "arrival": "Liquid enters K-202, which raises the gas pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the gas pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "K-390",
+      "arrival": "Liquid enters K-390, which raises the gas pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the gas pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "M-101",
+      "arrival": "Liquid enters M-101, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "M-102",
+      "arrival": "Liquid enters M-102, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "M-103",
+      "arrival": "Liquid enters M-103, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "M-104",
+      "arrival": "Liquid enters M-104, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "M-385",
+      "arrival": "Liquid enters M-385, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "P-318",
+      "arrival": "Liquid enters P-318, which raises the liquid pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the liquid pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "P-323",
+      "arrival": "Liquid enters P-323, which raises the liquid pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the liquid pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "P-329",
+      "arrival": "Liquid enters P-329, which raises the liquid pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the liquid pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "P-331",
+      "arrival": "Liquid enters P-331, which raises the liquid pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the liquid pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "P-332",
+      "arrival": "Liquid enters P-332, which raises the liquid pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the liquid pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "P-377",
+      "arrival": "Liquid enters P-377, which raises the liquid pressure.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "raises the liquid pressure",
+      "outcome": ""
+    },
+    {
+      "tag": "R-201",
+      "arrival": "Liquid enters R-201, which provides reaction duty for the process stream.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "provides reaction duty for the process stream",
+      "outcome": ""
+    },
+    {
+      "tag": "R-202",
+      "arrival": "Liquid enters R-202, which provides reaction duty for the process stream.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "provides reaction duty for the process stream",
+      "outcome": ""
+    },
+    {
+      "tag": "R-202C",
+      "arrival": "Liquid enters R-202C, which provides reaction duty for the process stream.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "provides reaction duty for the process stream",
+      "outcome": ""
+    },
+    {
+      "tag": "R-365",
+      "arrival": "Liquid enters R-365, which provides reaction duty for the process stream.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "provides reaction duty for the process stream",
+      "outcome": ""
+    },
+    {
+      "tag": "S-101",
+      "arrival": "Liquid enters S-101, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-102",
+      "arrival": "Liquid enters S-102, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-201",
+      "arrival": "Liquid enters S-201, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-202",
+      "arrival": "Liquid enters S-202, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-203",
+      "arrival": "Liquid enters S-203, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-204",
+      "arrival": "Liquid enters S-204, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-319",
+      "arrival": "Liquid enters S-319, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-322",
+      "arrival": "Liquid enters S-322, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-324",
+      "arrival": "Liquid enters S-324, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-329",
+      "arrival": "Liquid enters S-329, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-385",
+      "arrival": "Liquid enters S-385, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "S-386",
+      "arrival": "Liquid enters S-386, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-101",
+      "arrival": "Liquid enters T-101, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-102",
+      "arrival": "Liquid enters T-102, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-103",
+      "arrival": "Liquid enters T-103, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-104",
+      "arrival": "Liquid enters T-104, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-105",
+      "arrival": "Liquid enters T-105, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-106",
+      "arrival": "Liquid enters T-106, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-201",
+      "arrival": "Liquid enters T-201, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-202",
+      "arrival": "Liquid enters T-202, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-207",
+      "arrival": "Liquid enters T-207, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-328",
+      "arrival": "Liquid enters T-328, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-332",
+      "arrival": "Liquid enters T-332, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    },
+    {
+      "tag": "T-377",
+      "arrival": "Liquid enters T-377, which separates liquid from gas.",
+      "role_sentence": "",
+      "outcome_sentence": "",
+      "role": "separates liquid from gas",
+      "outcome": ""
+    }
+  ],
+  "inputs": [],
+  "outputs": [],
+  "side_streams": [],
+  "optional_lines": [],
+  "templates_used": {
+    "overall": "The {system_name} {main_goal}. Liquid is moved through the train and delivered to {destination}.",
+    "process_summary": {
+      "equipment_sentence": "Liquid enters {tag}, which {role}.",
+      "outcome_sentence": "{outcome}"
+    },
+    "optional_line_ids": [
+      "redundancy_standby",
+      "liquid_side_stream",
+      "unknown_equipment_role"
+    ]
+  },
+  "counts": {
+    "process_equipment_sentences": 71,
+    "inputs": 0,
+    "outputs": 0,
+    "side_streams": 0,
+    "optional_lines": 0
+  }
+}

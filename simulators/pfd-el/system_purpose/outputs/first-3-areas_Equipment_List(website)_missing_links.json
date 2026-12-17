@@ -1,0 +1,1182 @@
+{
+  "schema_version": "system-purpose-missing-links-1.0",
+  "step": 3,
+  "generated_at": "2026-12-17T11:02:50.655557+00:00",
+  "source_joined": "C:\\Users\\krish\\JBS Tech\\Website\\P&ID to Knowledge Graph\\final hazop\\PFD to Knowledge Graph\\first-3-areas_Equipment_List(website).xlsx",
+  "rule": {
+    "same_mass_flow_tol_abs": 0.05,
+    "same_mass_flow_tol_rel": 0.002,
+    "min_delta_P_bar": 0.05,
+    "max_delta_T_C": 15.0,
+    "max_stream_number_gap": 15,
+    "mark_as": "inferred probable_valve_letdown (not confirmed fact)"
+  },
+  "inferred_links": [
+    {
+      "id": "INFERRED:102->101",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "102",
+        "role": "orphan",
+        "temperature_C": 15.555555555555555,
+        "pressure_barg": 16.0,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "101",
+        "role": "orphan",
+        "temperature_C": 15.555555555555555,
+        "pressure_barg": 15.0,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 92592.26408047,
+      "delta_P_bar": 1.0,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 16.0,
+      "pressure_to_barg": 15.0,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:103->105",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "103",
+        "role": "orphan",
+        "temperature_C": 103.33333333333333,
+        "pressure_barg": 16.0,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "105",
+        "role": "orphan",
+        "temperature_C": 103.33333333333333,
+        "pressure_barg": 7.605193081161601,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 92592.26408047,
+      "delta_P_bar": 8.394807,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 16.0,
+      "pressure_to_barg": 7.605193081161601,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:104->105",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "104",
+        "role": "orphan",
+        "temperature_C": 103.33333333333333,
+        "pressure_barg": 16.0,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "105",
+        "role": "orphan",
+        "temperature_C": 103.33333333333333,
+        "pressure_barg": 7.605193081161601,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 92592.26408047,
+      "delta_P_bar": 8.394807,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 16.0,
+      "pressure_to_barg": 7.605193081161601,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:300->311",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "medium",
+      "from_stream": {
+        "stream_id": "300",
+        "role": "orphan",
+        "temperature_C": 48.333333333333336,
+        "pressure_barg": 7.1915076437616,
+        "mass_flow_kg_hr": 149291.31033047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "311",
+        "role": "orphan",
+        "temperature_C": 47.22222222222222,
+        "pressure_barg": 7.0536124979616,
+        "mass_flow_kg_hr": 149291.31033047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 149291.31033047,
+      "delta_P_bar": 0.137895,
+      "delta_T_C": 1.111111,
+      "pressure_from_barg": 7.1915076437616,
+      "pressure_to_barg": 7.0536124979616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=1.111"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:312->313",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "312",
+        "role": "orphan",
+        "temperature_C": 45.55555555555556,
+        "pressure_barg": 6.8467697792616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "313",
+        "role": "orphan",
+        "temperature_C": 44.44444444444444,
+        "pressure_barg": 6.7088746334616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 179765.46011655,
+      "delta_P_bar": 0.137895,
+      "delta_T_C": 1.111111,
+      "pressure_from_barg": 6.8467697792616,
+      "pressure_to_barg": 6.7088746334616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=1.111"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:313->314",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "313",
+        "role": "orphan",
+        "temperature_C": 44.44444444444444,
+        "pressure_barg": 6.7088746334616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "314",
+        "role": "orphan",
+        "temperature_C": 43.333333333333336,
+        "pressure_barg": 6.5709794876616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 179765.46011655,
+      "delta_P_bar": 0.137895,
+      "delta_T_C": 1.111111,
+      "pressure_from_barg": 6.7088746334616,
+      "pressure_to_barg": 6.5709794876616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=1.111"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:314->316",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "314",
+        "role": "orphan",
+        "temperature_C": 43.333333333333336,
+        "pressure_barg": 6.5709794876616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "316",
+        "role": "orphan",
+        "temperature_C": 41.111111111111114,
+        "pressure_barg": 6.2951891960616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 179765.46011655,
+      "delta_P_bar": 0.27579,
+      "delta_T_C": 2.222222,
+      "pressure_from_barg": 6.5709794876616,
+      "pressure_to_barg": 6.2951891960616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=2.222"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:318->320",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "318",
+        "role": "orphan",
+        "temperature_C": 47.22222222222222,
+        "pressure_barg": 7.0536124979616,
+        "mass_flow_kg_hr": 8866.37005639,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "320",
+        "role": "orphan",
+        "temperature_C": 44.44444444444444,
+        "pressure_barg": 6.7088746334616,
+        "mass_flow_kg_hr": 8858.20539373,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 8866.37005639,
+      "delta_P_bar": 0.344738,
+      "delta_T_C": 2.777778,
+      "pressure_from_barg": 7.0536124979616,
+      "pressure_to_barg": 6.7088746334616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=2.778"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:319->318",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "319",
+        "role": "orphan",
+        "temperature_C": 52.77777777777778,
+        "pressure_barg": 7.743088226961601,
+        "mass_flow_kg_hr": 8866.37005639,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "318",
+        "role": "orphan",
+        "temperature_C": 47.22222222222222,
+        "pressure_barg": 7.0536124979616,
+        "mass_flow_kg_hr": 8866.37005639,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 8866.37005639,
+      "delta_P_bar": 0.689476,
+      "delta_T_C": 5.555556,
+      "pressure_from_barg": 7.743088226961601,
+      "pressure_to_barg": 7.0536124979616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=5.556"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:324->325",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "324",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 7.880983372761601,
+        "mass_flow_kg_hr": 84.0,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "325",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 6.8467697792616,
+        "mass_flow_kg_hr": 84.0,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 84.0,
+      "delta_P_bar": 1.034214,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 7.880983372761601,
+      "pressure_to_barg": 6.8467697792616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:325->323",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "325",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 6.8467697792616,
+        "mass_flow_kg_hr": 84.0,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "323",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 6.1572940502616005,
+        "mass_flow_kg_hr": 84.0,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 84.0,
+      "delta_P_bar": 0.689476,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 6.8467697792616,
+      "pressure_to_barg": 6.1572940502616005,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:326->327",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "326",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 6.8467697792616,
+        "mass_flow_kg_hr": 437657.21644953004,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "327",
+        "role": "orphan",
+        "temperature_C": null,
+        "pressure_barg": 6.1572940502616005,
+        "mass_flow_kg_hr": 437657.21644953004,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 437657.21644953004,
+      "delta_P_bar": 0.689476,
+      "delta_T_C": null,
+      "pressure_from_barg": 6.8467697792616,
+      "pressure_to_barg": 6.1572940502616005,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    }
+  ],
+  "all_candidates_before_greedy": [
+    {
+      "id": "INFERRED:102->101",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "102",
+        "role": "orphan",
+        "temperature_C": 15.555555555555555,
+        "pressure_barg": 16.0,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "101",
+        "role": "orphan",
+        "temperature_C": 15.555555555555555,
+        "pressure_barg": 15.0,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 92592.26408047,
+      "delta_P_bar": 1.0,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 16.0,
+      "pressure_to_barg": 15.0,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:103->105",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "103",
+        "role": "orphan",
+        "temperature_C": 103.33333333333333,
+        "pressure_barg": 16.0,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "105",
+        "role": "orphan",
+        "temperature_C": 103.33333333333333,
+        "pressure_barg": 7.605193081161601,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 92592.26408047,
+      "delta_P_bar": 8.394807,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 16.0,
+      "pressure_to_barg": 7.605193081161601,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:104->105",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "104",
+        "role": "orphan",
+        "temperature_C": 103.33333333333333,
+        "pressure_barg": 16.0,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "105",
+        "role": "orphan",
+        "temperature_C": 103.33333333333333,
+        "pressure_barg": 7.605193081161601,
+        "mass_flow_kg_hr": 92592.26408047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 92592.26408047,
+      "delta_P_bar": 8.394807,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 16.0,
+      "pressure_to_barg": 7.605193081161601,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:300->311",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "medium",
+      "from_stream": {
+        "stream_id": "300",
+        "role": "orphan",
+        "temperature_C": 48.333333333333336,
+        "pressure_barg": 7.1915076437616,
+        "mass_flow_kg_hr": 149291.31033047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "311",
+        "role": "orphan",
+        "temperature_C": 47.22222222222222,
+        "pressure_barg": 7.0536124979616,
+        "mass_flow_kg_hr": 149291.31033047,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 149291.31033047,
+      "delta_P_bar": 0.137895,
+      "delta_T_C": 1.111111,
+      "pressure_from_barg": 7.1915076437616,
+      "pressure_to_barg": 7.0536124979616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=1.111"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:312->313",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "312",
+        "role": "orphan",
+        "temperature_C": 45.55555555555556,
+        "pressure_barg": 6.8467697792616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "313",
+        "role": "orphan",
+        "temperature_C": 44.44444444444444,
+        "pressure_barg": 6.7088746334616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 179765.46011655,
+      "delta_P_bar": 0.137895,
+      "delta_T_C": 1.111111,
+      "pressure_from_barg": 6.8467697792616,
+      "pressure_to_barg": 6.7088746334616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=1.111"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:312->314",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "312",
+        "role": "orphan",
+        "temperature_C": 45.55555555555556,
+        "pressure_barg": 6.8467697792616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "314",
+        "role": "orphan",
+        "temperature_C": 43.333333333333336,
+        "pressure_barg": 6.5709794876616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 179765.46011655,
+      "delta_P_bar": 0.27579,
+      "delta_T_C": 2.222222,
+      "pressure_from_barg": 6.8467697792616,
+      "pressure_to_barg": 6.5709794876616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=2.222"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:312->316",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "medium",
+      "from_stream": {
+        "stream_id": "312",
+        "role": "orphan",
+        "temperature_C": 45.55555555555556,
+        "pressure_barg": 6.8467697792616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "316",
+        "role": "orphan",
+        "temperature_C": 41.111111111111114,
+        "pressure_barg": 6.2951891960616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 179765.46011655,
+      "delta_P_bar": 0.551581,
+      "delta_T_C": 4.444444,
+      "pressure_from_barg": 6.8467697792616,
+      "pressure_to_barg": 6.2951891960616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=4.444"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:313->314",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "313",
+        "role": "orphan",
+        "temperature_C": 44.44444444444444,
+        "pressure_barg": 6.7088746334616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "314",
+        "role": "orphan",
+        "temperature_C": 43.333333333333336,
+        "pressure_barg": 6.5709794876616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 179765.46011655,
+      "delta_P_bar": 0.137895,
+      "delta_T_C": 1.111111,
+      "pressure_from_barg": 6.7088746334616,
+      "pressure_to_barg": 6.5709794876616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=1.111"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:313->316",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "313",
+        "role": "orphan",
+        "temperature_C": 44.44444444444444,
+        "pressure_barg": 6.7088746334616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "316",
+        "role": "orphan",
+        "temperature_C": 41.111111111111114,
+        "pressure_barg": 6.2951891960616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 179765.46011655,
+      "delta_P_bar": 0.413685,
+      "delta_T_C": 3.333333,
+      "pressure_from_barg": 6.7088746334616,
+      "pressure_to_barg": 6.2951891960616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=3.333"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:314->316",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "314",
+        "role": "orphan",
+        "temperature_C": 43.333333333333336,
+        "pressure_barg": 6.5709794876616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "316",
+        "role": "orphan",
+        "temperature_C": 41.111111111111114,
+        "pressure_barg": 6.2951891960616,
+        "mass_flow_kg_hr": 179765.46011655,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 179765.46011655,
+      "delta_P_bar": 0.27579,
+      "delta_T_C": 2.222222,
+      "pressure_from_barg": 6.5709794876616,
+      "pressure_to_barg": 6.2951891960616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=2.222"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:318->320",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "318",
+        "role": "orphan",
+        "temperature_C": 47.22222222222222,
+        "pressure_barg": 7.0536124979616,
+        "mass_flow_kg_hr": 8866.37005639,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "320",
+        "role": "orphan",
+        "temperature_C": 44.44444444444444,
+        "pressure_barg": 6.7088746334616,
+        "mass_flow_kg_hr": 8858.20539373,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 8866.37005639,
+      "delta_P_bar": 0.344738,
+      "delta_T_C": 2.777778,
+      "pressure_from_barg": 7.0536124979616,
+      "pressure_to_barg": 6.7088746334616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=2.778"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:319->318",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "319",
+        "role": "orphan",
+        "temperature_C": 52.77777777777778,
+        "pressure_barg": 7.743088226961601,
+        "mass_flow_kg_hr": 8866.37005639,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "318",
+        "role": "orphan",
+        "temperature_C": 47.22222222222222,
+        "pressure_barg": 7.0536124979616,
+        "mass_flow_kg_hr": 8866.37005639,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 8866.37005639,
+      "delta_P_bar": 0.689476,
+      "delta_T_C": 5.555556,
+      "pressure_from_barg": 7.743088226961601,
+      "pressure_to_barg": 7.0536124979616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=5.556"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:319->320",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "319",
+        "role": "orphan",
+        "temperature_C": 52.77777777777778,
+        "pressure_barg": 7.743088226961601,
+        "mass_flow_kg_hr": 8866.37005639,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "320",
+        "role": "orphan",
+        "temperature_C": 44.44444444444444,
+        "pressure_barg": 6.7088746334616,
+        "mass_flow_kg_hr": 8858.20539373,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 8866.37005639,
+      "delta_P_bar": 1.034214,
+      "delta_T_C": 8.333333,
+      "pressure_from_barg": 7.743088226961601,
+      "pressure_to_barg": 6.7088746334616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=8.333"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:324->323",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "324",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 7.880983372761601,
+        "mass_flow_kg_hr": 84.0,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "323",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 6.1572940502616005,
+        "mass_flow_kg_hr": 84.0,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 84.0,
+      "delta_P_bar": 1.723689,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 7.880983372761601,
+      "pressure_to_barg": 6.1572940502616005,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:324->325",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "324",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 7.880983372761601,
+        "mass_flow_kg_hr": 84.0,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "325",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 6.8467697792616,
+        "mass_flow_kg_hr": 84.0,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 84.0,
+      "delta_P_bar": 1.034214,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 7.880983372761601,
+      "pressure_to_barg": 6.8467697792616,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:325->323",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "325",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 6.8467697792616,
+        "mass_flow_kg_hr": 84.0,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "323",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 6.1572940502616005,
+        "mass_flow_kg_hr": 84.0,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 84.0,
+      "delta_P_bar": 0.689476,
+      "delta_T_C": 0.0,
+      "pressure_from_barg": 6.8467697792616,
+      "pressure_to_barg": 6.1572940502616005,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan",
+        "similar_temperature_dT=0.0"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    },
+    {
+      "id": "INFERRED:326->327",
+      "type": "probable_valve_letdown",
+      "inferred": true,
+      "confirmed_fact": false,
+      "confidence": "high",
+      "from_stream": {
+        "stream_id": "326",
+        "role": "orphan",
+        "temperature_C": 29.444444444444443,
+        "pressure_barg": 6.8467697792616,
+        "mass_flow_kg_hr": 437657.21644953004,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "to_stream": {
+        "stream_id": "327",
+        "role": "orphan",
+        "temperature_C": null,
+        "pressure_barg": 6.1572940502616005,
+        "mass_flow_kg_hr": 437657.21644953004,
+        "vapour_fraction": null,
+        "phase": null,
+        "service": null
+      },
+      "mass_flow_kg_hr": 437657.21644953004,
+      "delta_P_bar": 0.689476,
+      "delta_T_C": null,
+      "pressure_from_barg": 6.8467697792616,
+      "pressure_to_barg": 6.1572940502616005,
+      "evidence": [
+        "same_mass_flow",
+        "pressure_drop",
+        "no_equipment_link_in_list",
+        "roles:orphan->orphan"
+      ],
+      "note": "Inferred missing link (probable valve / letdown). Not a confirmed PFD/equipment-list fact."
+    }
+  ],
+  "skipped_already_known": [],
+  "counts": {
+    "inferred_links": 12,
+    "all_candidates": 17,
+    "skipped_known": 0
+  }
+}

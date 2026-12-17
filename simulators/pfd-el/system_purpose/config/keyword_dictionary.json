@@ -1,0 +1,160 @@
+{
+  "schema_version": "system-purpose-keyword-dict-1.0",
+  "description": "PFD text keywords → meaning, optional system display name, pattern bonus.",
+  "entries": [
+    {
+      "keyword": "fuel gas",
+      "aliases": ["fuel-gas", "fuelgas", "fg system"],
+      "meaning": "system_name",
+      "label": "Fuel gas service / system identity",
+      "system_display_name": "Fuel Gas Conditioning System",
+      "pattern_bonuses": { "fuel_gas_system": 3.0 }
+    },
+    {
+      "keyword": "to fuel gas users",
+      "aliases": ["fuel gas users", "to users", "fg users"],
+      "meaning": "product_destination",
+      "label": "Product goes to fuel gas users",
+      "system_display_name": "Fuel Gas Conditioning System",
+      "pattern_bonuses": { "fuel_gas_system": 2.5 }
+    },
+    {
+      "keyword": "flare",
+      "aliases": ["flare header", "to flare", "flare knockout"],
+      "meaning": "relief_disposal",
+      "label": "Relief / flare disposal",
+      "system_display_name": "Flare System",
+      "pattern_bonuses": { "flare_system": 3.0 }
+    },
+    {
+      "keyword": "from gas export",
+      "aliases": ["gas export", "export gas", "from export"],
+      "meaning": "upstream_source",
+      "label": "Upstream source is gas export",
+      "pattern_bonuses": { "fuel_gas_system": 1.5, "compression_system": 0.5 }
+    },
+    {
+      "keyword": "export",
+      "aliases": [],
+      "meaning": "upstream_source",
+      "label": "Export / upstream supply cue",
+      "pattern_bonuses": { "fuel_gas_system": 0.8 }
+    },
+    {
+      "keyword": "ko drum",
+      "aliases": ["knockout drum", "knock-out drum", "knock out drum", "scrubber"],
+      "meaning": "equipment_role",
+      "label": "Knock-out / scrubbing vessel present in text",
+      "pattern_bonuses": {
+        "fuel_gas_system": 1.5,
+        "flare_system": 1.5,
+        "separation_system": 1.5,
+        "compression_system": 1.0
+      }
+    },
+    {
+      "keyword": "heater",
+      "aliases": ["heaters", "fuel gas heaters"],
+      "meaning": "equipment_role",
+      "label": "Heater mentioned in title/name",
+      "pattern_bonuses": { "fuel_gas_system": 1.0, "separation_system": 0.8 }
+    },
+    {
+      "keyword": "compressor",
+      "aliases": ["compression", "air compressor"],
+      "meaning": "equipment_role",
+      "label": "Compression mentioned",
+      "system_display_name": "Compression System",
+      "pattern_bonuses": { "compression_system": 2.0 }
+    },
+    {
+      "keyword": "cooler",
+      "aliases": ["product cooler", "aftercooler", "gas cooler"],
+      "meaning": "equipment_role",
+      "label": "Cooler / product cooler mentioned",
+      "pattern_bonuses": { "compression_system": 1.0, "reaction_reforming_system": 0.8 }
+    },
+    {
+      "keyword": "reformer",
+      "aliases": ["reforming", "reformate", "tdu reformer"],
+      "meaning": "system_name",
+      "label": "Reforming / reformate system identity",
+      "system_display_name": "Reformer System",
+      "pattern_bonuses": { "reaction_reforming_system": 3.0 }
+    },
+    {
+      "keyword": "reactor",
+      "aliases": ["combustion reactors", "electrical reactors"],
+      "meaning": "equipment_role",
+      "label": "Reactor mentioned",
+      "pattern_bonuses": { "reaction_reforming_system": 1.5 }
+    },
+    {
+      "keyword": "combustion",
+      "aliases": [],
+      "meaning": "process_duty",
+      "label": "Combustion duty",
+      "pattern_bonuses": { "reaction_reforming_system": 1.0 }
+    },
+    {
+      "keyword": "separator",
+      "aliases": ["stabilisation", "stabilization", "stabiliser", "stabilizer"],
+      "meaning": "equipment_role",
+      "label": "Separation / stabiliser cue",
+      "system_display_name": "Separation System",
+      "pattern_bonuses": { "separation_system": 2.0 }
+    },
+    {
+      "keyword": "pump",
+      "aliases": ["pump-around", "pump around", "liquid transfer"],
+      "meaning": "equipment_role",
+      "label": "Pump / liquid transfer cue",
+      "system_display_name": "Liquid Transfer System",
+      "pattern_bonuses": { "pump_around_liquid_transfer": 2.0 }
+    },
+    {
+      "keyword": "cooling water",
+      "aliases": ["cws", "cwr", "hp cws", "hp cwr"],
+      "meaning": "utility_service",
+      "label": "Cooling water utility",
+      "system_display_name": "Cooling Water System",
+      "pattern_bonuses": { "cooling_water_utility": 2.5 }
+    },
+    {
+      "keyword": "glycol",
+      "aliases": ["teg", "meg", "glycol regen"],
+      "meaning": "utility_service",
+      "label": "Glycol utility",
+      "system_display_name": "Glycol System",
+      "pattern_bonuses": { "glycol_utility": 3.0 }
+    },
+    {
+      "keyword": "feed",
+      "aliases": ["feed-product", "feed product"],
+      "meaning": "process_duty",
+      "label": "Feed / feed-product service",
+      "pattern_bonuses": { "reaction_reforming_system": 0.5 }
+    },
+    {
+      "keyword": "product",
+      "aliases": [],
+      "meaning": "process_duty",
+      "label": "Product service cue",
+      "pattern_bonuses": { "reaction_reforming_system": 0.3, "fuel_gas_system": 0.2 }
+    },
+    {
+      "keyword": "exhaust",
+      "aliases": ["osbl", "scr"],
+      "meaning": "downstream_disposal",
+      "label": "Exhaust / OSBL disposal",
+      "pattern_bonuses": { "reaction_reforming_system": 0.5 }
+    },
+    {
+      "keyword": "fuel",
+      "aliases": ["fuel to", "fuel-related"],
+      "meaning": "fuel_utility",
+      "label": "Fuel mention (may be local fuel, not full FG system)",
+      "pattern_bonuses": { "fuel_gas_system": 0.4, "reaction_reforming_system": 0.3 }
+    }
+  ]
+}

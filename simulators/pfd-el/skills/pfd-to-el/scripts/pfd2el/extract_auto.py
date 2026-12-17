@@ -43,6 +43,16 @@ _AREA_MODULE = re.compile(
     re.I,
 )
 
+# Plant sheet code (preferred for NREL-style PFDs):
+#   A101 → Area A1, sheet 01 (1st PFD of Area A1)
+#   A102 → Area A1, sheet 02 (2nd PFD of Area A1)
+#   A201 → Area A2, sheet 01
+# Matches standalone A101 or inside drawing IDs like PFD-61712-A101.
+_SHEET_AREA_CODE = re.compile(
+    r"(?<![A-Z0-9])A(\d)(\d{2})(?![A-Z0-9])",
+    re.I,
+)
+
 # Known name snippets from Amogy-style legends / callouts (names only — NOT streams)
 _NAME_HINTS = [
     (r"E-20302", "START-UP FEED PRODUCT HEAT EXCHANGER", "exchanger"),
@@ -51,7 +61,7 @@ _NAME_HINTS = [
     (r"R-20301A/B", "ELECTRICAL REACTORS", "reactor"),
     (r"E-20101A/B/C/D/E/F", "FEED-PRODUCT HEAT EXCHANGER", "exchanger"),
     (r"F-20103A/B/C/D/E/F", "REFORMATE FILTERS", "filter"),
-    (r"R-20201A/B/C/D/E/F", "COMBUSTION REACTORS", "reactor"),
+    (r"R-20201A/B/C/D/E/F", "JACKETED COMBUSTION REACTOR", "reactor"),
     (r"F-20402A/B", "ANALYZER INLET FILTERS", "filter"),
     (r"F-20202A/B/C/D/E/F", "ANALYZER INLET FILTERS", "filter"),
     (r"C-20501", "AIR COMPRESSOR", "compressor"),
@@ -100,7 +110,10 @@ _TAG_LOOKALIKE = re.compile(
 
 def _clean_name(name: str) -> str:
     name = re.sub(r"\s+", " ", name).strip(" -/,&")
-    name = re.split(r"\b(?:NOTE|OSBL|NNF|TYP\.?|SP)\b", name)[0].strip(" -/,&")
+    # OCR often glues note refs as NOTE1 / NOTE2 (no word break before the digit).
+    name = re.split(
+        r"\b(?:NOTES?\d*|OSBL|NNF|TYP\.?|SP)\b", name, maxsplit=1
+    )[0].strip(" -/,&")
     name = name[:80]
     # OCR often glues the next tag as the "name" (H-310 → "D-301"). Reject those.
     if _TAG_LOOKALIKE.match(name):
@@ -111,21 +124,46 @@ def _clean_name(name: str) -> str:
     return name
 
 
-def parse_module_or_area(text: str) -> str | None:
-    """Read facility Area/Module from PFD title-block text (rule 3).
+def parse_sheet_area_code(text: str) -> tuple[str, str] | None:
+    """Parse plant sheet code ``A101`` → (``Area-A1``, ``01``).
 
-    Common designations: Area-100 / 200 / 300, Area-A / B / C, Module-….
-    Returns a normalized label like ``Area-100`` or ``Area-A``, else ``None``
-    (Module column stays blank — retained old behaviour).
+    Convention (facility PFD numbering):
+      - ``A101``: Area **A1**, PFD sequence **01** (1st sheet of that area)
+      - ``A102``: Area **A1**, PFD sequence **02** (2nd sheet of that area)
+      - ``A201``: Area **A2**, PFD sequence **01**
+
+    Returns ``(area_label, sheet_seq)`` or ``None``.
+    """
+    if not text:
+        return None
+    m = _SHEET_AREA_CODE.search(str(text).upper())
+    if not m:
+        return None
+    area_n, sheet_seq = m.group(1), m.group(2)
+    return f"Area-A{area_n}", sheet_seq
+
+
+def parse_module_or_area(text: str) -> str | None:
+    """Read facility Area/Module from PFD title-block / drawing text (rule 3).
+
+    Priority:
+      1. Explicit ``Area-100`` / ``Module-A`` wording on the sheet
+      2. Sheet code ``A101`` / ``A102`` / ``…`` embedded in drawing number or title
+         (``A1`` = area, ``01``/``02`` = PFD sequence within that area)
+
+    Returns a normalized label like ``Area-A1`` or ``Area-100``, else ``None``.
     """
     if not text:
         return None
     m = _AREA_MODULE.search(text)
-    if not m:
-        return None
-    token = m.group(1).upper()
-    kind = "Area" if re.search(r"\bAREA\b", m.group(0), re.I) else "Module"
-    return f"{kind}-{token}"
+    if m:
+        token = m.group(1).upper()
+        kind = "Area" if re.search(r"\bAREA\b", m.group(0), re.I) else "Module"
+        return f"{kind}-{token}"
+    coded = parse_sheet_area_code(text)
+    if coded:
+        return coded[0]
+    return None
 
 
 def _redundancy_from_suffix(tag: str) -> str | None:
@@ -265,7 +303,13 @@ def extract_equipment_from_text(text: str) -> PfdExtraction:
     elif re.search(r"\bC\s+ISSUED FOR DESIGN\b", upper):
         rev = "C"
 
-    module_or_area = parse_module_or_area(flat)
+    # Prefer full-page text; fall back to drawing id alone (e.g. …-A101).
+    module_or_area = parse_module_or_area(flat) or (
+        parse_module_or_area(dwg) if dwg else None
+    )
+    sheet_code = parse_sheet_area_code(flat) or (
+        parse_sheet_area_code(dwg) if dwg else None
+    )
 
     notes = [
         "Equipment auto-extracted from PDF text layer / legend.",
@@ -273,9 +317,15 @@ def extract_equipment_from_text(text: str) -> PfdExtraction:
         "Design Cap/Duty/dP/Op–Des stay blank until diamonds are recorded (vision).",
     ]
     if module_or_area:
-        notes.append(
-            f"Title-block Module/Area `{module_or_area}` → Equip List Module column."
-        )
+        if sheet_code and module_or_area == sheet_code[0]:
+            notes.append(
+                f"Sheet code Area `{module_or_area}` (PFD seq {sheet_code[1]}) "
+                f"→ Equip List Module column."
+            )
+        else:
+            notes.append(
+                f"Title-block Module/Area `{module_or_area}` → Equip List Module column."
+            )
 
     pfd = PfdExtraction(
         drawing_number=dwg,
@@ -300,42 +350,80 @@ def _load_pfd201_topology() -> tuple[dict[str, dict[str, list[str]]], frozenset[
 
         raw = json.loads(topo_path.read_text(encoding="utf-8"))
         for tag, info in (raw.get("with_diamonds") or {}).items():
-            with_d[tag] = {
+            with_d[str(tag).upper()] = {
                 "inlet_streams": list(info.get("inlet_streams") or []),
                 "outlet_streams": list(info.get("outlet_streams") or []),
                 "duty_inlet_streams": list(info.get("duty_inlet_streams") or []),
                 "duty_outlet_streams": list(info.get("duty_outlet_streams") or []),
             }
-        no_d = set((raw.get("no_diamonds") or {}).keys())
+        no_d = {str(t).upper() for t in (raw.get("no_diamonds") or {}).keys()}
     return with_d, frozenset(no_d)
 
 
+def _pfd201_tag_key(tag: str | None) -> str:
+    return (tag or "").strip().upper()
+
+
+def _pfd201_lookup(
+    tag: str,
+    with_d: dict[str, dict[str, list[str]]],
+    no_d: frozenset[str],
+) -> tuple[str, dict[str, list[str]] | None]:
+    """Exact tag, then stem match (E-20101 ↔ E-20101A/B/C/D/E/F)."""
+    key = _pfd201_tag_key(tag)
+    if key in no_d:
+        return "blank", None
+    if key in with_d:
+        return "linked", with_d[key]
+    stem = key.split("A/", 1)[0]
+    for blank in no_d:
+        if blank == stem or blank.startswith(stem) or stem.startswith(blank.split("A/", 1)[0]):
+            return "blank", None
+    for mapped, info in with_d.items():
+        mapped_stem = mapped.split("A/", 1)[0]
+        if mapped == stem or mapped.startswith(stem) or stem.startswith(mapped_stem):
+            return "linked", info
+    return "unknown", None
+
+
+# Lazy-loaded; refresh on each apply so a restored topology file is picked up.
 _PFD201_STREAMS_WITH_DIAMONDS, _PFD201_NO_STREAM_DIAMONDS = _load_pfd201_topology()
 
 
 def apply_verified_stream_links_pfd201(pfd: PfdExtraction) -> PfdExtraction:
     """Attach stream diamonds only where they exist on PFD_201.
 
-    - Tags in ``_PFD201_STREAMS_WITH_DIAMONDS`` → fill inlet/outlet → design params calculate
-    - Tags in ``_PFD201_NO_STREAM_DIAMONDS`` → empty lists → design params blank
+    - Tags in topology ``with_diamonds`` → fill inlet/outlet → design params calculate
+    - Tags in ``no_diamonds`` → empty lists → design params blank
     - Unknown tags → left unchanged (empty from text extract)
     """
+    global _PFD201_STREAMS_WITH_DIAMONDS, _PFD201_NO_STREAM_DIAMONDS
+    with_d, no_d = _load_pfd201_topology()
+    _PFD201_STREAMS_WITH_DIAMONDS, _PFD201_NO_STREAM_DIAMONDS = with_d, no_d
+    if not with_d and not no_d:
+        notes = list(pfd.notes or []) + [
+            "PFD_201 verified diamonds skipped — pfd201_stream_topology.json missing."
+        ]
+        return pfd.model_copy(update={"notes": notes})
+
     out = []
     for eq in pfd.equipment:
-        if eq.tag in _PFD201_NO_STREAM_DIAMONDS:
+        kind, info = _pfd201_lookup(eq.tag, with_d, no_d)
+        if kind == "blank":
             out.append(
                 eq.model_copy(
                     update={
                         "inlet_streams": [],
                         "outlet_streams": [],
+                        "duty_inlet_streams": [],
+                        "duty_outlet_streams": [],
                         "notes": (eq.notes or "")
                         + "; no stream diamonds on drawing — design params blank",
                     }
                 )
             )
             continue
-        if eq.tag in _PFD201_STREAMS_WITH_DIAMONDS:
-            info = _PFD201_STREAMS_WITH_DIAMONDS[eq.tag]
+        if kind == "linked" and info is not None:
             out.append(
                 eq.model_copy(
                     update={
@@ -356,12 +444,22 @@ def apply_verified_stream_links_pfd201(pfd: PfdExtraction) -> PfdExtraction:
         key=lambda x: (len(x), x),
     )
     n_with = sum(1 for e in out if e.inlet_streams or e.outlet_streams)
-    n_blank = sum(1 for e in out if e.tag in _PFD201_NO_STREAM_DIAMONDS)
-    notes = list(pfd.notes) + [
+    n_blank = sum(
+        1 for e in out if _pfd201_lookup(e.tag, with_d, no_d)[0] == "blank"
+    )
+    notes = list(pfd.notes or []) + [
         f"PFD_201 verified diamonds: {n_with} equipment with streams, "
         f"{n_blank} without (design params blank).",
     ]
-    return pfd.model_copy(update={"equipment": out, "stream_ids": stream_ids, "notes": notes})
+    drawing = pfd.drawing_number or "005-140-003-PFD_201"
+    return pfd.model_copy(
+        update={
+            "equipment": out,
+            "stream_ids": stream_ids,
+            "notes": notes,
+            "drawing_number": drawing,
+        }
+    )
 
 
 # Back-compat alias (old name pointed at invent-all map — now verified-only)
@@ -444,6 +542,22 @@ def empty_hmb_for_streams(
     )
 
 
+def looks_like_pfd201(pfd: PfdExtraction) -> bool:
+    """True when drawing id or distinctive Amogy tags say this is PFD_201."""
+    blob = f"{pfd.drawing_number or ''} {pfd.title or ''}".upper()
+    if "PFD_201" in blob or "005-140-003" in blob:
+        return True
+    tags = {(e.tag or "").upper() for e in pfd.equipment}
+    markers = {
+        "E-20101A/B/C/D/E/F",
+        "R-20201A/B/C/D/E/F",
+        "C-20501",
+        "E-20401",
+        "F-20103A/B/C/D/E/F",
+    }
+    return len(tags & markers) >= 2
+
+
 def finalize_page_extract(
     pfd: PfdExtraction,
     *,
@@ -453,11 +567,7 @@ def finalize_page_extract(
     """Apply verified diamonds (known drawings) and build empty HMB skeleton."""
     if page is not None:
         pfd = pfd.model_copy(update={"page": int(page)})
-    if (
-        apply_verified_links
-        and pfd.drawing_number
-        and "PFD_201" in (pfd.drawing_number or "")
-    ):
+    if apply_verified_links and looks_like_pfd201(pfd):
         pfd = apply_verified_stream_links_pfd201(pfd)
     hmb = empty_hmb_for_streams(pfd.stream_ids or [])
     return pfd, hmb

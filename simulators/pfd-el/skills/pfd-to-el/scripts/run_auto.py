@@ -32,7 +32,9 @@ SKILL = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
 
 from pfd2el.extract_auto import (  # noqa: E402
+    apply_verified_stream_links_pfd201,
     auto_extract_page_text,
+    looks_like_pfd201,
     merge_stream_links,
     pdf_page_text,
 )
@@ -44,7 +46,14 @@ from pfd2el.extract_hmb_ocr import (  # noqa: E402
     snap_std_vapor_using_mass,
 )
 from pfd2el.excel_out import upsert_equip_list_sheet  # noqa: E402
-from pfd2el.hmb_fill import enrich_hmb, hmb_fill_count, load_hmb_file, merge_hmb  # noqa: E402
+from pfd2el.hmb_fill import (  # noqa: E402
+    apply_bundled_stream_links,
+    enrich_hmb,
+    hmb_fill_count,
+    load_hmb_file,
+    merge_hmb,
+    parse_drawing_number,
+)
 from pfd2el.hmb_ocr_repair import (  # noqa: E402
     BOUNDS_L_MIN,
     accept_ocr_numeric,
@@ -61,7 +70,7 @@ from pfd2el.legend_ocr import (  # noqa: E402
     clear_all_equipment_names,
     sanitize_bad_legend_names,
 )
-from pfd2el.models import EquipmentItem, HmbTable, PfdExtraction, StreamData  # noqa: E402
+from pfd2el.models import HmbTable, PfdExtraction, StreamData  # noqa: E402
 from pfd2el.multipage import (  # noqa: E402
     PageExtractResult,
     PageRef,
@@ -69,6 +78,7 @@ from pfd2el.multipage import (  # noqa: E402
     equip_list_sheet_name,
     ensure_page_dirs,
     find_page_overview,
+    iter_page_extract_dirs,
     list_page_refs,
     load_other_page_hmbs_from_disk,
     page_extract_complete,
@@ -76,11 +86,7 @@ from pfd2el.multipage import (  # noqa: E402
     pdf_page_count,
     upsert_pages_index,
 )
-from pfd2el.stream_link_ocr import (  # noqa: E402
-    apply_stream_diamond_links,
-    discover_process_tags,
-)
-from pfd2el.tags import equipment_family, parse_equipment_tag  # noqa: E402
+from pfd2el.stream_link_ocr import apply_overview_spatial_ocr  # noqa: E402
 from pfd2el.workflow import load_knowledge_graph  # noqa: E402
 
 
@@ -128,18 +134,73 @@ def _merge_ocr_into_hmb(hmb: HmbTable, ocr_hmb: HmbTable) -> tuple[HmbTable, int
         ):
             rejected += 1
         for k in (
+            "vapour_fraction",
             "temperature_C",
+            "temperature_F",
             "pressure_barg",
+            "pressure_psig",
             "mass_flow_kg_hr",
+            "mass_flow_lb_hr",
             "enthalpy_kW",
+            "enthalpy_Btu_hr",
             "mass_density_kg_m3",
+            "mass_density_lb_ft3",
+            "std_vapor_volume_l_min",
+            "std_gas_flow_mmscfd",
+            "volumetric_flow_m3_hr",
         ):
             if cur.get(k) is None and don.get(k) is not None:
                 cur[k] = don[k]
+                accepted += 1
         if don.get("extras"):
             cur["extras"] = {**(cur.get("extras") or {}), **don["extras"]}
         hmb.streams[sid] = StreamData.model_validate(cur)
     return hmb, accepted, rejected
+
+
+def _best_page_raster(
+    ref: PageRef, *, prefer_hmb_band: bool = False, for_streams: bool = False
+) -> Path | None:
+    """Pick the richest raster for OCR (largest file among overview / band / view)."""
+    cands: list[Path] = []
+    pages_dir = ref.pages_dir
+    for name in (
+        "hmb_band.png",
+        "overview.jpg",
+        "overview.jpeg",
+        "overview.png",
+        "overview_view.png",
+    ):
+        p = pages_dir / name
+        if p.exists() and p.stat().st_size > 0:
+            cands.append(p)
+    if ref.overview and ref.overview.exists():
+        cands.append(ref.overview)
+    if ref.hmb_band and ref.hmb_band.exists():
+        cands.append(ref.hmb_band)
+    # de-dupe by resolved path
+    uniq: dict[str, Path] = {}
+    for p in cands:
+        uniq[str(p.resolve())] = p
+    paths = list(uniq.values())
+    if not paths:
+        return None
+    if for_streams:
+        # Stream diamonds live on the full sheet. The HMB crop and the
+        # thumbnail have no (or unreadable) diamonds, and a large PNG crop
+        # used to win over the overview and leave Cap/Duty blank.
+        full = [
+            p
+            for p in paths
+            if p.name.lower().startswith("overview") and "view" not in p.name.lower()
+        ]
+        if full:
+            return max(full, key=lambda p: p.stat().st_size)
+    if prefer_hmb_band:
+        bands = [p for p in paths if "hmb_band" in p.name.lower()]
+        if bands:
+            return max(bands, key=lambda p: p.stat().st_size)
+    return max(paths, key=lambda p: p.stat().st_size)
 
 
 def _ocr_page_hmb(overview: Path | None, hmb: HmbTable) -> HmbTable:
@@ -153,16 +214,198 @@ def _ocr_page_hmb(overview: Path | None, hmb: HmbTable) -> HmbTable:
         ocr_hmb = extract_hmb_ocr(overview)
         ocr_hmb = repair_hmb_ocr_values(ocr_hmb)
         hmb, accepted, rejected = _merge_ocr_into_hmb(hmb, ocr_hmb)
+        n_filled = hmb_fill_count(hmb)
         n_lmin = sum(
             1 for s in hmb.streams.values() if s.std_vapor_volume_l_min is not None
         )
         _safe_print(
-            f"  OCR HMB: {n_lmin} streams with std vapor L/min "
-            f"(accepted={accepted}, kept_existing={rejected})"
+            f"  OCR HMB: {n_filled} streams with process data "
+            f"({n_lmin} with std vapor L/min; accepted={accepted}, "
+            f"kept_existing={rejected}) from {overview.name}"
         )
     except Exception as exc:  # noqa: BLE001
         _safe_print(f"  OCR HMB skipped: {exc}")
     return hmb
+
+
+def _attach_companion_hmb_and_relink(
+    work: Path,
+    *,
+    skip_stream_ocr: bool = False,
+) -> None:
+    """Pair PFD page N with HMB-only page N+1, then re-link diamonds.
+
+    Many facility PDFs alternate: odd page = PFD + legend, even page = HMB table.
+    Skipping HMB OCR on even pages left Cap/Duty blank on the following/prior PFD.
+    """
+    work = Path(work)
+    refs = sorted(iter_page_extract_dirs(work), key=lambda r: r.page)
+    if not refs:
+        return
+    by_page = {r.page: r for r in refs}
+
+    # 1) Ensure HMB-only pages are OCR'd (previously skipped when equipment_count=0).
+    for ref in refs:
+        if not ref.pfd_json.exists():
+            continue
+        try:
+            pfd = PfdExtraction.model_validate_json(
+                ref.pfd_json.read_text(encoding="utf-8")
+            )
+        except Exception:  # noqa: BLE001
+            continue
+        hmb = (
+            load_hmb_file(ref.hmb_json)
+            if ref.hmb_json.exists()
+            else HmbTable(streams={})
+        )
+        if pfd.equipment:
+            continue
+        if hmb_fill_count(hmb) > 0:
+            continue
+        # Full-page HMB sheets keep stream headers at the TOP — do NOT prefer
+        # lower-left hmb_band.png (that crop is for PFD corner tables only).
+        tried: list[str] = []
+        for prefer_band in (False, True):
+            src = _best_page_raster(ref, prefer_hmb_band=prefer_band)
+            if src is None or str(src.resolve()) in tried:
+                continue
+            tried.append(str(src.resolve()))
+            _safe_print(
+                f"page {ref.page}: companion HMB OCR on equipment-empty sheet "
+                f"({src.name})"
+            )
+            hmb = _ocr_page_hmb(src, hmb)
+            if hmb_fill_count(hmb) > 0:
+                break
+        ref.extract_dir.mkdir(parents=True, exist_ok=True)
+        ref.hmb_json.write_text(hmb.model_dump_json(indent=2), encoding="utf-8")
+
+    # 2) Merge N+1 HMB into N when N has equipment and N+1 does not.
+    used_names: set[str] = set()
+    for ref in refs:
+        if not ref.pfd_json.exists():
+            continue
+        try:
+            pfd = PfdExtraction.model_validate_json(
+                ref.pfd_json.read_text(encoding="utf-8")
+            )
+        except Exception:  # noqa: BLE001
+            continue
+        if not pfd.equipment:
+            continue
+        hmb = (
+            load_hmb_file(ref.hmb_json)
+            if ref.hmb_json.exists()
+            else HmbTable(streams={})
+        )
+        sources = ["same_page"] if hmb_fill_count(hmb) > 0 else []
+        companion = by_page.get(ref.page + 1)
+        if companion and companion.pfd_json.exists() and companion.hmb_json.exists():
+            try:
+                c_pfd = PfdExtraction.model_validate_json(
+                    companion.pfd_json.read_text(encoding="utf-8")
+                )
+                c_hmb = load_hmb_file(companion.hmb_json)
+            except Exception:  # noqa: BLE001
+                c_pfd, c_hmb = None, None
+            if (
+                c_pfd is not None
+                and c_hmb is not None
+                and not c_pfd.equipment
+                and hmb_fill_count(c_hmb) > 0
+            ):
+                before = hmb_fill_count(hmb)
+                hmb = merge_hmb(
+                    hmb,
+                    c_hmb,
+                    note=(
+                        f"Merged companion HMB from PDF page {companion.page} "
+                        "(HMB-only sheet after this PFD)."
+                    ),
+                )
+                sources.append(f"companion_page:{companion.page}")
+                _safe_print(
+                    f"page {ref.page}: merged companion HMB page {companion.page} "
+                    f"({before}→{hmb_fill_count(hmb)} filled streams)"
+                )
+
+        # Also pull any other-page gaps (now that companions are OCR'd).
+        others = load_other_page_hmbs_from_disk(work, exclude_page=ref.page)
+        hmb, more_sources = resolve_hmb_sources(
+            pfd, hmb, other_page_hmbs=others, excel_hmb=None
+        )
+        for s in more_sources:
+            if s not in sources and s != "none":
+                sources.append(s)
+        del others
+
+        # Curated diamonds for known drawings (WGS / PSA late sheets, etc.).
+        try:
+            before_b = sum(
+                1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
+            )
+            pfd = apply_bundled_stream_links(pfd)
+            after_b = sum(
+                1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
+            )
+            if after_b > before_b:
+                _safe_print(
+                    f"page {ref.page}: bundled diamonds → {after_b}/{len(pfd.equipment)}"
+                )
+        except Exception as exc:  # noqa: BLE001
+            _safe_print(f"page {ref.page}: bundled stream links skipped: {exc}")
+
+        # Re-link diamonds using HMB stream ids as proximity hints.
+        n_before = sum(
+            1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
+        )
+        if not skip_stream_ocr:
+            overview = _best_page_raster(ref, for_streams=True)
+            if overview is not None:
+                try:
+                    pfd = apply_overview_spatial_ocr(
+                        overview,
+                        pfd,
+                        hmb_ids=set(hmb.streams.keys()),
+                        discover_tags=False,
+                        link_streams=True,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    _safe_print(
+                        f"page {ref.page}: companion re-link skipped: {exc}"
+                    )
+        n_after = sum(
+            1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
+        )
+        if n_after != n_before:
+            _safe_print(
+                f"page {ref.page}: diamonds after companion HMB "
+                f"{n_after}/{len(pfd.equipment)} (was {n_before})"
+            )
+
+        hmb, msgs = enrich_hmb(pfd, hmb)
+        hmb = snap_std_vapor_using_mass(hmb)
+        for m in msgs:
+            _safe_print(f"page {ref.page}: {m}")
+
+        ref.pfd_json.write_text(pfd.model_dump_json(indent=2), encoding="utf-8")
+        ref.hmb_json.write_text(hmb.model_dump_json(indent=2), encoding="utf-8")
+        sheet_name = equip_list_sheet_name(
+            pfd, page=ref.page, multi=len(refs) > 1, used=used_names
+        )
+        upsert_pages_index(
+            work,
+            [
+                PageExtractResult(
+                    page=ref,
+                    pfd=pfd,
+                    hmb=hmb,
+                    excel_sheet_name=sheet_name,
+                    hmb_sources=sources or ["none"],
+                )
+            ],
+        )
 
 
 def _load_excel_hmb(work: Path, explicit: Path | None) -> HmbTable | None:
@@ -271,6 +514,12 @@ def main() -> int:
         help="Overview format for render (jpeg saves disk)",
     )
     ap.add_argument(
+        "--jpeg-quality",
+        type=int,
+        default=93,
+        help="JPEG quality passed to render (higher keeps stream-diamond digits)",
+    )
+    ap.add_argument(
         "--incremental-excel",
         action="store_true",
         help="After each page KG, upsert that Equip List sheet into --out",
@@ -333,6 +582,8 @@ def main() -> int:
             str(args.long_edge),
             "--format",
             args.format,
+            "--jpeg-quality",
+            str(args.jpeg_quality),
             "--skip-existing",
         ]
         if args.pages:
@@ -432,7 +683,7 @@ def main() -> int:
                 ocr_src = ref.pages_dir / "hmb_band.png"
             if ocr_src is not None:
                 try:
-                    ocr_text = ocr_image_to_text(ocr_src, max_width=2800)
+                    ocr_text = ocr_image_to_text(ocr_src, max_width=1800)
                     if ocr_text.strip():
                         pfd_ocr, hmb_ocr = auto_extract_page_text(
                             ocr_text,
@@ -480,57 +731,73 @@ def main() -> int:
             # Policy: never keep process/full-page OCR text as Description.
             pfd = clear_all_equipment_names(pfd)
 
-        # Process-area tag discovery (symbols only — names stay blank).
-        if ref.overview and ref.overview.exists():
-            try:
-                known = {e.tag.upper() for e in pfd.equipment}
-                extra = [
-                    t for t in discover_process_tags(ref.overview) if t not in known
-                ]
-                if extra:
-                    items = list(pfd.equipment)
-                    for tag in extra:
-                        parsed = parse_equipment_tag(tag)
-                        kind = None
-                        if parsed:
-                            kind = {
-                                "exchanger": "exchanger",
-                                "reactor": "reactor",
-                                "filter": "filter",
-                                "compressor": "compressor",
-                                "pump": "pump",
-                                "vessel": "vessel",
-                            }.get(equipment_family(parsed))
-                        items.append(
-                            EquipmentItem(
-                                tag=tag,
-                                name=None,  # legend-only names policy
-                                kind=kind,
-                                inlet_streams=[],
-                                outlet_streams=[],
-                                confidence=0.7,
-                                notes="Tag from process-area OCR (name left blank)",
-                            )
-                        )
-                    pfd = pfd.model_copy(update={"equipment": items})
-                    _safe_print(
-                        f"page {page_no}: process OCR added {len(extra)} tags "
-                        "(names blank — legend-only)"
+        # One fast process-band OCR: stream diamonds (no tiled passes).
+        # Prefer richest raster — some late pages have empty text layers / thin overview.
+        if not args.skip_stream_ocr:
+            overview_for_streams = _best_page_raster(ref, for_streams=True)
+            if overview_for_streams is not None:
+                try:
+                    before = len(pfd.equipment)
+                    # Do NOT discover new tags from process OCR — that invents extras
+                    # (false tag reads). Tags come from text/legend only; OCR only links diamonds.
+                    pfd = apply_overview_spatial_ocr(
+                        overview_for_streams,
+                        pfd,
+                        discover_tags=False,
+                        link_streams=True,
                     )
-            except Exception as exc:  # noqa: BLE001
-                _safe_print(f"page {page_no}: process tag OCR skipped: {exc}")
+                    _safe_print(
+                        f"page {page_no}: spatial OCR ({overview_for_streams.name}) → "
+                        f"{len(pfd.equipment)} tags ({before}→{len(pfd.equipment)}), "
+                        f"diamonds "
+                        f"{sum(1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams)}"
+                        f"/{len(pfd.equipment)}"
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    _safe_print(f"page {page_no}: spatial OCR skipped: {exc}")
+            else:
+                _safe_print(f"page {page_no}: spatial OCR skipped (no page raster)")
 
-        # Stream diamonds → inlet/outlet (proximity OCR, no inventing).
-        if (
-            not args.skip_stream_ocr
-            and ref.overview
-            and ref.overview.exists()
-            and pfd.equipment
-        ):
+        # Known drawings: fill missing diamonds + drawing id from curated packs.
+        try:
+            before_links = sum(
+                1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
+            )
+            pfd = apply_bundled_stream_links(pfd)
+            if not pfd.drawing_number:
+                guessed = parse_drawing_number(
+                    pfd.title, *(pfd.notes or []), *(e.notes or "" for e in pfd.equipment)
+                )
+                if guessed:
+                    pfd = pfd.model_copy(update={"drawing_number": guessed})
+            after_links = sum(
+                1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
+            )
+            if after_links > before_links or pfd.drawing_number:
+                _safe_print(
+                    f"page {page_no}: bundled links → {after_links}/{len(pfd.equipment)} "
+                    f"(drawing {pfd.drawing_number or '-'})"
+                )
+        except Exception as exc:  # noqa: BLE001
+            _safe_print(f"page {page_no}: bundled stream links skipped: {exc}")
+
+        # Re-apply verified PFD_201 diamonds AFTER legend OCR (tags appear late).
+        # Missing topology used to leave Cap/Duty blank forever on website PFD-2.
+        if not args.skip_verified_links and looks_like_pfd201(pfd):
             try:
-                pfd = apply_stream_diamond_links(ref.overview, pfd)
+                before_v = sum(
+                    1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
+                )
+                pfd = apply_verified_stream_links_pfd201(pfd)
+                after_v = sum(
+                    1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
+                )
+                _safe_print(
+                    f"page {page_no}: verified PFD_201 diamonds → "
+                    f"{after_v}/{len(pfd.equipment)} (was {before_v})"
+                )
             except Exception as exc:  # noqa: BLE001
-                _safe_print(f"page {page_no}: stream-diamond OCR skipped: {exc}")
+                _safe_print(f"page {page_no}: verified PFD_201 links skipped: {exc}")
 
         if ref.pfd_json.exists():
             try:
@@ -558,8 +825,27 @@ def main() -> int:
                 )
             del old
 
+        # Always OCR HMB when an image exists — including HMB-only sheets that
+        # have no equipment tags (those tables feed the previous PFD page).
+        # HMB-only pages: prefer full overview (stream headers at top).
+        # PFD pages: prefer hmb_band / lower crop first.
         if not args.skip_ocr:
-            hmb = _ocr_page_hmb(ref.overview, hmb)
+            prefer_band_first = bool(pfd.equipment)
+            tried_src: list[str] = []
+            for prefer_band in (
+                (True, False) if prefer_band_first else (False, True)
+            ):
+                hmb_src = _best_page_raster(ref, prefer_hmb_band=prefer_band)
+                if hmb_src is None or str(hmb_src.resolve()) in tried_src:
+                    continue
+                tried_src.append(str(hmb_src.resolve()))
+                hmb = _ocr_page_hmb(hmb_src, hmb)
+                if hmb_fill_count(hmb) > 0:
+                    break
+            if not tried_src:
+                _safe_print(f"page {page_no}: HMB OCR skipped (no page raster)")
+        else:
+            _safe_print(f"page {page_no}: HMB OCR skipped (--skip-ocr)")
 
         others = load_other_page_hmbs_from_disk(args.work, exclude_page=page_no)
         hmb, hmb_sources = resolve_hmb_sources(
@@ -611,6 +897,20 @@ def main() -> int:
 
     if not processed_pages and want_pages:
         _safe_print("warning: no pages processed in this batch")
+
+    # Pair PFD↔following HMB page and re-link diamonds before KG / Excel.
+    # Run even when --resume skipped every page (extract already on disk) — otherwise
+    # late PFD sheets stay Cap/Duty-empty forever after a bad first pass.
+    if not args.skip_kg and (
+        processed_pages or list(iter_page_extract_dirs(args.work))
+    ):
+        _safe_print("companion HMB pass: attach page N+1 tables → page N PFDs")
+        try:
+            _attach_companion_hmb_and_relink(
+                args.work, skip_stream_ocr=bool(args.skip_stream_ocr)
+            )
+        except Exception as exc:  # noqa: BLE001
+            _safe_print(f"companion HMB pass skipped: {exc}")
 
     if processed_pages:
         first = processed_pages[0]

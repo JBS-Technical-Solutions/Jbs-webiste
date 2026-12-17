@@ -1,0 +1,26 @@
+{
+  "schema_version": "system-purpose-validation-rules-1.1",
+  "description": "Toggle validation checks and edit assumption message templates (English). Failures go to Assumptions; pipeline exit stays 0.",
+  "checks": {
+    "role_filled": {"enabled": true},
+    "no_placeholders": {"enabled": true},
+    "tags_in_input": {"enabled": true},
+    "numbers_match_data": {"enabled": true},
+    "sections_not_empty": {"enabled": true}
+  },
+  "required_sections": [
+    "overall_purpose",
+    "process_summary",
+    "inputs",
+    "outputs"
+  ],
+  "messages": {
+    "role_missing": "Validation: equipment {tag} has no role in Step 6 output.",
+    "role_empty": "Validation: equipment {tag} has an empty role.",
+    "role_unknown_note": "Validation note: {tag} role is 'unknown' (filled, but not specific).",
+    "role_tag_not_in_input": "Validation: role tag {tag} is not in the joined equipment list.",
+    "placeholder_left": "Validation: section '{section}' still has unfilled placeholder(s) {placeholders}.",
+    "tag_not_in_input": "Validation: tag {tag} in section '{section}' was not found in the input equipment list.",
+    "section_empty": "Validation: section '{section}' is empty."
+  }
+}

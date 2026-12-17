@@ -1,0 +1,21 @@
+{
+  "schema_version": "system-purpose-number-templates-1.2",
+  "description": "English sentence templates for Step 10. P/T/flow from on-sheet HMB; totals use main-path first→last HMB values. Liquid separated is not reported.",
+  "sentences": {
+    "pressure_drop": "Total pressure drop from stream {first_stream} to {last_stream} is {abs_drop} bar ({pressure_in_barg} → {pressure_out_barg} barg) from HMB.",
+    "pressure_rise": "Total pressure rise from stream {first_stream} to {last_stream} is {abs_drop} bar ({pressure_in_barg} → {pressure_out_barg} barg) from HMB.",
+    "pressure_unavailable": "Total pressure drop: Not Available in PFD HMB (first/last stream pressures missing).",
+    "temperature_rise": "Total temperature rise from stream {first_stream} to {last_stream} is {rise} °C ({temperature_in_C} → {temperature_out_C} °C) from HMB.",
+    "temperature_cool": "Total temperature change from stream {first_stream} to {last_stream} is {rise} °C (net cool; {temperature_in_C} → {temperature_out_C} °C) from HMB.",
+    "temperature_unavailable": "Total temperature rise: Not Available in PFD HMB (first/last stream temperatures missing).",
+    "gas_flow": "Gas flow {gas_flow_mmscfd} MMSCFD (stream {gas_flow_stream_id}) from HMB.",
+    "gas_flow_unavailable": "Gas flow (MMSCFD): Not Available in PFD HMB (std_gas_flow_mmscfd missing on linked streams).",
+    "redundancy_item": "Redundancy: {tag} {redundancy}.",
+    "redundancy_none": "Redundancy: none listed on equipment."
+  },
+  "overall_clauses": {
+    "pressure": "Total pressure drop {total_pressure_drop_bar} bar",
+    "temperature": "total temperature rise {total_temperature_rise_C} °C",
+    "gas_flow": "gas flow {gas_flow_mmscfd} MMSCFD"
+  }
+}
