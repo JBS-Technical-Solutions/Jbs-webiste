@@ -110,34 +110,45 @@ def _write_paragraph(ws, row: int, text: str) -> int:
     return row + 1
 
 
-def _write_process_summary_layout_a(
+def _write_process_summary_layout_b(
     ws,
     row: int,
     *,
     by_pfd: list[dict[str, Any]],
     fallback: str,
 ) -> int:
-    """Layout A: stacked header + summary cell per PFD (no combined paragraph)."""
+    """Layout B: side-by-side columns — one PFD header + summary cell per column."""
     bold = Font(bold=True)
     wrap = Alignment(wrap_text=True, vertical="top")
-    items = [x for x in (by_pfd or []) if isinstance(x, dict) and (x.get("process_summary") or "").strip()]
+    items = [
+        x
+        for x in (by_pfd or [])
+        if isinstance(x, dict) and (x.get("process_summary") or "").strip()
+    ]
     if not items:
         return _write_paragraph(ws, row, fallback)
 
-    for index, item in enumerate(items):
-        label = str(item.get("label") or f"PFD {index + 1}").strip()
-        summary = str(item.get("process_summary") or "").strip()
-        header = ws.cell(row, 1, label)
-        header.font = bold
-        header.alignment = wrap
-        row += 1
-        cell = ws.cell(row, 1, summary)
+    max_len = 0
+    for c, item in enumerate(items, 1):
+        label = str(item.get("label") or f"PFD {c}").strip()
+        cell = ws.cell(row, c, label)
+        cell.font = bold
         cell.alignment = wrap
-        ws.row_dimensions[row].height = max(36, min(140, 14 * (1 + len(summary) // 85)))
-        row += 1
-        # Blank spacer between PFDs when more than one
-        if index < len(items) - 1:
-            row += 1
+    row += 1
+    for c, item in enumerate(items, 1):
+        summary = str(item.get("process_summary") or "").strip()
+        cell = ws.cell(row, c, summary)
+        cell.alignment = wrap
+        max_len = max(max_len, len(summary))
+    ws.row_dimensions[row].height = max(
+        80, min(260, 14 * (1 + max_len // max(40, 18 * max(1, len(items)))))
+    )
+    row += 1
+    for c in range(1, len(items) + 1):
+        letter = get_column_letter(c)
+        ws.column_dimensions[letter].width = max(
+            ws.column_dimensions[letter].width or 12, 42
+        )
     return row
 
 
@@ -280,7 +291,7 @@ def write_system_purpose_sheet(excel_path: Path, payload: dict[str, Any]) -> Pat
     row += 1
 
     row = _write_section_header(ws, row, sections.get("process_summary") or "2. Process summary")
-    row = _write_process_summary_layout_a(
+    row = _write_process_summary_layout_b(
         ws,
         row,
         by_pfd=list(payload.get("process_summary_by_pfd") or []),
@@ -397,10 +408,16 @@ def write_system_purpose_sheet(excel_path: Path, payload: dict[str, Any]) -> Pat
         ws.cell(row, 1, f"Generated at: {datetime.now(timezone.utc).isoformat()}")
 
     _autosize(ws)
-    # Area summaries sit side by side. Autosize would stretch column A to the
-    # full paragraph and hide the fact that B, C, … are separate areas.
+    # Side-by-side Process Summary / Area columns must stay readable widths.
+    pfd_n = len(
+        [
+            x
+            for x in (payload.get("process_summary_by_pfd") or [])
+            if isinstance(x, dict) and (x.get("process_summary") or "").strip()
+        ]
+    )
     area_n = len(list(payload.get("area_purpose_summaries") or []))
-    for c in range(1, area_n + 1):
+    for c in range(1, max(pfd_n, area_n) + 1):
         letter = get_column_letter(c)
         ws.column_dimensions[letter].width = 42
     # Ensure we did not drop other sheets

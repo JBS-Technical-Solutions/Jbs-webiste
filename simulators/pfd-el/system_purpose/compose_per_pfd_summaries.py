@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Compose one Process Summary per PFD page (not a combined paragraph).
 
-Layout A on System Purpose:
-  header row  → PFD-61712-A101 (Page 1)
-  summary row → that PFD's paragraph in one cell
-  header row  → next PFD
-  summary row → …
+Layout B on System Purpose (side-by-side columns):
+  row 1 → PFD-61712-A101 (Page 1) | PFD-61712-A102 (Page 3) | …
+  row 2 → summary cell for page 1  | summary cell for page 3 | …
 """
 
 from __future__ import annotations
