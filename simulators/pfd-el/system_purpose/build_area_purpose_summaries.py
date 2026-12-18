@@ -262,6 +262,125 @@ def _bridge_streams(prev_out: set[str], next_in: set[str]) -> list[str]:
     return sorted(shared, key=lambda s: (len(s), s))
 
 
+def _handoff_streams(
+    prev_out: set[str],
+    prev_in: set[str],
+    next_in: set[str],
+    next_out: set[str],
+) -> list[str]:
+    """Prefer true PFD→PFD handoffs: leave-only ∩ enter-only, then any shared."""
+    shared = prev_out & next_in
+    if not shared:
+        return []
+    leave_only = prev_out - prev_in
+    enter_only = next_in - next_out
+    preferred = shared & leave_only & enter_only
+    if not preferred:
+        preferred = shared & leave_only
+    if not preferred:
+        preferred = shared & enter_only
+    if not preferred:
+        preferred = shared
+
+    def _sort_key(s: str) -> tuple[int, int, str]:
+        m = re.search(r"(\d+)", s)
+        return (0 if s in (shared & leave_only & enter_only) else 1, int(m.group(1)) if m else 9999, s)
+
+    return sorted(preferred, key=_sort_key)
+
+
+def _name_blob(names: list[str] | None) -> str:
+    return " ".join(str(n) for n in (names or []) if n).lower()
+
+
+def _section_purpose_from_equipment(names: list[str] | None) -> str:
+    """One clear clause for what a single PFD section does (from equipment names)."""
+    b = _name_blob(names)
+    if not b:
+        return ""
+
+    # Area 1 — solids handling / drying
+    if "truck dump" in b or ("dump hopper" in b and "screener" in b):
+        return (
+            "wood chips are received, screened, and stacked so tramp metal is "
+            "removed before drying"
+        )
+    if "pellet dryer" in b or "hammermill" in b or "dryer feed" in b:
+        return (
+            "biomass is dried, milled, and locked into the pressurized feed system"
+        )
+
+    # Area 2 — conversion
+    if "fluidized bed" in b or "char combustor" in b:
+        return (
+            "feedstock is converted in the catalytic fluidized bed while catalyst "
+            "is regenerated in the char combustor with cyclone and heat recovery"
+        )
+
+    # Area 3 — quench / product recovery / gas treating
+    if "heavy fraction condenser" in b or "pyrolysis vapor heat recovery" in b:
+        return (
+            "hot pyrolysis vapor is cooled and quenched in the heavy-fraction "
+            "condenser absorber train"
+        )
+    if "light fraction condenser" in b or "organic product surge" in b:
+        return (
+            "light organics are condensed, phase-separated, and staged in the "
+            "organic product surge tank"
+        )
+    if "high-temperature wgs" in b or (
+        "wgs" in b and "superheater" in b and "psa" not in b and "reformer" not in b
+    ):
+        return (
+            "remaining light gas is superheated, shifted in the high-temperature "
+            "WGS reactors, and cooled"
+        )
+    if "psa" in b and "reformer" not in b and "wgs reactor" not in b:
+        return "shifted gas is compressed and purified in the PSA"
+
+    # Area 4 — hydroprocessing / fractionation
+    if "hydrotreater" in b or ("ht feed" in b and "hydrocracker" not in b):
+        return (
+            "organic liquid is pumped through the feed furnace into the "
+            "hydrotreater and then cooled"
+        )
+    if "gasoline column" in b or "diesel column" in b:
+        return (
+            "hydrotreated liquid is fractionated in the gasoline and diesel "
+            "columns into specification cuts"
+        )
+    if "hydrocracker" in b or "hc feed" in b:
+        return (
+            "heavier liquid is pumped through the feed furnace into the "
+            "hydrocracker and then cooled"
+        )
+
+    # Area 5 — reforming / shift / H2 PSA
+    if "steam reformer" in b or "pyrolysis offgas compressor" in b:
+        return (
+            "pyrolysis offgas is compressed into the steam reformer with combustor "
+            "air and flue-gas heat recovery"
+        )
+    if "wgs reactor" in b or "lts reactor" in b:
+        return (
+            "reformate is shifted through the WGS and LTS reactors and cooled"
+        )
+    if "psa" in b:
+        return "shifted gas is compressed and purified in the PSA"
+
+    # Fallback: name the first two distinctive equipment items.
+    cleaned = [re.sub(r"\s+", " ", n).strip() for n in (names or []) if n]
+    cleaned = [n for n in cleaned if n.lower() not in {"heat recovery"}]
+    if not cleaned:
+        return "the process stream moves through the main equipment on this drawing"
+    if len(cleaned) == 1:
+        return f"the process stream passes through the {cleaned[0].lower()}"
+    return (
+        f"the process stream moves through the {cleaned[0].lower()} and "
+        f"{cleaned[1].lower()}"
+    )
+
+
 def _clean_summary_sentence(text: str) -> str:
     s = re.sub(r"\s+", " ", (text or "").strip()).rstrip(".")
     # Drop long "which ..." filler but keep the main clause.
@@ -278,6 +397,13 @@ def _clean_summary_sentence(text: str) -> str:
 def _is_weak_sentence(text: str) -> bool:
     low = (text or "").lower()
     if len(low) < 25:
+        return True
+    # Absurd / non-process starts from bad fluid labeling.
+    if re.match(r"^(air|steam|feed|product|process gas)\s+enters\b", low):
+        return True
+    if "then goes to the same" in low or re.search(
+        r"goes to the ([^,]+), is heated, and then goes to the \1", low
+    ):
         return True
     weak_starts = (
         "feed passes through",
@@ -302,11 +428,7 @@ def _narrative_essence(text: str, *, max_sentences: int = 2) -> str:
     sentences = [_clean_summary_sentence(s) for s in _split_sentences(text)]
     sentences = [s for s in sentences if s and not _is_weak_sentence(s)]
     if not sentences:
-        # Fall back to first cleaned sentence even if weak.
-        raw = _split_sentences(text)
-        if not raw:
-            return ""
-        sentences = [_clean_summary_sentence(raw[0])]
+        return ""
     picked: list[str] = []
     if sentences:
         picked.append(sentences[0])
@@ -330,6 +452,18 @@ def _narrative_essence(text: str, *, max_sentences: int = 2) -> str:
     return out
 
 
+def _section_clause(block: dict[str, Any]) -> str:
+    """Prefer equipment-based purpose; fall back to a non-weak Process Summary essence."""
+    from_names = _section_purpose_from_equipment(list(block.get("equipment_names") or []))
+    if from_names:
+        return from_names.rstrip(".")
+    essence = _narrative_essence(str(block.get("process_summary") or ""), max_sentences=1)
+    if not essence:
+        return "the process stream moves through the main equipment on this drawing"
+    clause = essence[0].lower() + essence[1:] if essence else ""
+    return clause.rstrip(".")
+
+
 def _area_purpose_theme(*, blob: str, area_label: str) -> str:
     """One-line area purpose from equipment + process wording."""
     b = (blob or "").lower()
@@ -338,22 +472,32 @@ def _area_purpose_theme(*, blob: str, area_label: str) -> str:
             "prepares and conditions solid biomass feedstock so it can be fed "
             "safely to the downstream conversion train"
         )
-    if any(k in b for k in ("char combustor", "fluidized bed", "catalytic", "cyclone", "catalyst steam stripper")):
+    if any(k in b for k in ("char combustor", "fluidized bed", "catalytic fluidized", "catalyst steam stripper")):
         return (
             "converts the prepared feedstock, regenerates catalyst, and recovers "
             "heat from the reaction and combustion gases"
         )
-    if any(k in b for k in ("condenser absorber", "light fraction", "heavy fraction", "psa", "wgs")):
+    # Reform / H2 train before generic WGS/PSA (Area-A5 vs Area-A3).
+    if any(k in b for k in ("steam reformer", "pyrolysis offgas compressor", "reformer combustor")):
         return (
-            "recovers condensable product, treats the remaining vapor, and "
-            "purifies the light-gas stream for downstream use"
+            "reforms pyrolysis offgas to syngas, shifts CO to hydrogen, and "
+            "purifies the hydrogen product in PSA"
         )
-    if any(k in b for k in ("gasoline column", "hydrotreat", "ht feed", "feed furnace", "vapor ko")):
+    if any(k in b for k in ("hydrocracker", "gasoline column", "diesel column", "hydrotreater", "ht feed")):
         return (
-            "heats, hydrotreats, and fractionates the liquid product into "
-            "specification streams"
+            "hydrotreats the organic liquid, fractionates it into gasoline and "
+            "diesel cuts, and hydrocracks the heavier fraction"
         )
-    if any(k in b for k in ("flare", "offgas", "tail gas", "thermal oxid")):
+    if any(k in b for k in ("condenser absorber", "light fraction", "heavy fraction", "organic product surge")):
+        return (
+            "recovers condensable organics from pyrolysis vapor, shifts the "
+            "remaining light gas, and purifies it in PSA"
+        )
+    if any(k in b for k in ("psa", "wgs")):
+        return (
+            "treats and purifies the light-gas stream for downstream hydrogen use"
+        )
+    if any(k in b for k in ("flare", "tail gas", "thermal oxid")):
         return "collects and disposes of offgas and residual process vapors safely"
     if any(k in b for k in ("ammonia", "reformate", "combustion reactor")):
         return "preheats and converts ammonia into reformate, then cools the product"
@@ -361,15 +505,15 @@ def _area_purpose_theme(*, blob: str, area_label: str) -> str:
     return "moves the process stream through linked drawings in sequence and delivers the area product onward"
 
 
-def _bridge_phrase(has_bridge: bool, *, first: bool = False) -> str:
-    if first:
-        return "Upstream"
-    if has_bridge:
-        return (
-            "That leaving process stream then becomes the feed to the next "
-            "section of the area, where"
-        )
-    return "Downstream within the same area, the process continues as"
+def _format_stream_list(streams: list[str]) -> str:
+    if not streams:
+        return "the connecting process stream"
+    if len(streams) == 1:
+        return f"stream {streams[0]}"
+    if len(streams) == 2:
+        return f"streams {streams[0]} and {streams[1]}"
+    head = ", ".join(streams[:-1])
+    return f"streams {head}, and {streams[-1]}"
 
 
 def _combine_area_from_pfd_summaries(
@@ -377,15 +521,23 @@ def _combine_area_from_pfd_summaries(
     area_label: str,
     pfd_blocks: list[dict[str, Any]],
 ) -> str:
-    """Build Area Purpose from concise PFD narratives + inter-PFD stream continuity."""
-    blocks = [b for b in pfd_blocks if (b.get("process_summary") or "").strip()]
+    """Build Area Purpose from section purposes + outlet→inlet stream continuity.
+
+    Rule: the outlet stream(s) leaving one PFD that also appear as inlet stream(s)
+    on the next PFD are the handoff — those links drive the area narrative order.
+    """
+    blocks = [
+        b
+        for b in pfd_blocks
+        if (b.get("process_summary") or "").strip()
+        or (b.get("equipment_names") or [])
+    ]
     if not blocks:
         return (
             f"{area_label}: no Process Summary text was available yet for the "
             f"PFDs in this area."
         )
 
-    # Theme from all equipment names + process text in the area.
     name_blob = " ".join(
         " ".join(b.get("equipment_names") or []) + " " + str(b.get("process_summary") or "")
         for b in blocks
@@ -393,35 +545,35 @@ def _combine_area_from_pfd_summaries(
     theme = _area_purpose_theme(blob=name_blob, area_label=area_label)
     lead = f"{area_label} {theme}."
 
-    max_sent = 1 if len(blocks) >= 3 else 2
     parts: list[str] = []
     for index, block in enumerate(blocks):
-        essence = _narrative_essence(
-            str(block.get("process_summary") or ""),
-            max_sentences=max_sent,
-        )
-        if not essence:
+        clause = _section_clause(block)
+        if not clause:
             continue
-        clause = essence[0].lower() + essence[1:] if essence else ""
-        clause = clause.rstrip(".")
 
         if index == 0:
-            parts.append(f"{_bridge_phrase(False, first=True)}, {clause}.")
+            parts.append(f"Upstream, {clause}.")
             continue
 
         prev = blocks[index - 1]
-        shared = _bridge_streams(
+        handoff = _handoff_streams(
             _stream_set(prev.get("outlet_streams")),
+            _stream_set(prev.get("inlet_streams")),
             _stream_set(block.get("inlet_streams")),
+            _stream_set(block.get("outlet_streams")),
         )
-        bridge = _bridge_phrase(bool(shared), first=False)
-        # Avoid "where the process stream..." duplication.
-        if bridge.endswith("where") and clause.lower().startswith("the "):
-            parts.append(f"{bridge} {clause}.")
-        elif bridge.endswith("as"):
-            parts.append(f"{bridge} {clause}.")
+        # Keep the bridge readable — prefer the primary handoff stream.
+        handoff = handoff[:1]
+        if handoff:
+            stream_txt = _format_stream_list(handoff)
+            stream_txt = stream_txt[0].upper() + stream_txt[1:]
+            verb = "feeds" if len(handoff) == 1 else "feed"
+            parts.append(
+                f"{stream_txt} leaving the previous section then {verb} the "
+                f"next, where {clause}."
+            )
         else:
-            parts.append(f"{bridge} {clause}.")
+            parts.append(f"Within the same area, the train continues as {clause}.")
 
     body = " ".join(parts).strip()
     return f"{lead} {body}".strip()
