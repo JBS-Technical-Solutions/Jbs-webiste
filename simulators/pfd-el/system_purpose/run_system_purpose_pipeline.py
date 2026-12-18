@@ -273,8 +273,16 @@ def run_system_purpose_pipeline(
         val_path.write_text(json.dumps(validation, indent=2, ensure_ascii=False), encoding="utf-8")
         result["steps_ok"].append("12_validation")
 
-        # Step 13 sheet (+ area purpose columns from Equip List / Equipment Purpose)
-        area_summaries = build_area_purpose_summaries(excel_path)
+        # Step 13 sheet — Area Purpose = sequenced combine of that area's PFD Process Summaries
+        area_summaries = build_area_purpose_summaries(
+            excel_path,
+            process_summaries_by_pfd=list(
+                with_nums.get("process_summary_by_pfd")
+                or filled.get("process_summary_by_pfd")
+                or per_pfd
+                or []
+            ),
+        )
         payload = build_sheet_payload(
             validation=validation,
             sentences=with_nums,
