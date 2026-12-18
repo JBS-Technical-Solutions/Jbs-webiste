@@ -231,215 +231,153 @@ def _short_pfd_name(label: str) -> str:
     return text or "this PFD"
 
 
-# Action cues → short area-level verbs (essential duties only).
-_ACTION_RULES: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\b(truck dump|receives? truck|meters? it into the feed-handling)\b", re.I), "receives and meters feedstock"),
-    (re.compile(r"\b(dump hopper|collects? in the .+ hopper|surge capacity|stages?)\b", re.I), "stages inventory"),
-    (re.compile(r"\b(screen|screener|separating oversize)\b", re.I), "screens the solids"),
-    (re.compile(r"\b(magnetic|tramp metal)\b", re.I), "removes tramp metal"),
-    (re.compile(r"\b(stacker|stacks?)\b", re.I), "stacks material for storage"),
-    (re.compile(r"\b(loader|front end)\b", re.I), "moves bulk solids on site"),
-    (re.compile(r"\b(dryer|moisture is driven off|dried)\b", re.I), "dries the feed"),
-    (re.compile(r"\b(hammermill|size-reduced|milled)\b", re.I), "mills the solids to size"),
-    (re.compile(r"\b(lock hopper|pressurized)\b", re.I), "locks solids into the feed system"),
-    (re.compile(r"\b(feed screw|meters?.+onward|conveyor)\b", re.I), "conveys the solids onward"),
-    (re.compile(r"\b(flue gas blower|blower)\b", re.I), "moves flue gas"),
-    (re.compile(r"\b(air preheater|preheater)\b", re.I), "preheats air"),
-    (re.compile(r"\b(fluidizing gas heater|heater)\b", re.I), "heats process gas"),
-    (re.compile(r"\b(compressor|is compressed)\b", re.I), "compresses process air or gas"),
-    (re.compile(r"\b(catalytic|fluidized bed reactor|converts?.+into)\b", re.I), "reacts the feed to products"),
-    (re.compile(r"\b(char combustor|burned to regenerate)\b", re.I), "burns char to regenerate catalyst"),
-    (re.compile(r"\b(cyclone|gas and solids separate|recovers? remaining fines)\b", re.I), "separates solids from gas"),
-    (re.compile(r"\b(steam stripper|stripped from the solids)\b", re.I), "strips residual hydrocarbons"),
-    (re.compile(r"\b(catalyst cooler|fines purge cooler|cooled against)\b", re.I), "cools the process stream"),
-    (re.compile(r"\b(heat recovery|superheater|boiler|steam is generated)\b", re.I), "recovers heat and conditions steam"),
-    (re.compile(r"\b(ammonia|reformate|hydrogen and nitrogen)\b", re.I), "converts ammonia toward reformate"),
-]
-
-_FEED_PATTERNS = [
-    re.compile(
-        r"\b((?:wood chips|biomass|dried biomass|dried wood chips|ammonia|"
-        r"char and catalyst|flue gas|air|recycle gas|process gas|feedstock|"
-        r"catalyst|reformate))\b",
-        re.I,
-    ),
-]
-_OUTLET_PATTERNS = [
-    re.compile(
-        r"\bleav(?:e|es|ing)\s+(?:toward the next process step as |as (?:cooled )?|to )?"
-        r"([^.]+?)(?:\.|$)",
-        re.I,
-    ),
-    re.compile(
-        r"\bcontinues to the ([^.]+?)(?:\.|$)",
-        re.I,
-    ),
-]
-
-
 def _unique_keep_order(items: list[str]) -> list[str]:
     out: list[str] = []
     seen: set[str] = set()
     for item in items:
-        key = re.sub(r"\s+", " ", item.lower()).strip()
+        key = re.sub(r"\s+", " ", str(item).lower()).strip()
         if not key or key in seen:
             continue
         seen.add(key)
-        out.append(item.strip())
+        out.append(str(item).strip())
     return out
 
 
-def _join_phrases(items: list[str]) -> str:
-    items = [i for i in items if i]
-    if not items:
-        return ""
-    if len(items) == 1:
-        return items[0]
-    if len(items) == 2:
-        return f"{items[0]} and {items[1]}"
-    return ", ".join(items[:-1]) + f", and {items[-1]}"
+def _norm_stream_id(sid: Any) -> str:
+    return re.sub(r"\s+", "", str(sid or "").strip().upper())
 
 
-def _detect_feed(text: str) -> str:
-    """Prefer process solids / reactants over utility air or recycle gas."""
-    found: list[str] = []
-    for pattern in _FEED_PATTERNS:
-        for m in pattern.finditer(text or ""):
-            found.append(m.group(1).lower())
-    found = _unique_keep_order(found)
-    preferred = [
-        "wood chips",
-        "dried wood chips",
-        "biomass",
-        "dried biomass",
-        "ammonia",
-        "char and catalyst",
-        "catalyst",
-        "reformate",
-        "feedstock",
-        "flue gas",
-        "process gas",
-        "recycle gas",
-        "air",
-    ]
-    for pref in preferred:
-        if pref in found:
-            return pref
-    if found:
-        return found[0]
-    m = re.search(
-        r"^([A-Z][^.]{0,40}?)\s+(?:enter|enters|arrive|arrives|move|moves)\b",
-        (text or "").strip(),
+def _stream_set(values: Any) -> set[str]:
+    out: set[str] = set()
+    for v in values or []:
+        key = _norm_stream_id(v)
+        if key:
+            out.add(key)
+    return out
+
+
+def _bridge_streams(prev_out: set[str], next_in: set[str]) -> list[str]:
+    """Streams that leave one PFD and enter the next (continuity links)."""
+    shared = prev_out & next_in
+    return sorted(shared, key=lambda s: (len(s), s))
+
+
+def _clean_summary_sentence(text: str) -> str:
+    s = re.sub(r"\s+", " ", (text or "").strip()).rstrip(".")
+    # Drop long "which ..." filler but keep the main clause.
+    s = re.sub(r", which [^.]{10,120}$", "", s)
+    s = re.sub(r"\bprocess material\b", "process stream", s, flags=re.I)
+    s = re.sub(r"\bthe hot feed\b", "the process stream", s, flags=re.I)
+    s = re.sub(r"\bhot feed\b", "process stream", s, flags=re.I)
+    s = re.sub(r"^(Feed|Product)\b", "The process stream", s)
+    s = re.sub(r"\bthe the\b", "the", s, flags=re.I)
+    s = re.sub(r"\bThe the\b", "The", s)
+    return s.strip(" ,;")
+
+
+def _is_weak_sentence(text: str) -> bool:
+    low = (text or "").lower()
+    if len(low) < 25:
+        return True
+    weak_starts = (
+        "feed passes through",
+        "product passes through",
+        "the process material",
+        "insufficient",
     )
-    if m:
-        return m.group(1).strip().lower()
-    return "process material"
+    if any(low.startswith(w) for w in weak_starts) and "cooler" not in low and "reactor" not in low:
+        # Still usable if it names real equipment beyond generic feed/product.
+        if not re.search(
+            r"\b(condenser|absorber|compressor|column|furnace|dryer|"
+            r"reactor|combustor|cyclone|psa|stripper|tank|drum|heater|"
+            r"superheater|cooler|pump|hopper|conveyor|truck)\b",
+            low,
+        ):
+            return True
+    return False
 
 
-def _detect_outlet(text: str) -> str:
-    sentences = _split_sentences(text)
-    tail = " ".join(sentences[-2:]) if sentences else text
-    for pattern in _OUTLET_PATTERNS:
-        m = pattern.search(tail or "")
-        if m:
-            out = re.sub(r"\s+", " ", m.group(1)).strip(" ,.")
-            out = re.sub(r"^(cooled|hot|the)\s+", "", out, flags=re.I)
-            if out and len(out) < 80:
-                return out.lower()
-    # Common product words near the end.
-    for word in (
-        "dried biomass",
-        "dried wood chips",
-        "wood chips",
-        "biomass",
-        "flue gas",
-        "reformate",
-        "catalyst",
-    ):
-        if word in (tail or "").lower():
-            return word
-    return ""
-
-
-def _detect_actions(text: str, *, limit: int = 5) -> list[str]:
-    actions: list[str] = []
-    for pattern, label in _ACTION_RULES:
-        if pattern.search(text or ""):
-            actions.append(label)
-        if len(actions) >= limit:
+def _narrative_essence(text: str, *, max_sentences: int = 2) -> str:
+    """Concise rewrite from real Process Summary sentences (not keyword soup)."""
+    sentences = [_clean_summary_sentence(s) for s in _split_sentences(text)]
+    sentences = [s for s in sentences if s and not _is_weak_sentence(s)]
+    if not sentences:
+        # Fall back to first cleaned sentence even if weak.
+        raw = _split_sentences(text)
+        if not raw:
+            return ""
+        sentences = [_clean_summary_sentence(raw[0])]
+    picked: list[str] = []
+    if sentences:
+        picked.append(sentences[0])
+    # Prefer a closing / hand-off sentence.
+    for s in reversed(sentences[1:]):
+        low = s.lower()
+        if any(k in low for k in ("leave", "send", "continues", "onward", "then goes", "cooled", "product")):
+            if s not in picked:
+                picked.append(s)
             break
-    return _unique_keep_order(actions)
+    if len(picked) < max_sentences and len(sentences) > 1:
+        mid = sentences[len(sentences) // 2]
+        if mid not in picked:
+            picked.insert(1, mid)
+    picked = picked[:max_sentences]
+    out = ". ".join(p.rstrip(".") for p in picked if p).strip()
+    if out and not out.endswith("."):
+        out += "."
+    if out:
+        out = out[0].upper() + out[1:]
+    return out
 
 
-def _area_purpose_theme(feeds: list[str], actions: list[str], outlets: list[str]) -> str:
-    """One-line area purpose from aggregated essentials."""
-    blob = " ".join(feeds + actions + outlets).lower()
-    if any(k in blob for k in ("wood chip", "biomass", "dryer", "mill", "stack", "screen")):
+def _area_purpose_theme(*, blob: str, area_label: str) -> str:
+    """One-line area purpose from equipment + process wording."""
+    b = (blob or "").lower()
+    if any(k in b for k in ("wood chip", "biomass", "dryer", "hammermill", "stacker", "truck dump")):
         return (
-            f"prepares and conditions solid biomass feedstock so it can be fed "
-            f"safely to the downstream conversion train"
+            "prepares and conditions solid biomass feedstock so it can be fed "
+            "safely to the downstream conversion train"
         )
-    if any(k in blob for k in ("char combustor", "catalyst", "cyclone", "fluidized", "reacts the feed")):
+    if any(k in b for k in ("char combustor", "fluidized bed", "catalytic", "cyclone", "catalyst steam stripper")):
         return (
-            f"converts the prepared feedstock, regenerates catalyst, and recovers "
-            f"heat from the reaction and combustion gases"
+            "converts the prepared feedstock, regenerates catalyst, and recovers "
+            "heat from the reaction and combustion gases"
         )
-    if any(k in blob for k in ("ammonia", "reformate")):
+    if any(k in b for k in ("condenser absorber", "light fraction", "heavy fraction", "psa", "wgs")):
         return (
-            f"preheats and converts ammonia into reformate, then cools the product "
-            f"for downstream use"
+            "recovers condensable product, treats the remaining vapor, and "
+            "purifies the light-gas stream for downstream use"
         )
-    if any(k in blob for k in ("compress", "air", "gas")):
-        return f"conditions and moves process gases through the area train"
-    feed = feeds[0] if feeds else "process material"
-    outlet = outlets[-1] if outlets else "downstream consumers"
-    return f"takes {feed} through the area equipment train and delivers {outlet}"
-
-
-def _concise_pfd_essence(text: str, *, action_limit: int = 6) -> dict[str, str]:
-    """Rewrite one Process Summary into a short essential fact set + sentence."""
-    clean = re.sub(r"\s+", " ", (text or "").strip())
-    if not clean:
-        return {"feed": "", "outlet": "", "actions": "", "sentence": ""}
-
-    feed = _detect_feed(clean)
-    outlet = _detect_outlet(clean)
-    actions = _detect_actions(clean, limit=action_limit)
-    action_text = _join_phrases(actions)
-
-    if action_text and outlet:
-        core = (
-            f"the process {action_text}, then sends {outlet} onward"
-            if not outlet.startswith(("to ", "toward "))
-            else f"the process {action_text}, then sends material {outlet}"
+    if any(k in b for k in ("gasoline column", "hydrotreat", "ht feed", "feed furnace", "vapor ko")):
+        return (
+            "heats, hydrotreats, and fractionates the liquid product into "
+            "specification streams"
         )
-    elif action_text:
-        core = f"the process {action_text}"
-    elif outlet:
-        core = f"the process handles {feed} and delivers {outlet}"
-    else:
-        first = _split_sentences(clean)[0]
-        first = re.sub(r", which [^,.]+(?=,|\.)", "", first)
-        core = first.rstrip(".")
+    if any(k in b for k in ("flare", "offgas", "tail gas", "thermal oxid")):
+        return "collects and disposes of offgas and residual process vapors safely"
+    if any(k in b for k in ("ammonia", "reformate", "combustion reactor")):
+        return "preheats and converts ammonia into reformate, then cools the product"
+    _ = area_label
+    return "moves the process stream through linked drawings in sequence and delivers the area product onward"
 
-    sentence = core[0].upper() + core[1:]
-    if not sentence.endswith("."):
-        sentence += "."
 
-    return {
-        "feed": feed,
-        "outlet": outlet,
-        "actions": action_text,
-        "sentence": sentence,
-    }
+def _bridge_phrase(has_bridge: bool, *, first: bool = False) -> str:
+    if first:
+        return "Upstream"
+    if has_bridge:
+        return (
+            "That leaving process stream then becomes the feed to the next "
+            "section of the area, where"
+        )
+    return "Downstream within the same area, the process continues as"
 
 
 def _combine_area_from_pfd_summaries(
     *,
     area_label: str,
-    pfd_blocks: list[dict[str, str]],
+    pfd_blocks: list[dict[str, Any]],
 ) -> str:
-    """Build Area Purpose: concise PFD essences, connected into one area story."""
+    """Build Area Purpose from concise PFD narratives + inter-PFD stream continuity."""
     blocks = [b for b in pfd_blocks if (b.get("process_summary") or "").strip()]
     if not blocks:
         return (
@@ -447,68 +385,45 @@ def _combine_area_from_pfd_summaries(
             f"PFDs in this area."
         )
 
-    multi = len(blocks) > 1
-    action_limit = 5 if multi else 7
-    essences: list[dict[str, str]] = []
-    for block in blocks:
-        essence = _concise_pfd_essence(
-            str(block.get("process_summary") or ""),
-            action_limit=action_limit,
-        )
-        if not essence.get("sentence"):
-            continue
-        essences.append(essence)
-
-    if not essences:
-        return (
-            f"{area_label}: Process Summaries for this area could not be condensed."
-        )
-
-    feeds = _unique_keep_order([e["feed"] for e in essences if e.get("feed")])
-    outlets = _unique_keep_order([e["outlet"] for e in essences if e.get("outlet")])
-    action_bits: list[str] = []
-    for e in essences:
-        for part in re.split(r", and | and |, ", e.get("actions") or ""):
-            if part.strip():
-                action_bits.append(part.strip())
-    actions = _unique_keep_order(action_bits)[:8]
-    theme = _area_purpose_theme(feeds, actions, outlets)
-
-    # Opening: clear area purpose (why this area exists). No PFD codes, no wrap-up line.
+    # Theme from all equipment names + process text in the area.
+    name_blob = " ".join(
+        " ".join(b.get("equipment_names") or []) + " " + str(b.get("process_summary") or "")
+        for b in blocks
+    )
+    theme = _area_purpose_theme(blob=name_blob, area_label=area_label)
     lead = f"{area_label} {theme}."
 
-    def _step_clause(essence: dict[str, str]) -> str:
-        step = (essence.get("sentence") or "").rstrip(".")
-        step_l = step[0].lower() + step[1:] if step else ""
-        return re.sub(r"^the process\s+", "", step_l, flags=re.I).strip()
-
-    # Body: professionally connect successive drawing duties — no drawing numbers.
-    if len(essences) == 1:
-        body = f"Here, the process {_step_clause(essences[0])}."
-    elif len(essences) == 2:
-        first = _step_clause(essences[0])
-        second = _step_clause(essences[1])
-        body = (
-            f"Upstream, the process {first}. "
-            f"Downstream within the same area, that prepared stream continues as "
-            f"the process {second}."
+    max_sent = 1 if len(blocks) >= 3 else 2
+    parts: list[str] = []
+    for index, block in enumerate(blocks):
+        essence = _narrative_essence(
+            str(block.get("process_summary") or ""),
+            max_sentences=max_sent,
         )
-    else:
-        parts: list[str] = []
-        for index, essence in enumerate(essences):
-            clause = _step_clause(essence)
-            if index == 0:
-                parts.append(f"Upstream, the process {clause}.")
-            elif index == len(essences) - 1:
-                parts.append(
-                    f"Continuing downstream, the process {clause}."
-                )
-            else:
-                parts.append(
-                    f"The stream then continues as the process {clause}."
-                )
-        body = " ".join(parts)
+        if not essence:
+            continue
+        clause = essence[0].lower() + essence[1:] if essence else ""
+        clause = clause.rstrip(".")
 
+        if index == 0:
+            parts.append(f"{_bridge_phrase(False, first=True)}, {clause}.")
+            continue
+
+        prev = blocks[index - 1]
+        shared = _bridge_streams(
+            _stream_set(prev.get("outlet_streams")),
+            _stream_set(block.get("inlet_streams")),
+        )
+        bridge = _bridge_phrase(bool(shared), first=False)
+        # Avoid "where the process stream..." duplication.
+        if bridge.endswith("where") and clause.lower().startswith("the "):
+            parts.append(f"{bridge} {clause}.")
+        elif bridge.endswith("as"):
+            parts.append(f"{bridge} {clause}.")
+        else:
+            parts.append(f"{bridge} {clause}.")
+
+    body = " ".join(parts).strip()
     return f"{lead} {body}".strip()
 
 
@@ -539,15 +454,80 @@ def _match_pfd_summary(
     return None
 
 
+def _streams_for_sheet(
+    excel_path: Path,
+    sheet_name: str,
+    joined: Optional[dict[str, Any]],
+) -> tuple[list[str], list[str], list[str]]:
+    """Resolve inlet/outlet streams + equipment names for one Equip List page."""
+    if not joined:
+        return [], [], []
+    try:
+        from gather_system_data import find_equip_list_sheets  # noqa: F401
+    except Exception:
+        pass
+    # Local import helpers already in this module via openpyxl sheet scan.
+    try:
+        wb = load_workbook(excel_path, data_only=True)
+    except Exception:
+        return [], [], []
+    try:
+        if sheet_name not in wb.sheetnames:
+            return [], [], []
+        ws = wb[sheet_name]
+        cols = _equip_cols(ws)
+        tags: list[str] = []
+        for row in range(EQUIP_DATA_START, (ws.max_row or EQUIP_DATA_START) + 1):
+            # Rebuild tag the same way as compose_per_pfd / gather.
+            et = _as_str(ws.cell(row, cols["equipment_type"]).value) or ""
+            mod = _as_str(ws.cell(row, cols.get("equipment_modifier", 3)).value) or ""
+            system = _as_str(ws.cell(row, cols["system"]).value) or ""
+            number = _as_str(ws.cell(row, cols["number"]).value) or ""
+            if not et or not number:
+                continue
+            letter = f"{et}{mod}" if mod else et
+            tag = f"{letter}-{system}{number}" if system else f"{letter}-{number}"
+            tags.append(tag)
+    finally:
+        wb.close()
+
+    wanted = {re.sub(r"\s+", "", t.upper()) for t in tags}
+    inns: list[str] = []
+    outs: list[str] = []
+    names: list[str] = []
+    seen_in: set[str] = set()
+    seen_out: set[str] = set()
+    for eq in joined.get("equipment") or []:
+        tag = re.sub(r"\s+", "", str(eq.get("tag") or "").upper())
+        if tag not in wanted:
+            continue
+        name = str(eq.get("name") or "").strip()
+        if name:
+            names.append(name)
+        for sid in eq.get("inlet_streams") or []:
+            key = str(sid)
+            if key and key not in seen_in:
+                seen_in.add(key)
+                inns.append(key)
+        for sid in eq.get("outlet_streams") or []:
+            key = str(sid)
+            if key and key not in seen_out:
+                seen_out.add(key)
+                outs.append(key)
+    return inns, outs, names
+
+
 def build_area_purpose_summaries(
     excel_path: Path,
     process_summaries_by_pfd: Optional[list[dict[str, Any]]] = None,
+    joined: Optional[dict[str, Any]] = None,
 ) -> list[dict[str, str]]:
     """Return ordered ``[{area, summary}, …]`` — one entry per distinct area.
 
     When ``process_summaries_by_pfd`` is provided (preferred), each area summary
     is built by compressing that area's PFD Process Summaries and combining them
-    in drawing sequence. Without process summaries, returns a short unavailable note.
+    in drawing sequence, using shared outlet→inlet streams between successive
+    PFDs as continuity bridges. Without process summaries, returns a short note.
     """
     excel_path = Path(excel_path)
     if not excel_path.exists():
@@ -577,13 +557,26 @@ def build_area_purpose_summaries(
         akey = _norm_area_key(area)
         matched = _match_pfd_summary(meta, process_summaries) or {}
         summary_text = str(matched.get("process_summary") or "").strip()
-        # If summaries were passed but this page did not match, still keep a stub
-        # so the area column exists; compression will skip empty text.
+        sheet_name = str(
+            matched.get("sheet_name") or meta.get("sheet_name") or ""
+        )
+        inns = list(matched.get("inlet_streams") or [])
+        outs = list(matched.get("outlet_streams") or [])
+        names = list(matched.get("equipment_names") or [])
+        if (not inns and not outs) or not names:
+            j_in, j_out, j_names = _streams_for_sheet(excel_path, sheet_name, joined)
+            inns = inns or j_in
+            outs = outs or j_out
+            names = names or j_names
+        # Keep stream continuity fields so Area Purpose can bridge PFD→PFD.
         groups.setdefault(akey, []).append(
             {
                 "label": str(matched.get("label") or meta.get("label") or "PFD"),
                 "process_summary": summary_text,
-                "sheet_name": str(meta.get("sheet_name") or ""),
+                "sheet_name": sheet_name,
+                "inlet_streams": inns,
+                "outlet_streams": outs,
+                "equipment_names": names,
             }
         )
         raw_by_key.setdefault(akey, area)

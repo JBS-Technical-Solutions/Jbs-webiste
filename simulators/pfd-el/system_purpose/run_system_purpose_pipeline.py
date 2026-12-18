@@ -282,6 +282,7 @@ def run_system_purpose_pipeline(
                 or per_pfd
                 or []
             ),
+            joined=joined,
         )
         payload = build_sheet_payload(
             validation=validation,
