@@ -22,7 +22,62 @@ from fill_sentence_templates import (
 )
 
 # Main-path equipment count for a descriptive Process Summary.
-_MAX_MAJOR_IN_SUMMARY = 8
+_MAX_MAJOR_IN_SUMMARY = 12
+
+# True utilities / instruments — never narrate these.
+_TRUE_MINOR_TOKENS = (
+    "valve",
+    "orifice",
+    "instrument",
+    "trap",
+    "silencer",
+    "muffler",
+    "nozzle",
+    "fitting",
+    "indicator",
+    "transmitter",
+    "controller",
+)
+
+# Solids / feed-handling units that carry the process when no HEX/reactor train exists.
+_PROCESS_PATH_TOKENS = (
+    "truck dump",
+    "dump hopper",
+    "hopper",
+    "bin",
+    "feeder",
+    "conveyor",
+    "screener",
+    "screen",
+    "magnetic",
+    "pulley",
+    "stacker",
+    "loader",
+    "dryer",
+    "hammermill",
+    "mill",
+    "cyclone",
+    "stripper",
+    "lock hopper",
+    "surge",
+    "blower",
+    "fan",
+    "cooler",
+    "heater",
+    "preheater",
+    "boiler",
+    "superheater",
+    "combustor",
+    "reactor",
+    "compressor",
+    "exchanger",
+    "pump",
+    "separator",
+    "drum",
+    "column",
+    "tower",
+    "furnace",
+)
 
 # Formula → everyday compound / material name.
 _COMPOUND_NAMES: dict[str, str] = {
@@ -416,6 +471,27 @@ def _plain_material(label: str) -> str:
     return text or "feed"
 
 
+def _purpose_looks_junk(purpose: str) -> bool:
+    low = (purpose or "").lower()
+    return any(
+        bad in low
+        for bad in (
+            "taken out through",
+            "taken out",
+            "path-specific",
+            "not available",
+            "enthalpy",
+            "cold material",
+            "hot material",
+            "produce wood chips",
+            "produce cold",
+            "discharging wood chips through",
+            "takes material through",
+            "on path ",
+        )
+    )
+
+
 def _drawing_material_context(
     *,
     system_name: Optional[str],
@@ -423,14 +499,35 @@ def _drawing_material_context(
     eq_by: dict[str, dict[str, Any]],
 ) -> dict[str, str]:
     """Infer named materials from equipment/system wording when HMB service is blank."""
-    parts = [system_name or ""]
+    # Prefer equipment names — auto purpose text often invents wrong materials.
+    name_parts = [system_name or ""]
+    purpose_parts: list[str] = []
     for row in purpose_by_tag.values():
-        parts.append(row.get("name") or "")
-        parts.append(row.get("purpose") or "")
+        name_parts.append(row.get("name") or "")
+        purpose = row.get("purpose") or ""
+        if purpose and not _purpose_looks_junk(purpose):
+            purpose_parts.append(purpose)
     for eq in eq_by.values():
-        parts.append(str(eq.get("name") or ""))
-        parts.append(str(eq.get("type") or ""))
-    blob = " ".join(parts).lower()
+        name_parts.append(str(eq.get("name") or ""))
+        name_parts.append(str(eq.get("type") or ""))
+    name_blob = " ".join(name_parts).lower()
+    blob = (name_blob + " " + " ".join(purpose_parts)).lower()
+    # Material keywords from names first; fall back to cleaned purpose blob.
+    if not any(
+        k in name_blob
+        for k in (
+            "wood chip",
+            "woodchip",
+            "biomass",
+            "ammonia",
+            "reformate",
+            "catalyst",
+            "char",
+            "flue gas",
+        )
+    ):
+        name_blob = blob
+    blob = name_blob
 
     feed = "feed"
     product = "product"
@@ -442,12 +539,64 @@ def _drawing_material_context(
         for k in ("reformer", "reformate", "ammonia cracking", "nh3", "ammonia")
     ) or ("reform" in (system_name or "").lower())
 
+    has_solids_train = any(
+        k in blob
+        for k in (
+            "wood chip",
+            "woodchip",
+            "truck dump",
+            "hopper feeder",
+            "stacker",
+            "hammermill",
+            "pellet dryer",
+            "biomass",
+        )
+    )
+    has_reaction_train = any(
+        k in blob
+        for k in ("char combustor", "fluidized bed", "catalytic", "combustion reactor")
+    ) or (("reactor" in blob or "combustor" in blob) and "cooler" in blob)
+
+    # Prefer reaction-page materials over solids-page wording when both appear.
+    if has_reaction_train and not has_solids_train:
+        if "char" in blob or "catalyst" in blob:
+            feed = "char and catalyst"
+            product = "flue gas"
+            reaction_products = "flue gas and regenerated catalyst"
+            uses_fuel_combustion = True
+        elif "flue gas" in blob:
+            feed = "flue gas"
+            product = "flue gas"
+    elif has_solids_train:
+        if "wood chip" in blob or "woodchip" in blob:
+            feed = "wood chips"
+            product = "dried wood chips" if "dryer" in blob else "wood chips"
+        elif "biomass" in blob or "pellet" in blob:
+            feed = "biomass"
+            product = "dried biomass" if "dryer" in blob else "biomass"
+    elif "catalyst" in blob and ("combustor" in blob or "reactor" in blob):
+        feed = "char and catalyst"
+        product = "flue gas"
+        reaction_products = "flue gas and regenerated catalyst"
+        uses_fuel_combustion = True
+    elif "flue gas" in blob:
+        feed = "flue gas"
+        product = "flue gas"
+
     if is_reformer or "ammonia" in blob or "nh3" in blob:
         feed = "ammonia"
     if is_reformer or "reformate" in blob:
         product = "reformate"
     if "combustion" in blob and ("reactor" in blob or "combustor" in blob):
         uses_fuel_combustion = True
+    if "char combustor" in blob or ("combustor" in blob and "char" in blob):
+        uses_fuel_combustion = True
+        if not has_solids_train:
+            if feed in {"feed", "wood chips", "biomass"}:
+                feed = "char and catalyst"
+            if product in {"product", "wood chips", "dried wood chips", "biomass", "dried biomass"}:
+                product = "flue gas"
+            reaction_products = "flue gas and regenerated catalyst"
     # Ammonia-cracking product slate only when the drawing itself is that process.
     if is_reformer or (("ammonia" in blob or "nh3" in blob) and "reactor" in blob):
         reaction_products = "hydrogen and nitrogen (reformate)"
@@ -463,32 +612,63 @@ def _drawing_material_context(
         "cooling_water": "cooling water",
         "air": "air",
         "uses_fuel_combustion": "yes" if uses_fuel_combustion else "",
+        "solids_train": "yes" if has_solids_train and not has_reaction_train else "",
     }
 
 
 def _classify_equipment(name: Optional[str], kind: Optional[str]) -> str:
-    """Bucket major equipment for layman sequencing."""
+    """Bucket equipment for sequencing — classic train + solids-handling path."""
     blob = f"{name or ''} {kind or ''}".lower()
     if any(k in blob for k in ("startup", "start-up", "spare", "alternate", "standby")):
         return "skip"
     if any(k in blob for k in ("feed product", "feed-product", "feed/product")):
         return "feed_product_hex"
+    # Compressors / blowers first — names like "combustor air compressor" must not
+    # be treated as the combustor itself.
+    if ("compressor" in blob or "blower" in blob or "fan" in blob) and "filter" not in blob:
+        return "compressor"
+    if "cooler" in blob and "reactor" not in blob:
+        return "cooler" if "product cooler" not in blob else "product_cooler"
+    if "product cooler" in blob:
+        return "product_cooler"
+    if re.search(r"\bchar\s+combustor\b", blob) or (
+        re.search(r"\bcombustor\b", blob) and "cyclone" not in blob and "air" not in blob
+    ):
+        return "combustion_reactor"
     if "combustion" in blob and "reactor" in blob:
         return "combustion_reactor"
-    if "reactor" in blob and "electrical" not in blob:
+    if "reactor" in blob and "electrical" not in blob and "cooler" not in blob:
         return "reactor"
-    if "product cooler" in blob or ("cooler" in blob and "exchanger" in blob):
-        return "product_cooler"
-    if "compressor" in blob and "filter" not in blob:
-        return "compressor"
     if "electrical" in blob and "reactor" in blob:
         return "electrical_reactor"
-    if "exchanger" in blob or "heater" in blob:
+    if "preheater" in blob or "exchanger" in blob or "heater" in blob or "boiler" in blob or "superheater" in blob:
         return "exchanger"
-    if "cooler" in blob:
-        return "cooler"
     if "pump" in blob:
         return "pump"
+    # Solids / feed-handling train (more specific tokens before broader ones).
+    if "truck dump" in blob or "dump with scale" in blob:
+        return "receiver"
+    if "screener" in blob or ("screen" in blob and "conveyor" in blob):
+        return "screener"
+    if "magnetic" in blob or "pulley" in blob:
+        return "magnet"
+    if "stacker" in blob:
+        return "stacker"
+    if "loader" in blob:
+        return "loader"
+    # "hopper feeder" / "feed screw" are conveyors, not storage hoppers.
+    if "conveyor" in blob or "feeder" in blob or "screw" in blob:
+        return "conveyor"
+    if "hopper" in blob or "bin" in blob or "surge" in blob:
+        return "hopper"
+    if re.search(r"\bdryer\b", blob):
+        return "dryer"
+    if "hammermill" in blob or re.search(r"\bmill\b", blob):
+        return "mill"
+    if "cyclone" in blob:
+        return "cyclone"
+    if "stripper" in blob:
+        return "stripper"
     return "other"
 
 
@@ -575,6 +755,21 @@ _MAIN_PATH_ROLES = (
     "pump",
 )
 
+_SOLIDS_PATH_ROLES = (
+    "receiver",
+    "hopper",
+    "conveyor",
+    "screener",
+    "magnet",
+    "stacker",
+    "loader",
+    "dryer",
+    "mill",
+    "cyclone",
+    "stripper",
+    "other",
+)
+
 
 def _pronoun_for_equipment(eq_name: str) -> str:
     return "they" if _is_plural_equipment(eq_name) else "it"
@@ -603,14 +798,20 @@ def _end_destination(ctx: dict[str, str], product: str) -> str:
     dest = strip_stream_noise(dest)
     dest = _TAG_TOKEN.sub("", dest)
     dest = re.sub(r"\s+", " ", dest).strip(" ,.")
+    solids_end = (ctx.get("solids_train") or "").strip() == "yes"
+    default_end = (
+        f"toward the next process step as {product}"
+        if solids_end
+        else f"as cooled {product}"
+    )
     if not dest or _is_generic_material(dest):
-        return f"as cooled {product}"
+        return default_end
     low = dest.lower()
     if low in {"destination", "downstream", "downstream consumers", "product"}:
-        return f"as cooled {product}"
+        return default_end
     # Reject bare stream-id style labels, not words that merely contain "stream".
     if re.search(r"\bstream\s+\d+", low) or low.startswith("stream "):
-        return f"as cooled {product}"
+        return default_end
     # "toward battery limit" / "to OSBL" / named consumer
     if low.startswith(("to ", "toward ", "towards ")):
         return dest
@@ -659,12 +860,269 @@ def _order_main_path(
     return selected
 
 
+def _action_from_purpose(purpose: str, eq_name: str) -> Optional[str]:
+    """Pull the 'which …' action clause from Equipment Purpose prose."""
+    text = (purpose or "").strip()
+    if not text:
+        return None
+    # Reject auto-generated junk with stream/path metrics or empty "taken out through".
+    if _purpose_looks_junk(text):
+        return None
+    low = text.lower()
+    if any(
+        bad in low
+        for bad in (
+            "°f",
+            " deg f",
+            "barg",
+            "btu/hr",
+            "cold process",
+            "hot process",
+        )
+    ):
+        return None
+    # "T-101 is a dump hopper which holds and surges…"
+    match = re.search(r"\bwhich\s+(.+?)(?:\.\s*$|$)", text, flags=re.I | re.S)
+    if not match:
+        return None
+    clause = re.sub(r"\s+", " ", match.group(1)).strip(" ,.;")
+    clause = strip_stream_noise(clause)
+    clause = _TAG_TOKEN.sub("", clause)
+    clause = re.sub(r"\s{2,}", " ", clause).strip(" ,.;")
+    clause = re.sub(r"\bprocess fluid\b", "material", clause, flags=re.I)
+    clause_low = clause.lower()
+    if len(clause) < 12:
+        return None
+    if any(
+        bad in clause_low
+        for bad in ("taken out", "produce cold", "produce dried", "through stream")
+    ):
+        return None
+    _ = eq_name
+    return clause
+
+
+def _is_plural_material(label: str) -> bool:
+    text = (label or "").strip().lower()
+    if " and " in text:
+        return True
+    words = [w for w in re.split(r"\s+", text) if w]
+    if not words:
+        return False
+    last = words[-1]
+    if last in {"gas", "glass", "process", "biomass", "ash"}:
+        return False
+    return last.endswith("s")
+
+
+def _mv(feed: str, singular: str, plural: str) -> str:
+    """Material-verb agreement helper."""
+    return plural if _is_plural_material(feed) else singular
+
+
+def _solids_sentence(
+    *,
+    role: str,
+    eq_name: str,
+    feed: str,
+    current: str,
+    next_name: Optional[str],
+    purpose: str,
+    ending: str,
+) -> tuple[str, str]:
+    """One consecutive solids/feed-handling sentence + updated current material label."""
+    action = _action_from_purpose(purpose, eq_name)
+    dest = f" to the {next_name}" if next_name else f" and leaves {ending}"
+    mat = current if current.lower().startswith(("the ", "that ")) else current
+
+    if role == "receiver":
+        if action:
+            return (
+                f"{feed.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
+                f"which {action}",
+                feed,
+            )
+        return (
+            f"{feed.capitalize()} {_mv(feed, 'arrives', 'arrive')} at the {eq_name} "
+            f"and {_mv(feed, 'is', 'are')} metered into the feed-handling system"
+            f"{dest if next_name else ''}",
+            feed,
+        )
+
+    if role == "hopper":
+        if action:
+            return (
+                f"The {feed} {_mv(feed, 'collects', 'collect')} in the {eq_name}, "
+                f"which {action}",
+                feed,
+            )
+        if next_name:
+            return (
+                f"The {feed} {_mv(feed, 'collects', 'collect')} in the {eq_name}, "
+                f"which holds inventory for controlled feed to the {next_name}",
+                feed,
+            )
+        return (
+            f"The {feed} {_mv(feed, 'collects', 'collect')} in the {eq_name} before "
+            f"leaving {ending}",
+            feed,
+        )
+
+    if role == "screener":
+        if action:
+            return (
+                f"The {eq_name} then {action}",
+                f"the screened {feed}",
+            )
+        return (
+            f"The {eq_name} screens and meters the {feed}, separating oversize and "
+            f"undersize material{dest}",
+            f"the screened {feed}",
+        )
+
+    if role == "magnet":
+        if action:
+            return (f"The {eq_name} {action}", feed)
+        return (
+            f"The {eq_name} removes tramp metal from the {feed} to protect "
+            f"downstream equipment",
+            feed,
+        )
+
+    if role == "stacker":
+        if action:
+            return (f"The {eq_name} {action}", feed)
+        return (
+            f"The {eq_name} stacks the {feed} onto outdoor storage piles",
+            feed,
+        )
+
+    if role == "loader":
+        move = _verb(eq_name, "moves", "move")
+        if action:
+            # Purpose clause may already include a singular verb — prefer template
+            # when equipment name is clearly plural.
+            if _is_plural_equipment(eq_name):
+                if next_name:
+                    return (
+                        f"The {eq_name} {move} bulk {feed} within the feed-handling "
+                        f"area toward the {next_name}",
+                        feed,
+                    )
+                return (
+                    f"The {eq_name} {move} bulk {feed} within the feed-handling area",
+                    feed,
+                )
+            return (f"The {eq_name} {action}", feed)
+        if next_name:
+            return (
+                f"The {eq_name} {move} bulk {feed} within the feed-handling area "
+                f"toward the {next_name}",
+                feed,
+            )
+        return (
+            f"The {eq_name} {move} bulk {feed} within the feed-handling area",
+            feed,
+        )
+
+    if role == "conveyor":
+        if action:
+            return (f"The {eq_name} {action}", feed)
+        onward = "them" if _is_plural_material(feed) else "it"
+        if next_name:
+            return (
+                f"{mat.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
+                f"which meters {onward} onward to the {next_name}",
+                feed,
+            )
+        return (
+            f"{mat.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
+            f"which meters {onward} onward through the train",
+            feed,
+        )
+
+    if role == "dryer":
+        if action:
+            return (
+                f"The {feed} {_mv(feed, 'enters', 'enter')} the {eq_name}, which "
+                f"{action}",
+                f"the dried {feed}",
+            )
+        if next_name:
+            return (
+                f"The {feed} {_mv(feed, 'enters', 'enter')} the {eq_name}, where "
+                f"moisture is driven off, and the dried material continues to the "
+                f"{next_name}",
+                f"the dried {feed}",
+            )
+        return (
+            f"The {feed} {_mv(feed, 'enters', 'enter')} the {eq_name}, where "
+            f"moisture is driven off before leaving {ending}",
+            f"the dried {feed}",
+        )
+
+    if role == "mill":
+        if next_name:
+            return (
+                f"The {feed} {_mv(feed, 'is', 'are')} size-reduced in the {eq_name} "
+                f"and then {_mv(feed, 'goes', 'go')} to the {next_name}",
+                feed,
+            )
+        return (
+            f"The {feed} {_mv(feed, 'is', 'are')} size-reduced in the {eq_name} "
+            f"before leaving {ending}",
+            feed,
+        )
+
+    if role == "cyclone":
+        if next_name:
+            return (
+                f"Gas and solids separate in the {eq_name}; the solids continue to "
+                f"the {next_name}",
+                feed,
+            )
+        return (
+            f"Gas and solids separate in the {eq_name} before the stream leaves "
+            f"{ending}",
+            feed,
+        )
+
+    if role == "stripper":
+        if action:
+            return (f"In the {eq_name}, which {action}", feed)
+        if next_name:
+            return (
+                f"In the {eq_name}, residual material is stripped from the solids "
+                f"before they continue to the {next_name}",
+                feed,
+            )
+        return (
+            f"In the {eq_name}, residual material is stripped from the solids "
+            f"before leaving {ending}",
+            feed,
+        )
+
+    # Generic / other — still name equipment and destination.
+    if action:
+        return (f"At the {eq_name}, which {action}", feed)
+    if next_name:
+        return (
+            f"{mat.capitalize()} pass through the {eq_name} and then continue to "
+            f"the {next_name}",
+            feed,
+        )
+    return (
+        f"{mat.capitalize()} pass through the {eq_name} before leaving {ending}",
+        feed,
+    )
+
+
 def _build_layman_paragraph(
     *,
     majors: list[dict[str, Any]],
     ctx: dict[str, str],
 ) -> str:
-    """Descriptive consecutive story: compound enters equipment, what happens, where it goes."""
+    """Descriptive consecutive story: material enters equipment, what happens, where it goes."""
     feed = _plain_material(ctx.get("feed") or "feed")
     product = _plain_material(ctx.get("product") or "product")
     reaction_products = (ctx.get("reaction_products") or product).strip()
@@ -679,16 +1137,32 @@ def _build_layman_paragraph(
         eq_name = _display_equipment_name(item.get("name"), item.get("kind"))
         raw_items.append((role, item, eq_name))
 
-    # Prefer clean main-path order, but keep enough units for a full explanation.
-    items = _order_main_path(raw_items)
-    if len(items) < 2:
-        # Fall back to full major list when the drawing is not a classic HEX→reactor train.
+    classic = _order_main_path(raw_items)
+    solids_like = sum(1 for role, _, _ in raw_items if role in _SOLIDS_PATH_ROLES)
+    # Classic HEX→reactor train when enough majors; otherwise narrate full page sequence.
+    if len(classic) >= 2 and solids_like < 3:
+        items = classic
+        solids_mode = False
+    else:
         items = raw_items
+        solids_mode = solids_like >= 2 or not classic
 
     if not items:
+        # Last resort: still name whatever equipment labels we were given.
+        named = [
+            _display_equipment_name(m.get("name"), m.get("kind"))
+            for m in majors
+            if (m.get("name") or "").strip()
+        ]
+        if named:
+            chain = ", then ".join(f"the {n}" for n in named[:8])
+            return (
+                f"{feed.capitalize()} move through {chain} on this drawing and "
+                f"leave as {product}."
+            )
         return (
-            f"{feed.capitalize()} moves through the main equipment on this drawing "
-            f"and leaves as {product}."
+            f"Insufficient named equipment were available to describe the process "
+            f"sequence on this drawing."
         )
 
     reactor_name = next(
@@ -707,33 +1181,74 @@ def _build_layman_paragraph(
     for index, (role, item, eq_name) in enumerate(items):
         purpose = str(item.get("purpose") or "")
         next_name = items[index + 1][2] if index + 1 < len(items) else None
-        # Skip a lone compressor row if already woven into the reactor explanation.
         if role == "compressor" and used_compressor:
+            continue
+
+        # Solids / feed-handling narrative (Page 1 style).
+        if solids_mode and role in _SOLIDS_PATH_ROLES:
+            sentence, current = _solids_sentence(
+                role=role,
+                eq_name=eq_name,
+                feed=feed,
+                current=current,
+                next_name=next_name,
+                purpose=purpose,
+                ending=ending,
+            )
+            sentences.append(sentence)
             continue
 
         if role in {"feed_product_hex", "exchanger"}:
             dest = reactor_name or next_name
-            if dest:
+            # Air / gas heaters: narrate the utility side, not solids feed.
+            if "air" in eq_name.lower() or "gas" in eq_name.lower():
+                gas = "air" if "air" in eq_name.lower() else "gas"
+                heat_source = product if product not in {"feed", "product"} else "hot process gas"
+                if dest:
+                    sentences.append(
+                        f"{gas.capitalize()} enters the {eq_name}, where it is heated "
+                        f"by {heat_source}, and the heated {gas} then goes to the {dest}."
+                    )
+                else:
+                    sentences.append(
+                        f"{gas.capitalize()} enters the {eq_name}, where it is heated "
+                        f"by {heat_source} before continuing downstream."
+                    )
+                current = f"the heated {gas}"
+            elif dest:
                 sentences.append(
-                    f"{current.capitalize()} enters the {eq_name}. "
-                    f"Inside the {eq_name}, the cold {feed} is heated by hot {product}, "
-                    f"and the heated {feed} then goes to the {dest}."
+                    f"{current.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}. "
+                    f"Inside the {eq_name}, the cold {feed} "
+                    f"{_mv(feed, 'is', 'are')} heated by hot {product}, "
+                    f"and the heated {feed} then "
+                    f"{_mv(feed, 'goes', 'go')} to the {dest}."
                 )
+                current = f"the heated {feed}"
             else:
                 sentences.append(
-                    f"{current.capitalize()} enters the {eq_name}, where it is heated "
+                    f"{current.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
+                    f"where {_mv(feed, 'it is', 'they are')} heated "
                     f"by {product} before continuing downstream."
                 )
-            current = f"the heated {feed}"
+                current = f"the heated {feed}"
 
         elif role in {"combustion_reactor", "reactor"}:
             products = _conversion_products(purpose, feed, reaction_products)
             convert = _verb(eq_name, "converts", "convert")
             pronoun = _pronoun_for_equipment(eq_name)
-            sentences.append(
-                f"Once that {feed} reaches the {eq_name}, {pronoun} {convert} it "
-                f"into {products}."
-            )
+            obj = "them" if _is_plural_material(feed) else "it"
+            # If the previous sentence was about air/gas, re-introduce the process feed.
+            lead = current.lower()
+            if "air" in lead or "gas" in lead:
+                sentences.append(
+                    f"{feed.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
+                    f"where {pronoun} {convert} {obj} into {products}."
+                )
+            else:
+                sentences.append(
+                    f"Once that {feed} {_mv(feed, 'reaches', 'reach')} the {eq_name}, "
+                    f"{pronoun} {convert} {obj} into {products}."
+                )
             if uses_fuel and compressor_name:
                 sentences.append(
                     f"To provide the heat, fuel is burned in the {eq_name} with air "
@@ -759,15 +1274,22 @@ def _build_layman_paragraph(
 
         elif role == "compressor":
             dest = reactor_name or next_name
+            # Prefer named gas from equipment wording (flue gas blower, air compressor).
+            gas = "air"
+            low_name = eq_name.lower()
+            if "flue" in low_name:
+                gas = "flue gas"
+            elif "recycle" in low_name or "fluidiz" in low_name:
+                gas = "recycle gas"
             if dest:
                 sentences.append(
-                    f"Air enters the {eq_name}, is compressed, and is sent to the "
-                    f"{dest} for the process."
+                    f"{gas.capitalize()} enters the {eq_name}, is compressed, and is "
+                    f"sent to the {dest} for the process."
                 )
             else:
                 sentences.append(
-                    f"Air enters the {eq_name}, is compressed, and is sent into "
-                    f"the process."
+                    f"{gas.capitalize()} enters the {eq_name}, is compressed, and is "
+                    f"sent into the process."
                 )
             used_compressor = True
 
@@ -790,6 +1312,18 @@ def _build_layman_paragraph(
                 f"the {feed} electrically so the train can still be started safely."
             )
 
+        elif role in _SOLIDS_PATH_ROLES:
+            sentence, current = _solids_sentence(
+                role=role,
+                eq_name=eq_name,
+                feed=feed,
+                current=current,
+                next_name=next_name,
+                purpose=purpose,
+                ending=ending,
+            )
+            sentences.append(sentence)
+
         else:
             dest = next_name
             if dest:
@@ -803,11 +1337,18 @@ def _build_layman_paragraph(
                     f"leaving {ending}."
                 )
 
-    # Ensure a clear ending if the cooler step did not already close the story.
+    # Ensure a clear ending if the cooler / last solids step did not already close.
     joined_text = " ".join(sentences)
     has_cooler = any(role in {"product_cooler", "cooler"} for role, _i, _n in items)
-    if not has_cooler and product and "leaves" not in joined_text.lower():
-        sentences.append(f"The {product} finally leaves {ending}.")
+    if (
+        not has_cooler
+        and product
+        and "leaves" not in joined_text.lower()
+        and "leaving" not in joined_text.lower()
+    ):
+        sentences.append(
+            f"The {product} finally {_mv(product, 'leaves', 'leave')} {ending}."
+        )
 
     cleaned: list[str] = []
     for raw in sentences:
@@ -828,6 +1369,33 @@ def _row_name(
     return str(
         purpose_row.get("name") or role_row.get("name") or eq_row.get("name") or tag
     )
+
+
+def _equipment_blob(
+    *,
+    tag: str,
+    role_row: dict[str, Any],
+    purpose_row: dict[str, Any],
+    eq_row: dict[str, Any],
+) -> str:
+    name = _row_name(tag, role_row, purpose_row, eq_row)
+    kind = (
+        purpose_row.get("kind")
+        or role_row.get("type_raw")
+        or eq_row.get("type")
+        or eq_row.get("kind")
+        or ""
+    )
+    canonical = role_row.get("canonical_type") or ""
+    return " ".join(str(x) for x in (tag, name, kind, canonical) if x).lower()
+
+
+def _is_true_minor(blob: str) -> bool:
+    return any(tok in blob for tok in _TRUE_MINOR_TOKENS)
+
+
+def _is_process_path_equipment(blob: str) -> bool:
+    return any(tok in blob for tok in _PROCESS_PATH_TOKENS)
 
 
 def _is_major_row(
@@ -853,6 +1421,29 @@ def _is_major_row(
     )
 
 
+def _is_summary_row(
+    *,
+    tag: str,
+    role_row: dict[str, Any],
+    purpose_row: dict[str, Any],
+    eq_row: dict[str, Any],
+    allow_process_path: bool,
+) -> bool:
+    """Classic majors always; solids-path units when the page has no classic train."""
+    blob = _equipment_blob(
+        tag=tag, role_row=role_row, purpose_row=purpose_row, eq_row=eq_row
+    )
+    if _is_true_minor(blob):
+        return False
+    if _is_major_row(
+        tag=tag, role_row=role_row, purpose_row=purpose_row, eq_row=eq_row
+    ):
+        return True
+    if allow_process_path and _is_process_path_equipment(blob):
+        return True
+    return False
+
+
 def _major_priority(name: str, kind: str = "") -> int:
     blob = f"{name} {kind}".lower()
     # Keep start-up / spare units out of the short narrative.
@@ -860,19 +1451,40 @@ def _major_priority(name: str, kind: str = "") -> int:
         return 20
     if any(k in blob for k in ("feed product", "feed-product", "feed/product")):
         return 0
-    if "combustion" in blob or ("reactor" in blob and "electrical" not in blob):
+    if "combustion" in blob or "combustor" in blob or (
+        "reactor" in blob and "electrical" not in blob
+    ):
         return 1
     if "product cooler" in blob or ("cooler" in blob and "exchanger" in blob):
         return 2
-    if "compressor" in blob and "filter" not in blob:
+    if ("compressor" in blob or "blower" in blob) and "filter" not in blob:
         return 3
     if "electrical" in blob and "reactor" in blob:
         return 6
-    if "exchanger" in blob or "heater" in blob or "cooler" in blob:
+    if "exchanger" in blob or "heater" in blob or "cooler" in blob or "preheater" in blob:
         return 4
     if any(k in blob for k in ("pump", "drum", "separator", "column", "tower")):
         return 5
-    return 7
+    # Solids path — keep drawing / flow order (priority equal so index wins).
+    if any(
+        k in blob
+        for k in (
+            "truck dump",
+            "hopper",
+            "bin",
+            "conveyor",
+            "feeder",
+            "dryer",
+            "cyclone",
+            "mill",
+            "stacker",
+            "loader",
+            "magnetic",
+            "stripper",
+        )
+    ):
+        return 8
+    return 9
 
 
 def _subject_verb(label: str, singular: str, plural: str) -> str:
@@ -895,37 +1507,59 @@ def _major_tags(
     roles: dict[str, Any],
     purpose_by_tag: dict[str, dict[str, str]],
     eq_by: dict[str, dict[str, Any]],
+    preferred_tag_order: Optional[list[str]] = None,
 ) -> list[str]:
     role_by = {r["tag"]: r for r in (roles.get("equipment_roles") or []) if r.get("tag")}
-    ordered = equipment_order_tags(flow, roles)
+    # Prefer Equipment Purpose row order (process sequence), then sheet tags, then flow.
+    purpose_order = [
+        t for t in purpose_by_tag.keys() if t in eq_by or t in (purpose_by_tag or {})
+    ]
+    if preferred_tag_order:
+        wanted = {
+            re.sub(r"\s+", "", t.upper()) for t in preferred_tag_order if t
+        }
+        purpose_order = [
+            t
+            for t in purpose_by_tag.keys()
+            if re.sub(r"\s+", "", t.upper()) in wanted
+        ]
+        sheet_order = [
+            t
+            for t in preferred_tag_order
+            if t and (t in eq_by or t in purpose_by_tag)
+        ]
+    else:
+        sheet_order = []
+    ordered = purpose_order or sheet_order or equipment_order_tags(flow, roles)
     extras = [tag for tag in purpose_by_tag if tag not in ordered]
     extras.extend(tag for tag in eq_by if tag not in ordered and tag not in extras)
     candidates = list(dict.fromkeys([*ordered, *extras]))
 
-    scored: list[tuple[int, int, str]] = []
-    for index, tag in enumerate(candidates):
-        role_row = role_by.get(tag) or {}
-        purpose_row = purpose_by_tag.get(tag) or {}
-        eq_row = eq_by.get(tag) or {}
-        if not _is_major_row(
-            tag=tag,
-            role_row=role_row,
-            purpose_row=purpose_row,
-            eq_row=eq_row,
-        ):
-            continue
-        name = _row_name(tag, role_row, purpose_row, eq_row)
-        kind = str(
-            purpose_row.get("kind")
-            or role_row.get("type_raw")
-            or eq_row.get("type")
-            or ""
-        )
-        scored.append((_major_priority(name, kind), index, tag))
+    def _select(allow_process_path: bool) -> list[str]:
+        selected: list[str] = []
+        for tag in candidates:
+            role_row = role_by.get(tag) or {}
+            purpose_row = purpose_by_tag.get(tag) or {}
+            eq_row = eq_by.get(tag) or {}
+            if not _is_summary_row(
+                tag=tag,
+                role_row=role_row,
+                purpose_row=purpose_row,
+                eq_row=eq_row,
+                allow_process_path=allow_process_path,
+            ):
+                continue
+            selected.append(tag)
+            if len(selected) >= _MAX_MAJOR_IN_SUMMARY:
+                break
+        return selected
 
-    scored.sort(key=lambda item: (item[0], item[1]))
-    # Narrative order follows process train priority, not raw flow listing.
-    return [tag for _, _, tag in scored[:_MAX_MAJOR_IN_SUMMARY]]
+    # Prefer classic majors when present; otherwise narrate the solids/process path.
+    # Always keep sheet / flow order so the summary follows the real sequence.
+    selected = _select(allow_process_path=False)
+    if len(selected) < 2:
+        selected = _select(allow_process_path=True)
+    return selected
 
 
 def compose_engineer_process_summary(
@@ -935,6 +1569,7 @@ def compose_engineer_process_summary(
     joined: dict[str, Any],
     roles: dict[str, Any],
     system_name: Optional[str] = None,
+    preferred_tag_order: Optional[list[str]] = None,
 ) -> dict[str, Any]:
     """Return a layman process_summary paragraph + supporting sentence blocks."""
     purpose_by_tag = read_equipment_purpose_rows(excel_path) if excel_path else {}
@@ -952,7 +1587,13 @@ def compose_engineer_process_summary(
     side_ids = {str(s.get("stream_id")) for s in (flow.get("side_streams") or [])}
     feed = pick_primary_feed(flow, side_ids)
     product = pick_primary_product(flow, side_ids)
-    majors = _major_tags(flow, roles, purpose_by_tag, eq_by)
+    majors = _major_tags(
+        flow,
+        roles,
+        purpose_by_tag,
+        eq_by,
+        preferred_tag_order=preferred_tag_order,
+    )
     ctx = _drawing_material_context(
         system_name=system_name,
         purpose_by_tag=purpose_by_tag,
