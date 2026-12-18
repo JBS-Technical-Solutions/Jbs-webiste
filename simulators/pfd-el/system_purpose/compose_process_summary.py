@@ -446,9 +446,11 @@ def _drawing_material_context(
         feed = "ammonia"
     if is_reformer or "reformate" in blob:
         product = "reformate"
-    if is_reformer or ("combustion" in blob and "reactor" in blob):
-        reaction_products = "hydrogen and nitrogen (reformate)"
+    if "combustion" in blob and ("reactor" in blob or "combustor" in blob):
         uses_fuel_combustion = True
+    # Ammonia-cracking product slate only when the drawing itself is that process.
+    if is_reformer or (("ammonia" in blob or "nh3" in blob) and "reactor" in blob):
+        reaction_products = "hydrogen and nitrogen (reformate)"
         if feed == "feed":
             feed = "ammonia"
         if product == "product":
@@ -884,6 +886,14 @@ def compose_engineer_process_summary(
     purpose_by_tag = read_equipment_purpose_rows(excel_path) if excel_path else {}
     role_by = {r["tag"]: r for r in (roles.get("equipment_roles") or []) if r.get("tag")}
     eq_by = {e["tag"]: e for e in (joined.get("equipment") or []) if e.get("tag")}
+    # When summarizing one PFD page, ignore Equipment Purpose rows for other pages.
+    if eq_by:
+        allowed = {re.sub(r"\s+", "", t.upper()) for t in eq_by}
+        purpose_by_tag = {
+            tag: row
+            for tag, row in purpose_by_tag.items()
+            if re.sub(r"\s+", "", tag.upper()) in allowed
+        }
 
     side_ids = {str(s.get("stream_id")) for s in (flow.get("side_streams") or [])}
     feed = pick_primary_feed(flow, side_ids)
@@ -912,8 +922,8 @@ def compose_engineer_process_summary(
     if dest_ok:
         ctx["destination"] = _plain_material(dest)
     elif system_name:
-        # Fallback hand-off when HMB has no consumer label.
-        ctx["destination"] = f"downstream of the {system_name}"
+        # Fallback when HMB has no consumer — _end_destination uses cooled product.
+        ctx["destination"] = ""
 
     streams_by_id = {
         str(s.get("stream_id")): s
@@ -961,7 +971,16 @@ def compose_engineer_process_summary(
 
     summary = _build_layman_paragraph(majors=major_rows, ctx=ctx)
     summary = strip_stream_noise(summary)
-    summary = _TAG_TOKEN.sub("", summary)
+    # Strip only known equipment tags — not drawing numbers like PFD-61712-A101.
+    known_tags = sorted(
+        {str(e.get("tag") or "") for e in (joined.get("equipment") or []) if e.get("tag")},
+        key=len,
+        reverse=True,
+    )
+    for tag in known_tags:
+        if not tag:
+            continue
+        summary = re.sub(rf"(?<![A-Za-z0-9]){re.escape(tag)}(?![A-Za-z0-9])", "", summary)
     summary = _EQUIP_DEFINE.sub(" ", summary)
     summary = re.sub(r"\s*\(\s*\)", "", summary)
     summary = re.sub(r"\s{2,}", " ", summary).strip()
