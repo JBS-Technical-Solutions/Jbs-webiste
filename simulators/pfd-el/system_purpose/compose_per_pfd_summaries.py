@@ -242,6 +242,25 @@ def compose_per_pfd_process_summaries(
                 f"Insufficient linked stream and equipment data were available to "
                 f"write a process summary for {label}."
             )
+        inlet_streams: list[str] = []
+        outlet_streams: list[str] = []
+        equipment_names: list[str] = []
+        seen_in: set[str] = set()
+        seen_out: set[str] = set()
+        for eq in sub_joined.get("equipment") or []:
+            name = str(eq.get("name") or "").strip()
+            if name:
+                equipment_names.append(name)
+            for sid in eq.get("inlet_streams") or []:
+                key = str(sid)
+                if key and key not in seen_in:
+                    seen_in.add(key)
+                    inlet_streams.append(key)
+            for sid in eq.get("outlet_streams") or []:
+                key = str(sid)
+                if key and key not in seen_out:
+                    seen_out.add(key)
+                    outlet_streams.append(key)
         out.append(
             {
                 "label": label,
@@ -250,6 +269,9 @@ def compose_per_pfd_process_summaries(
                 "tag_count": len(tags),
                 "sheet_name": group.get("sheet_name"),
                 "method": narrative.get("method"),
+                "inlet_streams": inlet_streams,
+                "outlet_streams": outlet_streams,
+                "equipment_names": equipment_names,
             }
         )
     return out
