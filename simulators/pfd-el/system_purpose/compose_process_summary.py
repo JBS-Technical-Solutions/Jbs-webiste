@@ -524,12 +524,49 @@ def _verb(label: str, singular: str, plural: str) -> str:
     return plural if _is_plural_equipment(label) else singular
 
 
+def _next_equipment_name(
+    items: list[tuple[str, dict[str, Any], str]],
+    start_index: int,
+    *,
+    prefer_roles: Optional[tuple[str, ...]] = None,
+) -> Optional[str]:
+    """Find the next equipment name to mention as a destination."""
+    if prefer_roles:
+        for role, _item, eq_name in items[start_index + 1 :]:
+            if role in prefer_roles:
+                return eq_name
+        for role, _item, eq_name in items:
+            if role in prefer_roles:
+                return eq_name
+    if start_index + 1 < len(items):
+        return items[start_index + 1][2]
+    return None
+
+
+def _conversion_products(purpose: str, feed: str, fallback: str) -> str:
+    """What the reactor makes — from purpose text when possible."""
+    reaction = _reaction_clause_from_purpose(purpose or "")
+    if reaction:
+        # "converts ammonia (NH3) to hydrogen (H2) and nitrogen (N2)" → products only
+        m = re.search(r"\bto\s+(.+)$", reaction, flags=re.I)
+        if m:
+            products = m.group(1).strip()
+            products = re.sub(
+                r"\b(ammonia|hydrogen|nitrogen|oxygen|methane)\s*\((?:NH3|H2|N2|O2|CH4)\)",
+                r"\1",
+                products,
+                flags=re.I,
+            )
+            return products
+    return fallback
+
+
 def _build_layman_paragraph(
     *,
     majors: list[dict[str, Any]],
     ctx: dict[str, str],
 ) -> str:
-    """Connect named major equipment in sequence with easy everyday wording."""
+    """Build consecutive flow sentences: compound → action in equipment → next place."""
     feed = _plain_material(ctx.get("feed") or "feed")
     product = _plain_material(ctx.get("product") or "product")
     reaction_products = (ctx.get("reaction_products") or product).strip()
@@ -543,108 +580,145 @@ def _build_layman_paragraph(
         eq_name = _display_equipment_name(item.get("name"), item.get("kind"))
         items.append((role, item, eq_name))
 
-    def first_named(*roles: str) -> Optional[str]:
-        for role, _item, eq_name in items:
-            if role in roles:
-                return eq_name
-        return None
-
-    reactor_name = first_named("combustion_reactor", "reactor") or "reactor"
-    cooler_name = first_named("product_cooler", "cooler")
-    compressor_name = first_named("compressor")
-    hex_name = first_named("feed_product_hex", "exchanger")
+    if not items:
+        return (
+            f"{feed.capitalize()} moves through the main equipment and leaves "
+            f"as {product}."
+        )
 
     sentences: list[str] = []
-    used_roles: set[str] = set()
-    compressor_mentioned = False
+    # Track what material the previous sentence sent onward, for consecutive chaining.
+    current = feed
+    used: set[str] = set()
 
-    for role, _item, eq_name in items:
-        if role in used_roles and role != "other":
+    for index, (role, item, eq_name) in enumerate(items):
+        if role in used and role not in {"other", "exchanger"}:
             continue
+        purpose = str(item.get("purpose") or "")
+        next_reactor = _next_equipment_name(
+            items, index, prefer_roles=("combustion_reactor", "reactor")
+        )
+        next_any = _next_equipment_name(items, index)
 
         if role == "feed_product_hex":
+            dest = next_reactor or next_any or "the next unit"
             sentences.append(
-                f"Incoming {feed} is heated by {product} in the {eq_name} "
-                f"and then supplied to the {reactor_name}."
+                f"{current.capitalize()} enters the {eq_name}, is heated by "
+                f"{product}, and then goes to the {dest}."
             )
-            used_roles.add(role)
+            current = f"the heated {feed}"
+            used.add(role)
 
         elif role in {"combustion_reactor", "reactor"}:
+            products = _conversion_products(purpose, feed, reaction_products)
             convert = _verb(eq_name, "converts", "convert")
-            if uses_fuel:
+            # Consecutive link from the previous destination.
+            if current.lower().startswith("the heated") or feed in current.lower():
                 sentences.append(
-                    f"The {eq_name} {convert} {feed} into {reaction_products}, "
-                    f"with fuel gas taken from the {product}."
+                    f"Once that {feed} is in the {eq_name}, the {eq_name} "
+                    f"{convert} it into {products}."
                 )
-                if compressor_name:
-                    supply = _verb(compressor_name, "supplies", "supply")
-                    sentences.append(
-                        f"The fuel gas is burned with air that the {compressor_name} "
-                        f"{supply}."
-                    )
-                    compressor_mentioned = True
-                    used_roles.add("compressor")
             else:
                 sentences.append(
-                    f"The {eq_name} {convert} {feed} into {reaction_products}."
+                    f"{feed.capitalize()} enters the {eq_name}, and the {eq_name} "
+                    f"{convert} it into {products}."
                 )
-            used_roles.add(role)
-            used_roles.add("combustion_reactor")
-            used_roles.add("reactor")
+            # Supporting air path — only if this drawing has a compressor.
+            compressor = next(
+                (name for r, _it, name in items if r == "compressor"),
+                None,
+            )
+            if uses_fuel and compressor:
+                sentences.append(
+                    f"Air enters the {compressor} and is sent to the {eq_name} "
+                    f"so the fuel can be burned to heat the reaction."
+                )
+                used.add("compressor")
+            elif uses_fuel:
+                sentences.append(
+                    f"Fuel is burned in the {eq_name} to heat the reaction."
+                )
+            current = f"the hot {product}"
+            used.add(role)
+            used.add("combustion_reactor")
+            used.add("reactor")
 
         elif role in {"product_cooler", "cooler"}:
-            cool = _verb(eq_name, "cools", "cool")
-            sentences.append(
-                f"The {eq_name} {cool} the hot {product} from the {reactor_name}, "
-                f"and the cooled {product} is then supplied onward."
-            )
-            used_roles.add("product_cooler")
-            used_roles.add("cooler")
+            # Continue from hot product leaving the reactor.
+            if "hot" in current.lower() or product in current.lower():
+                sentences.append(
+                    f"That hot {product} then enters the {eq_name}, is cooled, "
+                    f"and is then supplied onward."
+                )
+            else:
+                sentences.append(
+                    f"Hot {product} enters the {eq_name}, is cooled, "
+                    f"and is then supplied onward."
+                )
+            current = f"the cooled {product}"
+            used.add("product_cooler")
+            used.add("cooler")
 
         elif role == "compressor":
-            if compressor_mentioned:
-                used_roles.add(role)
+            if "compressor" in used:
                 continue
-            supply = _verb(eq_name, "supplies", "supply")
-            sentences.append(f"The {eq_name} {supply} air for the process.")
-            used_roles.add(role)
-            compressor_mentioned = True
+            dest = next_reactor
+            if dest:
+                sentences.append(
+                    f"Air enters the {eq_name} and is sent onward to the {dest}."
+                )
+            else:
+                sentences.append(
+                    f"Air enters the {eq_name} and is sent onward into the process."
+                )
+            used.add(role)
 
         elif role == "exchanger":
-            if hex_name and eq_name == hex_name and "feed_product_hex" in used_roles:
-                continue
+            dest = next_any or "the next unit"
+            other = product if feed in current.lower() else feed
             sentences.append(
-                f"The {eq_name} exchanges heat between {feed} and {product}."
+                f"{current.capitalize()} enters the {eq_name}, exchanges heat with "
+                f"{other}, and then goes to the {dest}."
             )
-            used_roles.add(role)
+            current = f"the heated {feed}" if feed in current.lower() else current
+            used.add(role)
 
         elif role == "pump":
+            dest = next_any or "the next unit"
             move = _verb(eq_name, "moves", "move")
-            sentences.append(f"The {eq_name} {move} {feed} through the system.")
-            used_roles.add(role)
+            sentences.append(
+                f"{current.capitalize()} enters the {eq_name}, which {move} it "
+                f"onward to the {dest}."
+            )
+            used.add(role)
 
         elif role == "electrical_reactor":
             sentences.append(
-                f"The {eq_name} can provide heat when combustion heat is unavailable."
+                f"When combustion heat is not available, {feed} can be heated in "
+                f"the {eq_name}."
             )
-            used_roles.add(role)
+            used.add(role)
 
         else:
-            sentences.append(f"The {eq_name} handles {feed} and {product}.")
-            used_roles.add(role)
-
-    if not sentences:
-        return (
-            f"Incoming {feed} is processed through the main equipment and leaves "
-            f"as {product}."
-        )
+            dest = next_any
+            if dest:
+                sentences.append(
+                    f"{current.capitalize()} passes through the {eq_name} and "
+                    f"then goes to the {dest}."
+                )
+            else:
+                sentences.append(
+                    f"{current.capitalize()} passes through the {eq_name}."
+                )
+            used.add(role)
 
     cleaned: list[str] = []
     for raw in sentences:
         text = re.sub(r"\s+", " ", (raw or "").strip()).rstrip(".")
-        if text:
-            text = text[0].upper() + text[1:]
-            cleaned.append(text + ".")
+        if not text:
+            continue
+        text = text[0].upper() + text[1:]
+        cleaned.append(text + ".")
     return " ".join(cleaned)
 
 
@@ -806,6 +880,7 @@ def compose_engineer_process_summary(
                 "tag": tag,
                 "name": name if isinstance(name, str) else None,
                 "kind": kind if isinstance(kind, str) else None,
+                "purpose": (purpose_row.get("purpose") or "").strip(),
             }
         )
         blocks.append(
