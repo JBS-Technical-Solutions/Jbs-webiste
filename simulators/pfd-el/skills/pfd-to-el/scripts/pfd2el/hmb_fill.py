@@ -501,15 +501,22 @@ def apply_bundled_stream_links(pfd: PfdExtraction) -> PfdExtraction:
     )
 
 
-def enrich_hmb(pfd: PfdExtraction, hmb: HmbTable) -> tuple[HmbTable, list[str]]:
+def enrich_hmb(
+    pfd: PfdExtraction,
+    hmb: HmbTable,
+    *,
+    use_bundled: bool = True,
+) -> tuple[HmbTable, list[str]]:
     """Fill empty HMB cells from bundled examples when possible.
 
     Outlined HMB tables often have no text layer and defeat RapidOCR — for known
     drawings we apply the curated printed-table pack so Cap/Duty/dP/OpT/OpP fill.
+
+    Set ``use_bundled=False`` for a pure OCR test (no curated HMB packs).
     """
     msgs: list[str] = []
     before = hmb_fill_count(hmb)
-    bundled = bundled_hmb_for_drawing(pfd)
+    bundled = bundled_hmb_for_drawing(pfd) if use_bundled else None
     if bundled is not None:
         hmb = merge_hmb(
             hmb,

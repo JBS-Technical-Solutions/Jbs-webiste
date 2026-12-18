@@ -278,6 +278,10 @@ async def _generate_impl(
         "jpeg",
         "--skip-kg",
     ]
+    # OCR test mode: no Cursor agent AND no curated A101/A201/… packs, so
+    # Cap/Duty/diamonds reflect real OCR only.
+    if extractor == "ocr":
+        cmd += ["--skip-bundled", "--skip-verified-links"]
     try:
         proc = await asyncio.to_thread(_run_cmd, cmd)
     except OSError as exc:
@@ -298,9 +302,11 @@ async def _generate_impl(
         # extract/pages/*/pfd_equipment.json. Skip Cursor agent entirely.
         _phase(
             job_id,
-            "OCR-only mode: using legend and stream-diamond OCR (Cursor agent off).",
+            "OCR-only mode: pure OCR (no Cursor agent, no bundled drawing packs).",
         )
-        log = (log + "\nextractor=ocr (Cursor agent skipped)").strip()
+        log = (
+            log + "\nextractor=ocr (Cursor agent skipped; bundled packs skipped)"
+        ).strip()
     else:
         from agent_extract import agent_lock, fill_equipment_json
 
@@ -333,7 +339,10 @@ async def _generate_impl(
         from run_auto import _attach_companion_hmb_and_relink  # type: ignore
 
         await asyncio.to_thread(
-            _attach_companion_hmb_and_relink, work, skip_stream_ocr=False
+            _attach_companion_hmb_and_relink,
+            work,
+            skip_stream_ocr=False,
+            skip_bundled=(extractor == "ocr"),
         )
     except Exception as exc:  # noqa: BLE001
         log = (log + f"\ncompanion HMB re-attach skipped: {exc}").strip()

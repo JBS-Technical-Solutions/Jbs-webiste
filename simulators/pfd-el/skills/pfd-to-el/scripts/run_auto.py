@@ -232,11 +232,14 @@ def _attach_companion_hmb_and_relink(
     work: Path,
     *,
     skip_stream_ocr: bool = False,
+    skip_bundled: bool = False,
 ) -> None:
     """Pair PFD page N with HMB-only page N+1, then re-link diamonds.
 
     Many facility PDFs alternate: odd page = PFD + legend, even page = HMB table.
     Skipping HMB OCR on even pages left Cap/Duty blank on the following/prior PFD.
+
+    ``skip_bundled=True`` skips curated stream-link / HMB packs (pure OCR test).
     """
     work = Path(work)
     refs = sorted(iter_page_extract_dirs(work), key=lambda r: r.page)
@@ -341,20 +344,24 @@ def _attach_companion_hmb_and_relink(
         del others
 
         # Curated diamonds for known drawings (WGS / PSA late sheets, etc.).
-        try:
-            before_b = sum(
-                1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
-            )
-            pfd = apply_bundled_stream_links(pfd)
-            after_b = sum(
-                1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
-            )
-            if after_b > before_b:
-                _safe_print(
-                    f"page {ref.page}: bundled diamonds → {after_b}/{len(pfd.equipment)}"
+        if not skip_bundled:
+            try:
+                before_b = sum(
+                    1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
                 )
-        except Exception as exc:  # noqa: BLE001
-            _safe_print(f"page {ref.page}: bundled stream links skipped: {exc}")
+                pfd = apply_bundled_stream_links(pfd)
+                after_b = sum(
+                    1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
+                )
+                if after_b > before_b:
+                    _safe_print(
+                        f"page {ref.page}: bundled diamonds → "
+                        f"{after_b}/{len(pfd.equipment)}"
+                    )
+            except Exception as exc:  # noqa: BLE001
+                _safe_print(f"page {ref.page}: bundled stream links skipped: {exc}")
+        else:
+            _safe_print(f"page {ref.page}: bundled packs skipped (pure OCR)")
 
         # Re-link diamonds using HMB stream ids as proximity hints.
         n_before = sum(
@@ -384,7 +391,7 @@ def _attach_companion_hmb_and_relink(
                 f"{n_after}/{len(pfd.equipment)} (was {n_before})"
             )
 
-        hmb, msgs = enrich_hmb(pfd, hmb)
+        hmb, msgs = enrich_hmb(pfd, hmb, use_bundled=not skip_bundled)
         hmb = snap_std_vapor_using_mass(hmb)
         for m in msgs:
             _safe_print(f"page {ref.page}: {m}")
@@ -534,6 +541,14 @@ def main() -> int:
         "--skip-verified-links",
         action="store_true",
         help="Do not apply verified PFD_201 diamond map (all streams stay empty)",
+    )
+    ap.add_argument(
+        "--skip-bundled",
+        action="store_true",
+        help=(
+            "Skip curated stream-link + HMB example packs "
+            "(pure OCR / agent test — no fed cache for known drawings)"
+        ),
     )
     ap.add_argument(
         "--skip-legend-ocr",
@@ -759,27 +774,33 @@ def main() -> int:
                 _safe_print(f"page {page_no}: spatial OCR skipped (no page raster)")
 
         # Known drawings: fill missing diamonds + drawing id from curated packs.
-        try:
-            before_links = sum(
-                1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
-            )
-            pfd = apply_bundled_stream_links(pfd)
-            if not pfd.drawing_number:
-                guessed = parse_drawing_number(
-                    pfd.title, *(pfd.notes or []), *(e.notes or "" for e in pfd.equipment)
+        if not args.skip_bundled:
+            try:
+                before_links = sum(
+                    1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
                 )
-                if guessed:
-                    pfd = pfd.model_copy(update={"drawing_number": guessed})
-            after_links = sum(
-                1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
-            )
-            if after_links > before_links or pfd.drawing_number:
-                _safe_print(
-                    f"page {page_no}: bundled links → {after_links}/{len(pfd.equipment)} "
-                    f"(drawing {pfd.drawing_number or '-'})"
+                pfd = apply_bundled_stream_links(pfd)
+                if not pfd.drawing_number:
+                    guessed = parse_drawing_number(
+                        pfd.title,
+                        *(pfd.notes or []),
+                        *(e.notes or "" for e in pfd.equipment),
+                    )
+                    if guessed:
+                        pfd = pfd.model_copy(update={"drawing_number": guessed})
+                after_links = sum(
+                    1 for e in pfd.equipment if e.inlet_streams or e.outlet_streams
                 )
-        except Exception as exc:  # noqa: BLE001
-            _safe_print(f"page {page_no}: bundled stream links skipped: {exc}")
+                if after_links > before_links or pfd.drawing_number:
+                    _safe_print(
+                        f"page {page_no}: bundled links → "
+                        f"{after_links}/{len(pfd.equipment)} "
+                        f"(drawing {pfd.drawing_number or '-'})"
+                    )
+            except Exception as exc:  # noqa: BLE001
+                _safe_print(f"page {page_no}: bundled stream links skipped: {exc}")
+        else:
+            _safe_print(f"page {page_no}: bundled packs skipped (pure OCR)")
 
         # Re-apply verified PFD_201 diamonds AFTER legend OCR (tags appear late).
         # Missing topology used to leave Cap/Duty blank forever on website PFD-2.
@@ -854,7 +875,7 @@ def main() -> int:
         del others
         _safe_print(f"page {page_no}: HMB sources → {', '.join(hmb_sources)}")
 
-        hmb, msgs = enrich_hmb(pfd, hmb)
+        hmb, msgs = enrich_hmb(pfd, hmb, use_bundled=not args.skip_bundled)
         hmb = snap_std_vapor_using_mass(hmb)
 
         pfd = pfd.model_copy(update={"page": page_no})
@@ -905,7 +926,9 @@ def main() -> int:
         _safe_print("companion HMB pass: attach page N+1 tables → page N PFDs")
         try:
             _attach_companion_hmb_and_relink(
-                args.work, skip_stream_ocr=bool(args.skip_stream_ocr)
+                args.work,
+                skip_stream_ocr=bool(args.skip_stream_ocr),
+                skip_bundled=bool(args.skip_bundled),
             )
         except Exception as exc:  # noqa: BLE001
             _safe_print(f"companion HMB pass skipped: {exc}")
