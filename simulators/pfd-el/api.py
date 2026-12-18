@@ -283,6 +283,19 @@ async def _generate_impl(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     log = (log + "\n" + (agent_text or "")).strip()
 
+    # After the agent writes stream diamonds, merge even-page HMB numbers into
+    # the odd-page PFD extract again so Cap/Duty/Op/Design columns can fill.
+    _phase(job_id, "Attaching companion HMB tables to each PFD page.")
+    try:
+        sys.path.insert(0, str(SKILL_SCRIPTS))
+        from run_auto import _attach_companion_hmb_and_relink  # type: ignore
+
+        await asyncio.to_thread(
+            _attach_companion_hmb_and_relink, work, skip_stream_ocr=False
+        )
+    except Exception as exc:  # noqa: BLE001
+        log = (log + f"\ncompanion HMB re-attach skipped: {exc}").strip()
+
     _phase(job_id, "Building the equipment list Excel from the agent's JSON.")
     kg_proc = await asyncio.to_thread(
         _run_cmd,

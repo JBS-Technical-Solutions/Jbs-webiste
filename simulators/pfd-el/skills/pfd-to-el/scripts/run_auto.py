@@ -899,11 +899,9 @@ def main() -> int:
         _safe_print("warning: no pages processed in this batch")
 
     # Pair PFD↔following HMB page and re-link diamonds before KG / Excel.
-    # Run even when --resume skipped every page (extract already on disk) — otherwise
-    # late PFD sheets stay Cap/Duty-empty forever after a bad first pass.
-    if not args.skip_kg and (
-        processed_pages or list(iter_page_extract_dirs(args.work))
-    ):
+    # MUST run on the website path too (--skip-kg): otherwise Cap/Duty stay blank
+    # even when the even-page HMB tables OCR'd correctly.
+    if processed_pages or list(iter_page_extract_dirs(args.work)):
         _safe_print("companion HMB pass: attach page N+1 tables → page N PFDs")
         try:
             _attach_companion_hmb_and_relink(
@@ -933,7 +931,8 @@ def main() -> int:
 
     if args.skip_kg:
         _safe_print(
-            "skip-kg: batch extract done (run again without --skip-kg to build Excel)"
+            "skip-kg: extract + companion HMB done "
+            "(agent / build_kg will create the Excel)"
         )
         return 0
 
