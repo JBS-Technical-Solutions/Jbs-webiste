@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fill_sentence_templates import (
+    destination_from_product,
     equipment_order_tags,
     is_major_equipment,
     pick_primary_feed,
@@ -561,156 +562,196 @@ def _conversion_products(purpose: str, feed: str, fallback: str) -> str:
     return fallback
 
 
+_MAIN_PATH_ROLES = (
+    "feed_product_hex",
+    "exchanger",
+    "reactor",
+    "combustion_reactor",
+    "compressor",
+    "product_cooler",
+    "cooler",
+    "pump",
+)
+
+
+def _pronoun_for_equipment(eq_name: str) -> str:
+    return "they" if _is_plural_equipment(eq_name) else "it"
+
+
+def _cooler_utility(item: dict[str, Any], ctx: dict[str, str]) -> str:
+    """Cooling utility for a cooler sentence — prefer stream materials, else context."""
+    for mat in item.get("in_mats") or []:
+        plain = _plain_material(str(mat))
+        low = plain.lower()
+        if "cooling" in low or low in {"water", "cws", "glycol"}:
+            if low in {"cws", "water"} or "cooling" in low:
+                return "cooling water"
+            return plain
+    for mat in item.get("out_mats") or []:
+        plain = _plain_material(str(mat))
+        if "cooling" in plain.lower() or plain.lower() == "water":
+            return "cooling water"
+    utility = (ctx.get("cooling_water") or "").strip()
+    return utility or "cooling water"
+
+
+def _end_destination(ctx: dict[str, str], product: str) -> str:
+    """Clear ending destination when known; otherwise a simple product hand-off."""
+    dest = (ctx.get("destination") or "").strip()
+    dest = strip_stream_noise(dest)
+    dest = _TAG_TOKEN.sub("", dest)
+    dest = re.sub(r"\s+", " ", dest).strip(" ,.")
+    if not dest or _is_generic_material(dest):
+        return f"as cooled {product}"
+    low = dest.lower()
+    if low in {"destination", "downstream", "downstream consumers", "product"}:
+        return f"as cooled {product}"
+    # Reject bare stream-id style labels, not words that merely contain "stream".
+    if re.search(r"\bstream\s+\d+", low) or low.startswith("stream "):
+        return f"as cooled {product}"
+    # "toward battery limit" / "to OSBL" / named consumer
+    if low.startswith(("to ", "toward ", "towards ")):
+        return dest
+    if low.startswith("downstream"):
+        return dest
+    return f"to {dest}"
+
+
+def _order_main_path(
+    items: list[tuple[str, dict[str, Any], str]],
+) -> list[tuple[str, dict[str, Any], str]]:
+    """Keep only the main process train, in a clean sequence."""
+    role_rank = {
+        "feed_product_hex": 0,
+        "exchanger": 1,
+        "pump": 2,
+        "combustion_reactor": 3,
+        "reactor": 3,
+        "compressor": 4,  # supporting line; narrated with the reactor
+        "product_cooler": 5,
+        "cooler": 5,
+    }
+    selected: list[tuple[str, dict[str, Any], str]] = []
+    seen_roles: set[str] = set()
+    for role, item, eq_name in items:
+        if role not in _MAIN_PATH_ROLES:
+            continue
+        # One unit per role family on the short summary.
+        family = {
+            "combustion_reactor": "reactor",
+            "reactor": "reactor",
+            "product_cooler": "cooler",
+            "cooler": "cooler",
+            "feed_product_hex": "hex",
+            "exchanger": "hex",
+        }.get(role, role)
+        if family in seen_roles:
+            continue
+        # Prefer feed-product HEX over a generic exchanger.
+        if role == "exchanger" and any(r == "feed_product_hex" for r, _, _ in items):
+            continue
+        seen_roles.add(family)
+        selected.append((role, item, eq_name))
+
+    selected.sort(key=lambda row: (role_rank.get(row[0], 9),))
+    return selected
+
+
 def _build_layman_paragraph(
     *,
     majors: list[dict[str, Any]],
     ctx: dict[str, str],
 ) -> str:
-    """Build consecutive flow sentences: compound → action in equipment → next place."""
+    """Consecutive main-path story: compound, action, next place — polished wording."""
     feed = _plain_material(ctx.get("feed") or "feed")
     product = _plain_material(ctx.get("product") or "product")
     reaction_products = (ctx.get("reaction_products") or product).strip()
     uses_fuel = bool(ctx.get("uses_fuel_combustion"))
+    ending = _end_destination(ctx, product)
 
-    items: list[tuple[str, dict[str, Any], str]] = []
+    raw_items: list[tuple[str, dict[str, Any], str]] = []
     for item in majors:
         role = _classify_equipment(item.get("name"), item.get("kind"))
         if role == "skip":
             continue
         eq_name = _display_equipment_name(item.get("name"), item.get("kind"))
-        items.append((role, item, eq_name))
+        raw_items.append((role, item, eq_name))
 
+    items = _order_main_path(raw_items)
     if not items:
         return (
             f"{feed.capitalize()} moves through the main equipment and leaves "
             f"as {product}."
         )
 
+    by_role = {role: (item, eq_name) for role, item, eq_name in items}
+
+    def named(*roles: str) -> Optional[str]:
+        for role in roles:
+            if role in by_role:
+                return by_role[role][1]
+        return None
+
+    hex_name = named("feed_product_hex", "exchanger")
+    reactor_name = named("combustion_reactor", "reactor")
+    cooler_name = named("product_cooler", "cooler")
+    compressor_name = named("compressor")
+    pump_name = named("pump")
+
+    reactor_item = (by_role.get("combustion_reactor") or by_role.get("reactor") or (None, None))[0]
+    cooler_item = (by_role.get("product_cooler") or by_role.get("cooler") or (None, None))[0]
+
     sentences: list[str] = []
-    # Track what material the previous sentence sent onward, for consecutive chaining.
-    current = feed
-    used: set[str] = set()
 
-    for index, (role, item, eq_name) in enumerate(items):
-        if role in used and role not in {"other", "exchanger"}:
-            continue
-        purpose = str(item.get("purpose") or "")
-        next_reactor = _next_equipment_name(
-            items, index, prefer_roles=("combustion_reactor", "reactor")
+    # 1) Feed prep / preheat
+    if hex_name and reactor_name:
+        sentences.append(
+            f"{feed.capitalize()} enters the {hex_name}, where it is heated by "
+            f"{product}, and then continues to the {reactor_name}."
         )
-        next_any = _next_equipment_name(items, index)
+    elif hex_name:
+        sentences.append(
+            f"{feed.capitalize()} enters the {hex_name}, where it is heated by "
+            f"{product}, and then continues downstream."
+        )
+    elif pump_name and reactor_name:
+        sentences.append(
+            f"{feed.capitalize()} is moved by the {pump_name} to the {reactor_name}."
+        )
+    elif reactor_name:
+        sentences.append(f"{feed.capitalize()} is supplied to the {reactor_name}.")
 
-        if role == "feed_product_hex":
-            dest = next_reactor or next_any or "the next unit"
+    # 2) Reaction (+ supporting air, once)
+    if reactor_name:
+        purpose = str((reactor_item or {}).get("purpose") or "")
+        products = _conversion_products(purpose, feed, reaction_products)
+        pronoun = _pronoun_for_equipment(reactor_name)
+        convert = _verb(reactor_name, "converts", "convert")
+        sentences.append(
+            f"There, {pronoun} {convert} the {feed} into {products}."
+        )
+        if uses_fuel and compressor_name:
             sentences.append(
-                f"{current.capitalize()} enters the {eq_name}, is heated by "
-                f"{product}, and then goes to the {dest}."
+                f"Air from the {compressor_name} is sent to the {reactor_name} "
+                f"so fuel can be burned to heat the reaction."
             )
-            current = f"the heated {feed}"
-            used.add(role)
-
-        elif role in {"combustion_reactor", "reactor"}:
-            products = _conversion_products(purpose, feed, reaction_products)
-            convert = _verb(eq_name, "converts", "convert")
-            # Consecutive link from the previous destination.
-            if current.lower().startswith("the heated") or feed in current.lower():
-                sentences.append(
-                    f"Once that {feed} is in the {eq_name}, the {eq_name} "
-                    f"{convert} it into {products}."
-                )
-            else:
-                sentences.append(
-                    f"{feed.capitalize()} enters the {eq_name}, and the {eq_name} "
-                    f"{convert} it into {products}."
-                )
-            # Supporting air path — only if this drawing has a compressor.
-            compressor = next(
-                (name for r, _it, name in items if r == "compressor"),
-                None,
-            )
-            if uses_fuel and compressor:
-                sentences.append(
-                    f"Air enters the {compressor} and is sent to the {eq_name} "
-                    f"so the fuel can be burned to heat the reaction."
-                )
-                used.add("compressor")
-            elif uses_fuel:
-                sentences.append(
-                    f"Fuel is burned in the {eq_name} to heat the reaction."
-                )
-            current = f"the hot {product}"
-            used.add(role)
-            used.add("combustion_reactor")
-            used.add("reactor")
-
-        elif role in {"product_cooler", "cooler"}:
-            # Continue from hot product leaving the reactor.
-            if "hot" in current.lower() or product in current.lower():
-                sentences.append(
-                    f"That hot {product} then enters the {eq_name}, is cooled, "
-                    f"and is then supplied onward."
-                )
-            else:
-                sentences.append(
-                    f"Hot {product} enters the {eq_name}, is cooled, "
-                    f"and is then supplied onward."
-                )
-            current = f"the cooled {product}"
-            used.add("product_cooler")
-            used.add("cooler")
-
-        elif role == "compressor":
-            if "compressor" in used:
-                continue
-            dest = next_reactor
-            if dest:
-                sentences.append(
-                    f"Air enters the {eq_name} and is sent onward to the {dest}."
-                )
-            else:
-                sentences.append(
-                    f"Air enters the {eq_name} and is sent onward into the process."
-                )
-            used.add(role)
-
-        elif role == "exchanger":
-            dest = next_any or "the next unit"
-            other = product if feed in current.lower() else feed
+        elif uses_fuel:
             sentences.append(
-                f"{current.capitalize()} enters the {eq_name}, exchanges heat with "
-                f"{other}, and then goes to the {dest}."
+                f"Fuel is burned in the {reactor_name} to heat the reaction."
             )
-            current = f"the heated {feed}" if feed in current.lower() else current
-            used.add(role)
 
-        elif role == "pump":
-            dest = next_any or "the next unit"
-            move = _verb(eq_name, "moves", "move")
-            sentences.append(
-                f"{current.capitalize()} enters the {eq_name}, which {move} it "
-                f"onward to the {dest}."
-            )
-            used.add(role)
-
-        elif role == "electrical_reactor":
-            sentences.append(
-                f"When combustion heat is not available, {feed} can be heated in "
-                f"the {eq_name}."
-            )
-            used.add(role)
-
+    # 3) Cooling with utility, then clear destination
+    if cooler_name:
+        utility = _cooler_utility(cooler_item or {}, ctx)
+        if reactor_name:
+            lead = f"The hot {product} then enters the {cooler_name}"
         else:
-            dest = next_any
-            if dest:
-                sentences.append(
-                    f"{current.capitalize()} passes through the {eq_name} and "
-                    f"then goes to the {dest}."
-                )
-            else:
-                sentences.append(
-                    f"{current.capitalize()} passes through the {eq_name}."
-                )
-            used.add(role)
+            lead = f"Hot {product} enters the {cooler_name}"
+        sentences.append(
+            f"{lead}, is cooled against {utility}, and leaves {ending}."
+        )
+    elif product:
+        sentences.append(f"The {product} finally leaves {ending}.")
 
     cleaned: list[str] = []
     for raw in sentences:
@@ -862,6 +903,24 @@ def compose_engineer_process_summary(
     if product_mat and not _is_generic_material(product_mat):
         ctx["product"] = _plain_material(product_mat)
 
+    dest = destination_from_product(product, "")
+    dest_ok = (
+        bool(dest)
+        and not _is_generic_material(dest)
+        and not re.search(r"\bstream\s+\d+", dest, flags=re.I)
+    )
+    if dest_ok:
+        ctx["destination"] = _plain_material(dest)
+    elif system_name:
+        # Fallback hand-off when HMB has no consumer label.
+        ctx["destination"] = f"downstream of the {system_name}"
+
+    streams_by_id = {
+        str(s.get("stream_id")): s
+        for s in (joined.get("streams") or [])
+        if s.get("stream_id") is not None
+    }
+
     major_rows: list[dict[str, Any]] = []
     blocks: list[dict[str, Any]] = []
     for tag in majors:
@@ -875,12 +934,15 @@ def compose_engineer_process_summary(
             or eq_row.get("type")
             or eq_row.get("kind")
         )
+        in_mats, out_mats = _materials_for_equipment(eq_row, streams_by_id)
         major_rows.append(
             {
                 "tag": tag,
                 "name": name if isinstance(name, str) else None,
                 "kind": kind if isinstance(kind, str) else None,
                 "purpose": (purpose_row.get("purpose") or "").strip(),
+                "in_mats": in_mats,
+                "out_mats": out_mats,
             }
         )
         blocks.append(
