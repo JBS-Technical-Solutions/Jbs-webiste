@@ -505,17 +505,6 @@ def _area_purpose_theme(*, blob: str, area_label: str) -> str:
     return "moves the process stream through linked drawings in sequence and delivers the area product onward"
 
 
-def _format_stream_list(streams: list[str]) -> str:
-    if not streams:
-        return "the connecting process stream"
-    if len(streams) == 1:
-        return f"stream {streams[0]}"
-    if len(streams) == 2:
-        return f"streams {streams[0]} and {streams[1]}"
-    head = ", ".join(streams[:-1])
-    return f"streams {head}, and {streams[-1]}"
-
-
 def _combine_area_from_pfd_summaries(
     *,
     area_label: str,
@@ -523,8 +512,9 @@ def _combine_area_from_pfd_summaries(
 ) -> str:
     """Build Area Purpose from section purposes + outlet→inlet stream continuity.
 
-    Rule: the outlet stream(s) leaving one PFD that also appear as inlet stream(s)
-    on the next PFD are the handoff — those links drive the area narrative order.
+    Rule: shared outlet→inlet streams between successive PFDs drive the narrative
+    order. The bridge wording names the handoff in plain language only — never
+    print stream diamond numbers in the Area Purpose text.
     """
     blocks = [
         b
@@ -562,15 +552,10 @@ def _combine_area_from_pfd_summaries(
             _stream_set(block.get("inlet_streams")),
             _stream_set(block.get("outlet_streams")),
         )
-        # Keep the bridge readable — prefer the primary handoff stream.
-        handoff = handoff[:1]
         if handoff:
-            stream_txt = _format_stream_list(handoff)
-            stream_txt = stream_txt[0].upper() + stream_txt[1:]
-            verb = "feeds" if len(handoff) == 1 else "feed"
             parts.append(
-                f"{stream_txt} leaving the previous section then {verb} the "
-                f"next, where {clause}."
+                "The process stream leaving the previous section then feeds "
+                f"the next, where {clause}."
             )
         else:
             parts.append(f"Within the same area, the train continues as {clause}.")
