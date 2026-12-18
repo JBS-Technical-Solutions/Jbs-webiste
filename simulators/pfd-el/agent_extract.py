@@ -93,6 +93,8 @@ extract/pages/<page_key>/pfd_equipment.json
 Rules:
 - Record equipment from the printed legend and symbols: tag, name, and stream diamonds on lines that touch that equipment.
 - inlet_streams and outlet_streams are the numbers inside stream diamonds on the connected lines. duty_inlet_streams and duty_outlet_streams are the same pairs, index by index, when you can see the direction.
+- Stream diamonds matter for EVERY page type (reactors, exchangers, AND solids / conveyors / hoppers / feeders). Zoom in on each nozzle line and read the diamond number when it is printed.
+- Capacity, duty, operating T/P, and design T/P in Excel are filled ONLY from these stream links + HMB. Empty inlet/outlet lists leave those design columns blank — so read every visible diamond you can.
 - A stream id is the diamond number, never the equipment tag. M-103 is not stream 103.
 - If you cannot read a diamond, leave that list empty. Do not invent tags, names, or numbers.
 - A page that is only an HMB table has an empty equipment list.
