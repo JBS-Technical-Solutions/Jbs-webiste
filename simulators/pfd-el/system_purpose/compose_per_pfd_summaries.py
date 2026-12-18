@@ -234,6 +234,7 @@ def compose_per_pfd_process_summaries(
             joined=sub_joined,
             roles=sub_roles,
             system_name=label,
+            preferred_tag_order=tags,
         )
         summary = (narrative.get("process_summary") or "").strip()
         if not summary:
