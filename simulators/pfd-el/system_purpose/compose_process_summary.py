@@ -22,7 +22,7 @@ from fill_sentence_templates import (
 )
 
 # Main-path equipment count for a descriptive Process Summary.
-_MAX_MAJOR_IN_SUMMARY = 12
+_MAX_MAJOR_IN_SUMMARY = 14
 
 # True utilities / instruments — never narrate these.
 _TRUE_MINOR_TOKENS = (
@@ -617,58 +617,80 @@ def _drawing_material_context(
 
 
 def _classify_equipment(name: Optional[str], kind: Optional[str]) -> str:
-    """Bucket equipment for sequencing — classic train + solids-handling path."""
-    blob = f"{name or ''} {kind or ''}".lower()
+    """Bucket equipment for sequencing — classic train + solids-handling path.
+
+    Prefer the printed equipment *name* over catalog kind — kind is often wrong
+    (e.g. cooler tagged as reactor, cyclone tagged under combustor family).
+    """
+    name_l = (name or "").lower()
+    kind_l = (kind or "").lower()
+    blob = f"{name_l} {kind_l}".strip()
     if any(k in blob for k in ("startup", "start-up", "spare", "alternate", "standby")):
         return "skip"
-    if any(k in blob for k in ("feed product", "feed-product", "feed/product")):
+    if any(k in name_l for k in ("feed product", "feed-product", "feed/product")):
         return "feed_product_hex"
-    # Compressors / blowers first — names like "combustor air compressor" must not
-    # be treated as the combustor itself.
-    if ("compressor" in blob or "blower" in blob or "fan" in blob) and "filter" not in blob:
-        return "compressor"
-    if "cooler" in blob and "reactor" not in blob:
-        return "cooler" if "product cooler" not in blob else "product_cooler"
-    if "product cooler" in blob:
-        return "product_cooler"
-    if re.search(r"\bchar\s+combustor\b", blob) or (
-        re.search(r"\bcombustor\b", blob) and "cyclone" not in blob and "air" not in blob
-    ):
-        return "combustion_reactor"
-    if "combustion" in blob and "reactor" in blob:
-        return "combustion_reactor"
-    if "reactor" in blob and "electrical" not in blob and "cooler" not in blob:
-        return "reactor"
-    if "electrical" in blob and "reactor" in blob:
-        return "electrical_reactor"
-    if "preheater" in blob or "exchanger" in blob or "heater" in blob or "boiler" in blob or "superheater" in blob:
-        return "exchanger"
-    if "pump" in blob:
-        return "pump"
-    # Solids / feed-handling train (more specific tokens before broader ones).
-    if "truck dump" in blob or "dump with scale" in blob:
-        return "receiver"
-    if "screener" in blob or ("screen" in blob and "conveyor" in blob):
-        return "screener"
-    if "magnetic" in blob or "pulley" in blob:
-        return "magnet"
-    if "stacker" in blob:
-        return "stacker"
-    if "loader" in blob:
-        return "loader"
-    # "hopper feeder" / "feed screw" are conveyors, not storage hoppers.
-    if "conveyor" in blob or "feeder" in blob or "screw" in blob:
-        return "conveyor"
-    if "hopper" in blob or "bin" in blob or "surge" in blob:
-        return "hopper"
-    if re.search(r"\bdryer\b", blob):
-        return "dryer"
-    if "hammermill" in blob or re.search(r"\bmill\b", blob):
-        return "mill"
-    if "cyclone" in blob:
+
+    # Name-first specialty checks (before kind can mislead).
+    if "cyclone" in name_l:
         return "cyclone"
-    if "stripper" in blob:
+    # Cooler before exchanger — names like "product cooler heat exchanger".
+    if "cooler" in name_l:
+        return "product_cooler" if "product cooler" in name_l else "cooler"
+    if any(
+        k in name_l
+        for k in ("preheater", "exchanger", "superheater", "boiler", "heat recovery")
+    ) or ("heater" in name_l and "stripper" not in name_l):
+        return "exchanger"
+    if "stripper" in name_l:
         return "stripper"
+    if ("compressor" in name_l or "blower" in name_l or "fan" in name_l) and "filter" not in name_l:
+        return "compressor"
+    if "filter" in name_l:
+        return "skip"
+    if re.search(r"\bchar\s+combustor\b", name_l):
+        return "combustion_reactor"
+    if re.search(r"\bcombustor\b", name_l) and "air" not in name_l:
+        return "combustion_reactor"
+    if "combustion" in name_l and "reactor" in name_l:
+        return "combustion_reactor"
+    if "electrical" in name_l and "reactor" in name_l:
+        return "electrical_reactor"
+    if "reactor" in name_l:
+        return "reactor"
+    if "heater" in name_l:
+        return "exchanger"
+    if "pump" in name_l:
+        return "pump"
+    if "truck dump" in name_l or "dump with scale" in name_l:
+        return "receiver"
+    if "screener" in name_l or ("screen" in name_l and "conveyor" in name_l):
+        return "screener"
+    if "magnetic" in name_l or "pulley" in name_l:
+        return "magnet"
+    if "stacker" in name_l:
+        return "stacker"
+    if "loader" in name_l:
+        return "loader"
+    if "conveyor" in name_l or "feeder" in name_l or "screw" in name_l:
+        return "conveyor"
+    if "hopper" in name_l or "bin" in name_l or "surge" in name_l:
+        return "hopper"
+    if re.search(r"\bdryer\b", name_l):
+        return "dryer"
+    if "hammermill" in name_l or re.search(r"\bmill\b", name_l):
+        return "mill"
+
+    # Kind fallback when the name is sparse.
+    if ("compressor" in kind_l or "blower" in kind_l) and "filter" not in blob:
+        return "compressor"
+    if "cooler" in kind_l:
+        return "cooler"
+    if "reactor" in kind_l:
+        return "reactor"
+    if any(k in kind_l for k in ("exchanger", "heater", "boiler")):
+        return "exchanger"
+    if "pump" in kind_l:
+        return "pump"
     return "other"
 
 
@@ -920,20 +942,26 @@ def _mv(feed: str, singular: str, plural: str) -> str:
     return plural if _is_plural_material(feed) else singular
 
 
-def _solids_sentence(
+def _sequence_sentence(
     *,
     role: str,
     eq_name: str,
     feed: str,
+    product: str,
+    reaction_products: str,
     current: str,
     next_name: Optional[str],
     purpose: str,
     ending: str,
+    ctx: dict[str, str],
+    item: dict[str, Any],
+    hopper_index: int = 0,
 ) -> tuple[str, str]:
-    """One consecutive solids/feed-handling sentence + updated current material label."""
+    """One consecutive Page-1-style sentence: enter → what happens → where it goes."""
     action = _action_from_purpose(purpose, eq_name)
     dest = f" to the {next_name}" if next_name else f" and leaves {ending}"
     mat = current if current.lower().startswith(("the ", "that ")) else current
+    mat_plain = re.sub(r"^(the|that)\s+", "", mat, flags=re.I).strip() or feed
 
     if role == "receiver":
         if action:
@@ -956,17 +984,34 @@ def _solids_sentence(
                 f"which {action}",
                 feed,
             )
-        if next_name:
-            return (
+        # Vary hopper wording so multi-hopper pages are not repetitive.
+        variants = [
+            (
                 f"The {feed} {_mv(feed, 'collects', 'collect')} in the {eq_name}, "
-                f"which holds inventory for controlled feed to the {next_name}",
-                feed,
-            )
-        return (
-            f"The {feed} {_mv(feed, 'collects', 'collect')} in the {eq_name} before "
-            f"leaving {ending}",
-            feed,
-        )
+                f"which holds inventory for controlled feed to the {next_name}"
+                if next_name
+                else f"The {feed} {_mv(feed, 'collects', 'collect')} in the {eq_name} "
+                f"before leaving {ending}"
+            ),
+            (
+                f"From the {eq_name}, the {feed} {_mv(feed, 'is', 'are')} staged and "
+                f"then sent to the {next_name}"
+                if next_name
+                else f"The {eq_name} stages the {feed} before leaving {ending}"
+            ),
+            (
+                f"The {eq_name} provides surge capacity for the {feed} before they "
+                f"move on to the {next_name}"
+                if next_name and _is_plural_material(feed)
+                else (
+                    f"The {eq_name} provides surge capacity for the {feed} before it "
+                    f"moves on to the {next_name}"
+                    if next_name
+                    else f"The {eq_name} provides surge capacity before leaving {ending}"
+                )
+            ),
+        ]
+        return (variants[hopper_index % len(variants)], feed)
 
     if role == "screener":
         if action:
@@ -1075,30 +1120,194 @@ def _solids_sentence(
         )
 
     if role == "cyclone":
-        if next_name:
-            return (
-                f"Gas and solids separate in the {eq_name}; the solids continue to "
-                f"the {next_name}",
-                feed,
+        low = eq_name.lower()
+        solids_out = "char and catalyst" if "combustor" in low or "char" in low else feed
+        if "primary" in low:
+            clause = (
+                f"Gas and solids separate in the {eq_name}; the captured solids "
+                f"continue to the {next_name}"
+                if next_name
+                else f"Gas and solids separate in the {eq_name} before leaving {ending}"
             )
-        return (
-            f"Gas and solids separate in the {eq_name} before the stream leaves "
-            f"{ending}",
-            feed,
-        )
+        elif "secondary" in low:
+            clause = (
+                f"The {eq_name} recovers remaining fines from the gas, and the "
+                f"solids continue to the {next_name}"
+                if next_name
+                else f"The {eq_name} recovers remaining fines from the gas before "
+                f"leaving {ending}"
+            )
+        else:
+            clause = (
+                f"Gas and solids separate in the {eq_name}; the solids continue to "
+                f"the {next_name}"
+                if next_name
+                else f"Gas and solids separate in the {eq_name} before leaving {ending}"
+            )
+        return (clause, solids_out)
 
     if role == "stripper":
         if action:
             return (f"In the {eq_name}, which {action}", feed)
         if next_name:
             return (
-                f"In the {eq_name}, residual material is stripped from the solids "
-                f"before they continue to the {next_name}",
+                f"In the {eq_name}, residual hydrocarbons are stripped from the "
+                f"solids before they continue to the {next_name}",
                 feed,
             )
         return (
-            f"In the {eq_name}, residual material is stripped from the solids "
+            f"In the {eq_name}, residual hydrocarbons are stripped from the solids "
             f"before leaving {ending}",
+            feed,
+        )
+
+    if role in {"feed_product_hex", "exchanger"}:
+        if "air" in eq_name.lower():
+            heat_source = product if product not in {"feed", "product"} else "hot process gas"
+            if next_name:
+                return (
+                    f"Air enters the {eq_name}, where it is heated by {heat_source}, "
+                    f"and the heated air then goes to the {next_name}",
+                    "heated air",
+                )
+            return (
+                f"Air enters the {eq_name}, where it is heated by {heat_source} "
+                f"before continuing downstream",
+                "heated air",
+            )
+        if "gas" in eq_name.lower() and "flue" not in eq_name.lower():
+            if next_name:
+                return (
+                    f"Process gas enters the {eq_name}, is heated, and then goes to "
+                    f"the {next_name}",
+                    "heated process gas",
+                )
+            return (
+                f"Process gas enters the {eq_name} and is heated before continuing "
+                f"downstream",
+                "heated process gas",
+            )
+        if "flue" in eq_name.lower() or "heat recovery" in eq_name.lower():
+            if next_name:
+                return (
+                    f"Hot flue gas enters the {eq_name}, where useful heat is "
+                    f"recovered, and then continues to the {next_name}",
+                    "flue gas",
+                )
+            return (
+                f"Hot flue gas enters the {eq_name}, where useful heat is recovered "
+                f"before leaving {ending}",
+                "flue gas",
+            )
+        if "steam" in eq_name.lower() or "boiler" in eq_name.lower() or "superheater" in eq_name.lower():
+            if next_name:
+                return (
+                    f"Steam is generated or conditioned in the {eq_name} and then "
+                    f"sent to the {next_name}",
+                    "steam",
+                )
+            return (
+                f"Steam is generated or conditioned in the {eq_name} before leaving "
+                f"{ending}",
+                "steam",
+            )
+        if next_name:
+            return (
+                f"{mat_plain.capitalize()} {_mv(mat_plain, 'enters', 'enter')} the "
+                f"{eq_name}. Inside the {eq_name}, the cold {feed} "
+                f"{_mv(feed, 'is', 'are')} heated by hot {product}, and the heated "
+                f"{feed} then {_mv(feed, 'goes', 'go')} to the {next_name}",
+                f"heated {feed}",
+            )
+        return (
+            f"{mat_plain.capitalize()} {_mv(mat_plain, 'enters', 'enter')} the "
+            f"{eq_name}, where {_mv(feed, 'it is', 'they are')} heated by {product} "
+            f"before continuing downstream",
+            f"heated {feed}",
+        )
+
+    if role in {"combustion_reactor", "reactor"}:
+        products = _conversion_products(purpose, feed, reaction_products)
+        convert = _verb(eq_name, "converts", "convert")
+        pronoun = _pronoun_for_equipment(eq_name)
+        obj = "them" if _is_plural_material(feed) else "it"
+        low = eq_name.lower()
+        # Char combustor only — not every "combustion reactor" (e.g. ammonia PFD-2).
+        if re.search(r"\bchar\s+combustor\b", low) or (
+            re.search(r"\bcombustor\b", low) and "reactor" not in low
+        ):
+            sentence = (
+                f"Char and catalyst enter the {eq_name}, where remaining carbon is "
+                f"burned to regenerate the catalyst"
+            )
+            if next_name:
+                sentence += f", and the hot flue gas then goes to the {next_name}"
+            return (sentence, "hot flue gas")
+        sentence = (
+            f"{feed.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
+            f"where {pronoun} {convert} {obj} into {products}"
+        )
+        if next_name:
+            sentence += f", and the {product} then continues to the {next_name}"
+        return (sentence, f"hot {product}")
+
+    if role in {"product_cooler", "cooler"}:
+        utility = _cooler_utility(item, ctx)
+        stream = product if product not in {"feed", "product"} else mat_plain
+        if "catalyst" in eq_name.lower():
+            stream = "catalyst"
+        elif "fines" in eq_name.lower():
+            stream = "fines-laden gas" if "gas" in (mat_plain or "").lower() else "fines stream"
+        if next_name:
+            return (
+                f"The hot {stream} then enters the {eq_name}, where it is cooled "
+                f"against {utility}, and continues to the {next_name}",
+                f"cooled {stream}",
+            )
+        return (
+            f"The hot {stream} then enters the {eq_name}. In the {eq_name} it is "
+            f"cooled against {utility}, and the cooled {stream} leaves {ending}",
+            f"cooled {stream}",
+        )
+
+    if role == "compressor":
+        gas = "air"
+        low_name = eq_name.lower()
+        if "flue" in low_name:
+            gas = "flue gas"
+        elif "recycle" in low_name or "fluidiz" in low_name:
+            gas = "recycle gas"
+        if next_name:
+            return (
+                f"{gas.capitalize()} enters the {eq_name}, is compressed, and is "
+                f"sent to the {next_name}",
+                gas,
+            )
+        return (
+            f"{gas.capitalize()} enters the {eq_name}, is compressed, and is sent "
+            f"into the process",
+            gas,
+        )
+
+    if role == "pump":
+        if next_name:
+            return (
+                f"{mat_plain.capitalize()} {_mv(mat_plain, 'enters', 'enter')} the "
+                f"{eq_name}, which moves {_mv(mat_plain, 'it', 'them')} onward to "
+                f"the {next_name}",
+                mat_plain,
+            )
+        return (
+            f"{mat_plain.capitalize()} {_mv(mat_plain, 'enters', 'enter')} the "
+            f"{eq_name}, which moves {_mv(mat_plain, 'it', 'them')} through the "
+            f"system",
+            mat_plain,
+        )
+
+    if role == "electrical_reactor":
+        return (
+            f"When combustion heat is not available, the {eq_name} can heat the "
+            f"{feed} electrically so the train can still be started safely",
             feed,
         )
 
@@ -1107,12 +1316,14 @@ def _solids_sentence(
         return (f"At the {eq_name}, which {action}", feed)
     if next_name:
         return (
-            f"{mat.capitalize()} pass through the {eq_name} and then continue to "
-            f"the {next_name}",
+            f"{mat.capitalize()} {_mv(mat_plain, 'passes', 'pass')} through the "
+            f"{eq_name} and then {_mv(mat_plain, 'continues', 'continue')} to the "
+            f"{next_name}",
             feed,
         )
     return (
-        f"{mat.capitalize()} pass through the {eq_name} before leaving {ending}",
+        f"{mat.capitalize()} {_mv(mat_plain, 'passes', 'pass')} through the "
+        f"{eq_name} before leaving {ending}",
         feed,
     )
 
@@ -1122,11 +1333,14 @@ def _build_layman_paragraph(
     majors: list[dict[str, Any]],
     ctx: dict[str, str],
 ) -> str:
-    """Descriptive consecutive story: material enters equipment, what happens, where it goes."""
+    """Descriptive consecutive story: material enters equipment, what happens, where it goes.
+
+    Default is Page-1 style: walk every selected unit in drawing order. Only very
+    small classic HEX→reactor→cooler pages (e.g. PFD-2) use the compressed train.
+    """
     feed = _plain_material(ctx.get("feed") or "feed")
     product = _plain_material(ctx.get("product") or "product")
     reaction_products = (ctx.get("reaction_products") or product).strip()
-    uses_fuel = bool(ctx.get("uses_fuel_combustion"))
     ending = _end_destination(ctx, product)
 
     raw_items: list[tuple[str, dict[str, Any], str]] = []
@@ -1139,16 +1353,31 @@ def _build_layman_paragraph(
 
     classic = _order_main_path(raw_items)
     solids_like = sum(1 for role, _, _ in raw_items if role in _SOLIDS_PATH_ROLES)
-    # Classic HEX→reactor train when enough majors; otherwise narrate full page sequence.
-    if len(classic) >= 2 and solids_like < 3:
-        items = classic
-        solids_mode = False
+    # Default: full Page-1-style sequence. Keep the compact PFD-2 narrative only for
+    # classic ammonia / reformate trains.
+    classic_ammonia = (
+        feed == "ammonia"
+        and len(classic) >= 2
+        and solids_like == 0
+        and any(role in {"feed_product_hex", "exchanger"} for role, _, _ in classic)
+        and any(role in {"combustion_reactor", "reactor"} for role, _, _ in classic)
+    )
+    # Compact PFD-2 order: HEX → reactor → cooler (compressor woven into reactor heat).
+    if classic_ammonia:
+        items = [
+            row
+            for row in classic
+            if row[0] != "compressor"
+        ]
+        compressor_name = next(
+            (name for role, _item, name in classic if role == "compressor"),
+            None,
+        )
     else:
         items = raw_items
-        solids_mode = solids_like >= 2 or not classic
+        compressor_name = None
 
     if not items:
-        # Last resort: still name whatever equipment labels we were given.
         named = [
             _display_equipment_name(m.get("name"), m.get("kind"))
             for m in majors
@@ -1165,179 +1394,56 @@ def _build_layman_paragraph(
             f"sequence on this drawing."
         )
 
-    reactor_name = next(
-        (name for role, _item, name in items if role in {"combustion_reactor", "reactor"}),
-        None,
-    )
-    compressor_name = next(
-        (name for role, _item, name in items if role == "compressor"),
-        None,
-    )
-
     sentences: list[str] = []
     current = feed
-    used_compressor = False
+    hopper_index = 0
+    seen_compressors: set[str] = set()
 
     for index, (role, item, eq_name) in enumerate(items):
         purpose = str(item.get("purpose") or "")
         next_name = items[index + 1][2] if index + 1 < len(items) else None
-        if role == "compressor" and used_compressor:
+        # Avoid repeating the same compressor if already narrated.
+        if role == "compressor" and eq_name in seen_compressors:
             continue
 
-        # Solids / feed-handling narrative (Page 1 style).
-        if solids_mode and role in _SOLIDS_PATH_ROLES:
-            sentence, current = _solids_sentence(
-                role=role,
-                eq_name=eq_name,
-                feed=feed,
-                current=current,
-                next_name=next_name,
-                purpose=purpose,
-                ending=ending,
+        # For classic ammonia pages, send reactor outlet to the cooler (not compressor).
+        if classic_ammonia and role in {"combustion_reactor", "reactor"}:
+            next_name = next(
+                (name for r, _i, name in items[index + 1 :] if r in {"product_cooler", "cooler"}),
+                next_name,
             )
-            sentences.append(sentence)
-            continue
 
-        if role in {"feed_product_hex", "exchanger"}:
-            dest = reactor_name or next_name
-            # Air / gas heaters: narrate the utility side, not solids feed.
-            if "air" in eq_name.lower() or "gas" in eq_name.lower():
-                gas = "air" if "air" in eq_name.lower() else "gas"
-                heat_source = product if product not in {"feed", "product"} else "hot process gas"
-                if dest:
-                    sentences.append(
-                        f"{gas.capitalize()} enters the {eq_name}, where it is heated "
-                        f"by {heat_source}, and the heated {gas} then goes to the {dest}."
-                    )
-                else:
-                    sentences.append(
-                        f"{gas.capitalize()} enters the {eq_name}, where it is heated "
-                        f"by {heat_source} before continuing downstream."
-                    )
-                current = f"the heated {gas}"
-            elif dest:
-                sentences.append(
-                    f"{current.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}. "
-                    f"Inside the {eq_name}, the cold {feed} "
-                    f"{_mv(feed, 'is', 'are')} heated by hot {product}, "
-                    f"and the heated {feed} then "
-                    f"{_mv(feed, 'goes', 'go')} to the {dest}."
-                )
-                current = f"the heated {feed}"
-            else:
-                sentences.append(
-                    f"{current.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
-                    f"where {_mv(feed, 'it is', 'they are')} heated "
-                    f"by {product} before continuing downstream."
-                )
-                current = f"the heated {feed}"
-
-        elif role in {"combustion_reactor", "reactor"}:
-            products = _conversion_products(purpose, feed, reaction_products)
-            convert = _verb(eq_name, "converts", "convert")
-            pronoun = _pronoun_for_equipment(eq_name)
-            obj = "them" if _is_plural_material(feed) else "it"
-            # If the previous sentence was about air/gas, re-introduce the process feed.
-            lead = current.lower()
-            if "air" in lead or "gas" in lead:
-                sentences.append(
-                    f"{feed.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
-                    f"where {pronoun} {convert} {obj} into {products}."
-                )
-            else:
-                sentences.append(
-                    f"Once that {feed} {_mv(feed, 'reaches', 'reach')} the {eq_name}, "
-                    f"{pronoun} {convert} {obj} into {products}."
-                )
-            if uses_fuel and compressor_name:
-                sentences.append(
-                    f"To provide the heat, fuel is burned in the {eq_name} with air "
-                    f"that enters through the {compressor_name} and is sent to the "
-                    f"{eq_name}."
-                )
-                used_compressor = True
-            elif uses_fuel:
-                sentences.append(
-                    f"Fuel is burned in the {eq_name} to supply the heat needed "
-                    f"for this conversion."
-                )
-            current = f"the hot {product}"
-
-        elif role in {"product_cooler", "cooler"}:
-            utility = _cooler_utility(item, ctx)
+        sentence, current = _sequence_sentence(
+            role=role,
+            eq_name=eq_name,
+            feed=feed,
+            product=product,
+            reaction_products=reaction_products,
+            current=current,
+            next_name=next_name,
+            purpose=purpose,
+            ending=ending,
+            ctx=ctx,
+            item=item,
+            hopper_index=hopper_index,
+        )
+        if role == "hopper":
+            hopper_index += 1
+        if role == "compressor":
+            seen_compressors.add(eq_name)
+        sentences.append(sentence)
+        if (
+            classic_ammonia
+            and role in {"combustion_reactor", "reactor"}
+            and compressor_name
+        ):
             sentences.append(
-                f"That hot {product} then enters the {eq_name}. "
-                f"In the {eq_name} it is cooled against {utility}, and the cooled "
-                f"{product} leaves {ending}."
+                f"To provide the heat, fuel is burned in the {eq_name} with air "
+                f"that enters through the {compressor_name} and is sent to the "
+                f"{eq_name}"
             )
-            current = f"the cooled {product}"
+            seen_compressors.add(compressor_name)
 
-        elif role == "compressor":
-            dest = reactor_name or next_name
-            # Prefer named gas from equipment wording (flue gas blower, air compressor).
-            gas = "air"
-            low_name = eq_name.lower()
-            if "flue" in low_name:
-                gas = "flue gas"
-            elif "recycle" in low_name or "fluidiz" in low_name:
-                gas = "recycle gas"
-            if dest:
-                sentences.append(
-                    f"{gas.capitalize()} enters the {eq_name}, is compressed, and is "
-                    f"sent to the {dest} for the process."
-                )
-            else:
-                sentences.append(
-                    f"{gas.capitalize()} enters the {eq_name}, is compressed, and is "
-                    f"sent into the process."
-                )
-            used_compressor = True
-
-        elif role == "pump":
-            dest = next_name or reactor_name
-            if dest:
-                sentences.append(
-                    f"{current.capitalize()} enters the {eq_name}, which moves it "
-                    f"onward to the {dest}."
-                )
-            else:
-                sentences.append(
-                    f"{current.capitalize()} enters the {eq_name}, which moves it "
-                    f"through the system."
-                )
-
-        elif role == "electrical_reactor":
-            sentences.append(
-                f"When combustion heat is not available, the {eq_name} can heat "
-                f"the {feed} electrically so the train can still be started safely."
-            )
-
-        elif role in _SOLIDS_PATH_ROLES:
-            sentence, current = _solids_sentence(
-                role=role,
-                eq_name=eq_name,
-                feed=feed,
-                current=current,
-                next_name=next_name,
-                purpose=purpose,
-                ending=ending,
-            )
-            sentences.append(sentence)
-
-        else:
-            dest = next_name
-            if dest:
-                sentences.append(
-                    f"{current.capitalize()} passes through the {eq_name} and then "
-                    f"continues to the {dest}."
-                )
-            else:
-                sentences.append(
-                    f"{current.capitalize()} passes through the {eq_name} before "
-                    f"leaving {ending}."
-                )
-
-    # Ensure a clear ending if the cooler / last solids step did not already close.
     joined_text = " ".join(sentences)
     has_cooler = any(role in {"product_cooler", "cooler"} for role, _i, _n in items)
     if (
@@ -1554,11 +1660,11 @@ def _major_tags(
                 break
         return selected
 
-    # Prefer classic majors when present; otherwise narrate the solids/process path.
-    # Always keep sheet / flow order so the summary follows the real sequence.
-    selected = _select(allow_process_path=False)
+    # Include classic majors and process-path units (cyclones, hoppers, dryers…)
+    # so every page can get a Page-1-style full sequence. Always keep drawing order.
+    selected = _select(allow_process_path=True)
     if len(selected) < 2:
-        selected = _select(allow_process_path=True)
+        selected = _select(allow_process_path=False)
     return selected
 
 
