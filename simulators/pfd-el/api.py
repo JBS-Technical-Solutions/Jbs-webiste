@@ -94,14 +94,38 @@ def _preview_from_work(work: Path) -> tuple[list[dict], dict]:
     return rows_to_preview_dicts(preview_rows), kg_stats
 
 
+def _extractor_mode() -> str:
+    """Which reader fills ``pfd_equipment.json`` after ``run_auto``.
+
+    Switch (no code change needed later):
+      PFD_EL_EXTRACTOR=ocr     → OCR only (legend + spatial diamond linking)
+      PFD_EL_EXTRACTOR=agent   → Cursor agent (default)
+
+    Alias: ``PFD_EL_OCR_ONLY=1`` forces OCR (same as extractor=ocr).
+    """
+    import os
+
+    raw = (os.environ.get("PFD_EL_EXTRACTOR") or "").strip().lower()
+    if raw in {"ocr", "agent"}:
+        return raw
+    ocr_only = (os.environ.get("PFD_EL_OCR_ONLY") or "").strip().lower()
+    if ocr_only in {"1", "true", "yes", "on"}:
+        return "ocr"
+    return "agent"
+
+
 @app.get("/health")
 async def health() -> dict:
     import os
 
+    mode = _extractor_mode()
     return {
         "ok": True,
         "service": "pfd-el",
-        "agent": bool((os.environ.get("CURSOR_API_KEY") or "").strip()),
+        "extractor": mode,
+        "agent": mode == "agent"
+        and bool((os.environ.get("CURSOR_API_KEY") or "").strip()),
+        "ocr_only": mode == "ocr",
     }
 
 
@@ -210,8 +234,6 @@ async def _generate_impl(
     job_name: str,
     job_id: str,
 ) -> dict:
-    from agent_extract import agent_lock, fill_equipment_json
-
     run_auto = SKILL_SCRIPTS / "run_auto.py"
     build_kg = SKILL_SCRIPTS / "build_kg.py"
     build = SKILL_SCRIPTS / "build_equipment_list.py"
@@ -233,9 +255,15 @@ async def _generate_impl(
     if out_xlsx.exists():
         out_xlsx.unlink()
 
-    _phase(job_id, "Rendering the PDF and reading the HMB tables.")
-    # Extract only. No Excel here — the agent must not be the thing that fills cells,
-    # and this step does not write the workbook either.
+    extractor = _extractor_mode()
+    _phase(
+        job_id,
+        "Rendering the PDF and reading tables with OCR."
+        if extractor == "ocr"
+        else "Rendering the PDF and reading the HMB tables.",
+    )
+    # Extract only. No Excel here — neither OCR nor the agent fills workbook cells;
+    # build_equipment_list.py writes the Excel after JSON is ready.
     cmd = [
         sys.executable,
         str(run_auto),
@@ -265,26 +293,40 @@ async def _generate_impl(
             detail=(log[-2500:] if log else "PFD extract failed"),
         )
 
-    def _waiting() -> None:
-        _phase(job_id, "Waiting for the Cursor agent. Another drawing is being read.")
+    if extractor == "ocr":
+        # run_auto already wrote legend + spatial-OCR stream diamonds into
+        # extract/pages/*/pfd_equipment.json. Skip Cursor agent entirely.
+        _phase(
+            job_id,
+            "OCR-only mode: using legend and stream-diamond OCR (Cursor agent off).",
+        )
+        log = (log + "\nextractor=ocr (Cursor agent skipped)").strip()
+    else:
+        from agent_extract import agent_lock, fill_equipment_json
 
-    _phase(
-        job_id,
-        "Cursor agent is reading tags and stream diamonds on your current plan.",
-    )
-    try:
-        async with agent_lock(WORK_ROOT, _waiting):
+        def _waiting() -> None:
             _phase(
                 job_id,
-                "Cursor agent is reading tags and stream diamonds on your current plan.",
+                "Waiting for the Cursor agent. Another drawing is being read.",
             )
-            agent_text = await fill_equipment_json(work)
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-    log = (log + "\n" + (agent_text or "")).strip()
 
-    # After the agent writes stream diamonds, merge even-page HMB numbers into
-    # the odd-page PFD extract again so Cap/Duty/Op/Design columns can fill.
+        _phase(
+            job_id,
+            "Cursor agent is reading tags and stream diamonds on your current plan.",
+        )
+        try:
+            async with agent_lock(WORK_ROOT, _waiting):
+                _phase(
+                    job_id,
+                    "Cursor agent is reading tags and stream diamonds on your current plan.",
+                )
+                agent_text = await fill_equipment_json(work)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        log = (log + "\n" + (agent_text or "")).strip()
+
+    # Merge even-page HMB numbers into the odd-page PFD extract again so
+    # Cap/Duty/Op/Design columns can fill (after OCR and/or agent diamonds).
     _phase(job_id, "Attaching companion HMB tables to each PFD page.")
     try:
         sys.path.insert(0, str(SKILL_SCRIPTS))
@@ -296,7 +338,12 @@ async def _generate_impl(
     except Exception as exc:  # noqa: BLE001
         log = (log + f"\ncompanion HMB re-attach skipped: {exc}").strip()
 
-    _phase(job_id, "Building the equipment list Excel from the agent's JSON.")
+    _phase(
+        job_id,
+        "Building the equipment list Excel from OCR JSON."
+        if extractor == "ocr"
+        else "Building the equipment list Excel from the agent's JSON.",
+    )
     kg_proc = await asyncio.to_thread(
         _run_cmd,
         [
