@@ -457,7 +457,6 @@ def _combine_area_from_pfd_summaries(
         )
         if not essence.get("sentence"):
             continue
-        essence["label"] = _short_pfd_name(str(block.get("label") or "PFD"))
         essences.append(essence)
 
     if not essences:
@@ -475,43 +474,42 @@ def _combine_area_from_pfd_summaries(
     actions = _unique_keep_order(action_bits)[:8]
     theme = _area_purpose_theme(feeds, actions, outlets)
 
-    # Opening: clear area purpose (why this area exists).
+    # Opening: clear area purpose (why this area exists). No PFD codes, no wrap-up line.
     lead = f"{area_label} {theme}."
 
-    # Body: connected concise PFD essences — not raw Process Summary paste.
-    connectors = {0: "First", 1: "Then", 2: "After that"}
-    body_parts: list[str] = []
-    for index, essence in enumerate(essences):
-        label = essence["label"]
-        step = essence["sentence"].rstrip(".")
-        # "The process …" → keep as clause after "on PFD-…"
+    def _step_clause(essence: dict[str, str]) -> str:
+        step = (essence.get("sentence") or "").rstrip(".")
         step_l = step[0].lower() + step[1:] if step else ""
-        step_l = re.sub(r"^the process\s+", "", step_l, flags=re.I)
-        if len(essences) == 1:
-            body_parts.append(f"On {label}, the process {step_l}.")
-        else:
-            bridge = connectors.get(index, "Next")
-            body_parts.append(f"{bridge}, on {label}, the process {step_l}.")
+        return re.sub(r"^the process\s+", "", step_l, flags=re.I).strip()
 
-    body = " ".join(body_parts).strip()
-
-    # Closing: area hand-off / overall duty.
-    final_outlet = outlets[-1] if outlets else ""
-    start_feed = feeds[0] if feeds else "feed"
-    if final_outlet:
-        close = (
-            f" Taken as a whole, {area_label} carries the duty from {start_feed} "
-            f"through to {final_outlet}."
-        )
-    elif multi:
-        close = (
-            f" Taken as a whole, these drawings define the complete {area_label} "
-            f"process duty from the first PFD to the last."
+    # Body: professionally connect successive drawing duties — no drawing numbers.
+    if len(essences) == 1:
+        body = f"Here, the process {_step_clause(essences[0])}."
+    elif len(essences) == 2:
+        first = _step_clause(essences[0])
+        second = _step_clause(essences[1])
+        body = (
+            f"Upstream, the process {first}. "
+            f"Downstream within the same area, that prepared stream continues as "
+            f"the process {second}."
         )
     else:
-        close = ""
+        parts: list[str] = []
+        for index, essence in enumerate(essences):
+            clause = _step_clause(essence)
+            if index == 0:
+                parts.append(f"Upstream, the process {clause}.")
+            elif index == len(essences) - 1:
+                parts.append(
+                    f"Continuing downstream, the process {clause}."
+                )
+            else:
+                parts.append(
+                    f"The stream then continues as the process {clause}."
+                )
+        body = " ".join(parts)
 
-    return f"{lead} {body}{close}".strip()
+    return f"{lead} {body}".strip()
 
 
 def _match_pfd_summary(
