@@ -4,6 +4,7 @@
   "review_note": "Auto-generated system purpose — engineer review required. Existing Equip List / KG / purpose sheets were not modified.",
   "sections": {
     "overall_purpose": "1. Overall purpose",
+    "facility_purpose": "1b. Facility purpose",
     "process_summary": "2. Process summary",
     "area_purpose_summary": "2b. Area purpose summary",
     "inputs": "3. Inputs",

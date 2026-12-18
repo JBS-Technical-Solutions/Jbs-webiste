@@ -737,7 +737,7 @@ def build_area_purpose_summaries(
         blocks.sort(key=lambda b: _drawing_sort_key(b.get("label")))
         if process_summaries:
             summary = _combine_area_from_pfd_summaries(
-                area_label=label,
+            area_label=label,
                 pfd_blocks=blocks,
             )
         else:
@@ -760,3 +760,107 @@ def build_area_purpose_summaries(
             }
         )
     return out
+
+
+_AREA_LABEL_RE = re.compile(
+    r"\b(?:Area[\s\-_/]*A?\d+|Module[\s\-_/]*\d+)\b",
+    re.I,
+)
+
+
+def _strip_area_mentions(text: str) -> str:
+    """Remove Area/Module labels from facility narrative (user rule)."""
+    s = _AREA_LABEL_RE.sub("", text or "")
+    s = re.sub(r"\s{2,}", " ", s)
+    s = re.sub(r"\s+([,.;:])", r"\1", s)
+    s = re.sub(r"\(\s*\)", "", s)
+    return s.strip(" ,;")
+
+
+def _theme_clause_from_area_summary(summary: str) -> str:
+    """First sentence of an Area Purpose, without the Area-A* lead label."""
+    text = _strip_area_mentions(summary or "")
+    # Drop a leftover leading "Area-A1 prepares…" style if strip left the verb phrase only.
+    text = re.sub(
+        r"^(?:Area[\s\-_/]*A?\d+|Module[\s\-_/]*\d+)\s+",
+        "",
+        text,
+        flags=re.I,
+    ).strip()
+    sentences = _split_sentences(text)
+    if not sentences:
+        return ""
+    clause = sentences[0].rstrip(".")
+    # Prefer the purpose theme (first sentence), not the long Upstream body.
+    return _strip_area_mentions(clause)
+
+
+def _facility_lead(blob: str) -> str:
+    """One plant-level opening sentence (no Area names)."""
+    b = (blob or "").lower()
+    if any(k in b for k in ("biomass", "wood chip", "pyrolysis")) and any(
+        k in b for k in ("hydrogen", "reform", "hydrotreat", "gasoline", "diesel", "psa")
+    ):
+        return (
+            "This facility converts solid biomass into liquid hydrocarbon "
+            "products and hydrogen."
+        )
+    if any(k in b for k in ("biomass", "wood chip", "dryer", "hammermill")):
+        return (
+            "This facility prepares solid biomass feedstock and converts it "
+            "through the linked process trains."
+        )
+    if any(k in b for k in ("ammonia", "reformate")):
+        return (
+            "This facility converts ammonia into reformate and delivers the "
+            "cooled product."
+        )
+    return (
+        "This facility moves the process stream through linked process trains "
+        "and delivers the finished products."
+    )
+
+
+def build_facility_purpose_summary(
+    area_purpose_summaries: Optional[list[dict[str, Any]]] = None,
+) -> str:
+    """Combine Area Purposes into one facility narrative — never name Areas.
+
+    Uses each area's theme sentence in drawing order, bridged in plain language
+    (no stream numbers, no Area-A* / Module labels).
+    """
+    rows = [r for r in (area_purpose_summaries or []) if isinstance(r, dict)]
+    # Drop unassigned empty notes from the facility story.
+    themes: list[str] = []
+    for row in rows:
+        label = str(row.get("area") or "")
+        if "unassigned" in label.lower():
+            continue
+        clause = _theme_clause_from_area_summary(str(row.get("summary") or ""))
+        if not clause:
+            continue
+        # Ensure we don't reintroduce area labels from the theme text.
+        clause = _strip_area_mentions(clause)
+        if clause and clause.lower() not in {t.lower() for t in themes}:
+            themes.append(clause)
+
+    if not themes:
+        return (
+            "Facility purpose is not available yet — Area Purpose text was "
+            "missing for this upload."
+        )
+
+    lead = _facility_lead(" ".join(themes))
+    parts: list[str] = []
+    for index, theme in enumerate(themes):
+        clause = theme[0].lower() + theme[1:] if theme else ""
+        clause = clause.rstrip(".")
+        if index == 0:
+            parts.append(f"Upstream, the plant {clause}.")
+            continue
+        parts.append(
+            "The process stream then continues into the next train, where the "
+            f"process {clause}."
+        )
+    body = " ".join(parts).strip()
+    return _strip_area_mentions(f"{lead} {body}".strip())
