@@ -110,6 +110,37 @@ def _write_paragraph(ws, row: int, text: str) -> int:
     return row + 1
 
 
+def _write_process_summary_layout_a(
+    ws,
+    row: int,
+    *,
+    by_pfd: list[dict[str, Any]],
+    fallback: str,
+) -> int:
+    """Layout A: stacked header + summary cell per PFD (no combined paragraph)."""
+    bold = Font(bold=True)
+    wrap = Alignment(wrap_text=True, vertical="top")
+    items = [x for x in (by_pfd or []) if isinstance(x, dict) and (x.get("process_summary") or "").strip()]
+    if not items:
+        return _write_paragraph(ws, row, fallback)
+
+    for index, item in enumerate(items):
+        label = str(item.get("label") or f"PFD {index + 1}").strip()
+        summary = str(item.get("process_summary") or "").strip()
+        header = ws.cell(row, 1, label)
+        header.font = bold
+        header.alignment = wrap
+        row += 1
+        cell = ws.cell(row, 1, summary)
+        cell.alignment = wrap
+        ws.row_dimensions[row].height = max(36, min(140, 14 * (1 + len(summary) // 85)))
+        row += 1
+        # Blank spacer between PFDs when more than one
+        if index < len(items) - 1:
+            row += 1
+    return row
+
+
 def _write_bullets(ws, row: int, lines: list[str]) -> int:
     for line in lines:
         ws.cell(row, 1, f"• {line}")
@@ -155,6 +186,11 @@ def build_sheet_payload(
         or sentences.get("process_summary_segments")
         or []
     )
+    process_by_pfd = (
+        ready.get("process_summary_by_pfd")
+        or sentences.get("process_summary_by_pfd")
+        or []
+    )
     inputs = ready.get("inputs") or sentences.get("inputs") or []
     outputs = ready.get("outputs") or sentences.get("outputs") or []
     sides = ready.get("side_streams") or sentences.get("side_streams") or []
@@ -198,6 +234,7 @@ def build_sheet_payload(
         "overall_purpose": overall,
         "process_summary": process,
         "process_summary_segments": process_segments,
+        "process_summary_by_pfd": process_by_pfd,
         "area_purpose_summaries": area_purpose_summaries,
         "inputs": inputs,
         "outputs": outputs,
@@ -243,7 +280,12 @@ def write_system_purpose_sheet(excel_path: Path, payload: dict[str, Any]) -> Pat
     row += 1
 
     row = _write_section_header(ws, row, sections.get("process_summary") or "2. Process summary")
-    row = _write_paragraph(ws, row, str(payload.get("process_summary") or ""))
+    row = _write_process_summary_layout_a(
+        ws,
+        row,
+        by_pfd=list(payload.get("process_summary_by_pfd") or []),
+        fallback=str(payload.get("process_summary") or ""),
+    )
     row += 1
 
     # Area purpose summary — one column per facility area / module

@@ -67,6 +67,7 @@ def run_system_purpose_pipeline(
         )
         from extract_keywords import extract_keywords, read_drawing_meta as kw_drawing
         from compose_process_summary import compose_engineer_process_summary
+        from compose_per_pfd_summaries import compose_per_pfd_process_summaries
         from fill_sentence_templates import fill_templates
         from calculate_sentence_numbers import (
             compute_numbers,
@@ -166,30 +167,46 @@ def run_system_purpose_pipeline(
             joined=joined,
             missing=missing,
         )
-        # Replace template Process Summary with a start-to-end engineer narrative
-        # that names the materials carried by the major-equipment streams.
-        narrative = compose_engineer_process_summary(
+        # One Process Summary per PFD page (Layout A). Keep a single-string
+        # process_summary for validators / fallbacks = first PFD only (not a merge).
+        per_pfd = compose_per_pfd_process_summaries(
             excel_path=excel_path,
-            flow=flow,
             joined=joined,
             roles=roles,
             system_name=filled.get("system_name"),
         )
-        filled["process_summary"] = narrative.get("process_summary") or filled.get(
+        if not per_pfd:
+            narrative = compose_engineer_process_summary(
+                excel_path=excel_path,
+                flow=flow,
+                joined=joined,
+                roles=roles,
+                system_name=filled.get("system_name"),
+            )
+            per_pfd = [
+                {
+                    "label": filled.get("system_name") or "Process",
+                    "process_summary": narrative.get("process_summary") or "",
+                    "major_tags": narrative.get("major_tags") or [],
+                    "method": narrative.get("method"),
+                }
+            ]
+        filled["process_summary_by_pfd"] = per_pfd
+        first = per_pfd[0] if per_pfd else {}
+        filled["process_summary"] = first.get("process_summary") or filled.get(
             "process_summary"
         )
-        filled["process_summary_sentences"] = narrative.get(
-            "process_summary_sentences"
-        ) or filled.get("process_summary_sentences")
-        filled["process_summary_segments"] = narrative.get(
-            "process_summary_segments"
-        ) or filled.get("process_summary_segments") or []
-        filled["process_summary_method"] = narrative.get("method")
-        filled["process_summary_major_tags"] = narrative.get("major_tags") or []
+        filled["process_summary_sentences"] = filled.get("process_summary_sentences") or []
+        filled["process_summary_segments"] = [
+            {"text": first.get("process_summary") or "", "tag": None}
+        ]
+        filled["process_summary_method"] = first.get("method") or "layman_process_narrative"
+        filled["process_summary_major_tags"] = first.get("major_tags") or []
         counts = dict(filled.get("counts") or {})
         counts["major_equipment_in_summary"] = len(
             filled.get("process_summary_major_tags") or []
         )
+        counts["pfd_process_summaries"] = len(per_pfd)
         filled["counts"] = counts
         filled_path = out_dir / f"{joined_path.stem.replace('_joined_system_data', '')}_filled_sentences.json"
         filled_path.write_text(json.dumps(filled, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -237,6 +254,7 @@ def run_system_purpose_pipeline(
             "overall_purpose": with_nums.get("overall_purpose"),
             "process_summary": with_nums.get("process_summary"),
             "process_summary_segments": with_nums.get("process_summary_segments") or [],
+            "process_summary_by_pfd": with_nums.get("process_summary_by_pfd") or [],
             "inputs": with_nums.get("inputs"),
             "outputs": with_nums.get("outputs"),
             "side_streams": with_nums.get("side_streams"),
