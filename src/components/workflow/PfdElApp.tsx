@@ -84,14 +84,17 @@ function fmt(v: string | number | null | undefined) {
   return String(v);
 }
 
+/** Multipage OCR can run well past an hour; keep polling while the server job lives. */
+const JOB_POLL_MS = 5_000;
+const JOB_POLL_LIMIT_MS = 3 * 60 * 60 * 1000; // 3 hours
+
 async function pollJob(
   jobId: string,
   onPhase: (message: string) => void,
 ): Promise<GenerateApiResponse> {
   const started = Date.now();
-  const limitMs = 40 * 60 * 1000;
-  while (Date.now() - started < limitMs) {
-    await new Promise((resolve) => setTimeout(resolve, 4000));
+  while (Date.now() - started < JOB_POLL_LIMIT_MS) {
+    await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
     const mins = Math.max(1, Math.round((Date.now() - started) / 60000));
     const res = await fetch(`/api/pfd-el/jobs/${jobId}`, { cache: "no-store" });
     const data = (await res.json().catch(() => ({}))) as GenerateApiResponse;
@@ -109,7 +112,7 @@ async function pollJob(
     if (data.status === "done") return data;
   }
   throw new Error(
-    "PFD extract is still running after 40 minutes. Try again with fewer pages.",
+    "PFD extract is still running after 3 hours. The server job may still finish — refresh later or retry with fewer pages.",
   );
 }
 
