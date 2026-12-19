@@ -57,9 +57,9 @@ services:
     environment:
       CURSOR_API_KEY: ${CURSOR_API_KEY:-}
       PFD_EL_AGENT_MODEL: ${PFD_EL_AGENT_MODEL:-composer-2.5}
-      # ocr = legend + spatial OCR only (no Cursor agent). agent = Cursor agent.
-      # Flip back later with PFD_EL_EXTRACTOR=agent (or unset; code default is agent).
-      PFD_EL_EXTRACTOR: ${PFD_EL_EXTRACTOR:-ocr}
+      # Fallback when the upload form omits extractor.
+      # UI sends extractor=agent|ocr per job (agent = Cursor, ocr = Program).
+      PFD_EL_EXTRACTOR: ${PFD_EL_EXTRACTOR:-agent}
     restart: unless-stopped
     volumes:
       - pfd_el_work:/app/work

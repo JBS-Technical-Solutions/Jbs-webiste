@@ -94,20 +94,34 @@ def _preview_from_work(work: Path) -> tuple[list[dict], dict]:
     return rows_to_preview_dicts(preview_rows), kg_stats
 
 
-def _extractor_mode() -> str:
+def _normalize_extractor(value: str | None) -> str | None:
+    raw = (value or "").strip().lower()
+    # UI labels / aliases
+    if raw in {"ocr", "program", "programmatic", "interpretation using program"}:
+        return "ocr"
+    if raw in {"agent", "cursor", "interpretation using agent"}:
+        return "agent"
+    return None
+
+
+def _extractor_mode(override: str | None = None) -> str:
     """Which reader fills ``pfd_equipment.json`` after ``run_auto``.
 
-    Switch (no code change needed later):
-      PFD_EL_EXTRACTOR=ocr     → OCR only (legend + spatial diamond linking)
-      PFD_EL_EXTRACTOR=agent   → Cursor agent (default)
-
-    Alias: ``PFD_EL_OCR_ONLY=1`` forces OCR (same as extractor=ocr).
+    Per-upload override (form field ``extractor``) wins when set.
+    Else environment:
+      PFD_EL_EXTRACTOR=ocr|agent
+      PFD_EL_OCR_ONLY=1 → ocr
+    Default: agent.
     """
     import os
 
+    chosen = _normalize_extractor(override)
+    if chosen:
+        return chosen
     raw = (os.environ.get("PFD_EL_EXTRACTOR") or "").strip().lower()
-    if raw in {"ocr", "agent"}:
-        return raw
+    chosen = _normalize_extractor(raw)
+    if chosen:
+        return chosen
     ocr_only = (os.environ.get("PFD_EL_OCR_ONLY") or "").strip().lower()
     if ocr_only in {"1", "true", "yes", "on"}:
         return "ocr"
@@ -163,7 +177,13 @@ def _phase(job_id: str, phase: str) -> None:
     _write_job(job_id, current)
 
 
-async def _finish_job(job_id: str, pdf_bytes: bytes, filename: str, job_name: str) -> None:
+async def _finish_job(
+    job_id: str,
+    pdf_bytes: bytes,
+    filename: str,
+    job_name: str,
+    extractor: str,
+) -> None:
     """Run extract off the request so proxies never wait on the first response byte."""
     try:
         result = await _generate_impl(
@@ -171,15 +191,28 @@ async def _finish_job(job_id: str, pdf_bytes: bytes, filename: str, job_name: st
             filename=filename,
             job_name=job_name,
             job_id=job_id,
+            extractor=extractor,
         )
-        _write_job(job_id, {"status": "done", "phase": "Ready", **result})
+        _write_job(
+            job_id,
+            {
+                "status": "done",
+                "phase": "Ready",
+                "extractor": extractor,
+                **result,
+            },
+        )
     except HTTPException as exc:
         detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
-        _write_job(job_id, {"status": "error", "detail": detail})
+        _write_job(job_id, {"status": "error", "detail": detail, "extractor": extractor})
     except Exception as exc:  # noqa: BLE001
         _write_job(
             job_id,
-            {"status": "error", "detail": f"PFD generate crashed: {type(exc).__name__}: {exc}"},
+            {
+                "status": "error",
+                "detail": f"PFD generate crashed: {type(exc).__name__}: {exc}",
+                "extractor": extractor,
+            },
         )
 
 
@@ -187,6 +220,7 @@ async def _finish_job(job_id: str, pdf_bytes: bytes, filename: str, job_name: st
 async def generate(
     file: UploadFile = File(...),
     job_name: str = Form("my-pfd"),
+    extractor: str = Form(""),
 ) -> dict:
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Upload a PFD PDF.")
@@ -194,26 +228,48 @@ async def generate(
     if not pdf_bytes:
         raise HTTPException(status_code=400, detail="PDF is empty.")
 
+    mode = _extractor_mode(extractor)
+    if mode == "agent":
+        import os
+
+        if not (os.environ.get("CURSOR_API_KEY") or "").strip():
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Interpretation using Agent needs CURSOR_API_KEY on the server. "
+                    "Choose Interpretation using Program, or set the API key."
+                ),
+            )
+
     job_id = uuid.uuid4().hex
     slug = _safe_slug(job_name or Path(file.filename).stem)
+    phase = (
+        "PDF saved. Starting Program (OCR) extract."
+        if mode == "ocr"
+        else "PDF saved. Starting Agent extract."
+    )
     _write_job(
         job_id,
         {
             "status": "running",
-            "phase": "PDF saved. Starting extract.",
+            "phase": phase,
             "job": slug,
             "source_name": file.filename,
+            "extractor": mode,
         },
     )
-    task = asyncio.create_task(_finish_job(job_id, pdf_bytes, file.filename, job_name))
+    task = asyncio.create_task(
+        _finish_job(job_id, pdf_bytes, file.filename, job_name, mode)
+    )
     _background.add(task)
     task.add_done_callback(_background.discard)
     return {
         "job_id": job_id,
         "status": "running",
-        "phase": "PDF saved. Starting extract.",
+        "phase": phase,
         "job": slug,
         "source_name": file.filename,
+        "extractor": mode,
     }
 
 
@@ -233,6 +289,7 @@ async def _generate_impl(
     filename: str,
     job_name: str,
     job_id: str,
+    extractor: str | None = None,
 ) -> dict:
     run_auto = SKILL_SCRIPTS / "run_auto.py"
     build_kg = SKILL_SCRIPTS / "build_kg.py"
@@ -255,12 +312,12 @@ async def _generate_impl(
     if out_xlsx.exists():
         out_xlsx.unlink()
 
-    extractor = _extractor_mode()
+    extractor = _extractor_mode(extractor)
     _phase(
         job_id,
-        "Rendering the PDF and reading tables with OCR."
+        "Rendering the PDF and reading tables with OCR (Program)."
         if extractor == "ocr"
-        else "Rendering the PDF and reading the HMB tables.",
+        else "Rendering the PDF and reading the HMB tables (Agent).",
     )
     # Extract only. No Excel here — neither OCR nor the agent fills workbook cells;
     # build_equipment_list.py writes the Excel after JSON is ready.
@@ -302,10 +359,11 @@ async def _generate_impl(
         # extract/pages/*/pfd_equipment.json. Skip Cursor agent entirely.
         _phase(
             job_id,
-            "OCR-only mode: pure OCR (no Cursor agent, no bundled drawing packs).",
+            "Program mode: legend + stream-diamond OCR (Cursor agent off).",
         )
         log = (
-            log + "\nextractor=ocr (Cursor agent skipped; bundled packs skipped)"
+            log + "\nextractor=ocr (Program / OCR; Cursor agent skipped; "
+            "bundled packs skipped)"
         ).strip()
     else:
         from agent_extract import agent_lock, fill_equipment_json
