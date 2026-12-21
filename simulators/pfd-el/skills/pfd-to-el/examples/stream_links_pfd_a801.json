@@ -1,0 +1,86 @@
+{
+  "drawing": "PFD-61712-A801",
+  "links": {
+    "H-366": {
+      "inlet_streams": [
+        "343"
+      ],
+      "outlet_streams": [],
+      "duty_inlet_streams": [
+        "343"
+      ],
+      "duty_outlet_streams": [],
+      "name": "WGS Feed Superheater"
+    },
+    "H-369": {
+      "inlet_streams": [
+        "369"
+      ],
+      "outlet_streams": [
+        "370"
+      ],
+      "duty_inlet_streams": [
+        "369"
+      ],
+      "duty_outlet_streams": [
+        "370"
+      ],
+      "name": "Pre-Wgs Heat Recovery"
+    },
+    "R-365": {
+      "inlet_streams": [
+        "372"
+      ],
+      "outlet_streams": [],
+      "duty_inlet_streams": [
+        "372"
+      ],
+      "duty_outlet_streams": [],
+      "name": "High-Temperature WGS"
+    },
+    "H-372": {
+      "inlet_streams": [
+        "372"
+      ],
+      "outlet_streams": [],
+      "duty_inlet_streams": [
+        "372"
+      ],
+      "duty_outlet_streams": [],
+      "name": "Post-Wgs Heat Recovery"
+    },
+    "H-367": {
+      "inlet_streams": [
+        "366"
+      ],
+      "outlet_streams": [
+        "367"
+      ],
+      "duty_inlet_streams": [
+        "366"
+      ],
+      "duty_outlet_streams": [
+        "367"
+      ],
+      "name": "Wgs Steam Superheater Pre-W( Recc"
+    },
+    "H-373": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "Post-Wgs ACHE"
+    },
+    "H-374": {
+      "inlet_streams": [],
+      "outlet_streams": [
+        "374"
+      ],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [
+        "374"
+      ],
+      "name": "Post-Wgs Cooler"
+    }
+  }
+}

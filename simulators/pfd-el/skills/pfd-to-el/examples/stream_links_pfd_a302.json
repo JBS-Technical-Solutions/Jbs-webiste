@@ -1,0 +1,152 @@
+{
+  "drawing": "PFD-61712-A302",
+  "links": {
+    "D-302": {
+      "inlet_streams": [
+        "317",
+        "327",
+        "350"
+      ],
+      "outlet_streams": [
+        "321",
+        "322"
+      ],
+      "duty_inlet_streams": [
+        "317",
+        "327"
+      ],
+      "duty_outlet_streams": [
+        "321",
+        "322"
+      ],
+      "name": "LIGHT FRACTION CONDENSER ABSORBER"
+    },
+    "H-326": {
+      "inlet_streams": [
+        "326"
+      ],
+      "outlet_streams": [
+        "327"
+      ],
+      "duty_inlet_streams": [
+        "326"
+      ],
+      "duty_outlet_streams": [
+        "327"
+      ],
+      "name": "D-302 QUENCH CIRCULATION CHILLER"
+    },
+    "S-322": {
+      "inlet_streams": [
+        "322"
+      ],
+      "outlet_streams": [
+        "323",
+        "329",
+        "332"
+      ],
+      "duty_inlet_streams": [
+        "322"
+      ],
+      "duty_outlet_streams": [
+        "323",
+        "329"
+      ],
+      "name": "D-302 BOTTOMS DECANTER"
+    },
+    "P-323": {
+      "inlet_streams": [
+        "323"
+      ],
+      "outlet_streams": [
+        "324"
+      ],
+      "duty_inlet_streams": [
+        "323"
+      ],
+      "duty_outlet_streams": [
+        "324"
+      ],
+      "name": "CIRCULATION FILTER CHARGE PUMP"
+    },
+    "S-324": {
+      "inlet_streams": [
+        "324"
+      ],
+      "outlet_streams": [
+        "325",
+        "335C"
+      ],
+      "duty_inlet_streams": [
+        "324"
+      ],
+      "duty_outlet_streams": [
+        "325"
+      ],
+      "name": "QUENCH CIRCULATION FILTER"
+    },
+    "P-329": {
+      "inlet_streams": [
+        "322"
+      ],
+      "outlet_streams": [
+        "329"
+      ],
+      "duty_inlet_streams": [
+        "322"
+      ],
+      "duty_outlet_streams": [
+        "329"
+      ],
+      "name": "AQUEOUS FILTER CHARGE PUMP"
+    },
+    "S-325": {
+      "inlet_streams": [
+        "329"
+      ],
+      "outlet_streams": [
+        "334",
+        "335B"
+      ],
+      "duty_inlet_streams": [
+        "329"
+      ],
+      "duty_outlet_streams": [
+        "334"
+      ],
+      "name": "AQUEOUS PHASE FILTER"
+    },
+    "T-328": {
+      "inlet_streams": [
+        "328",
+        "320A"
+      ],
+      "outlet_streams": [
+        "337"
+      ],
+      "duty_inlet_streams": [
+        "328",
+        "320A"
+      ],
+      "duty_outlet_streams": [
+        "337"
+      ],
+      "name": "ORGANIC PRODUCT SURGE TANK"
+    },
+    "P-331": {
+      "inlet_streams": [
+        "328"
+      ],
+      "outlet_streams": [
+        "337"
+      ],
+      "duty_inlet_streams": [
+        "328"
+      ],
+      "duty_outlet_streams": [
+        "337"
+      ],
+      "name": "ORGANIC PRODUCT PUMP"
+    }
+  }
+}

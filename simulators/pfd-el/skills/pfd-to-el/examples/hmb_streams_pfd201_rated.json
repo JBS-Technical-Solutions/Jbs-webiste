@@ -1,0 +1,517 @@
+{
+  "schema_version": "1.0",
+  "unit_system": "SI as printed on PFD (C, barg, kg/hr, kW)",
+  "streams": {
+    "200": {
+      "stream_id": "200",
+      "vapour_fraction": 1.0,
+      "temperature_C": 79.97,
+      "pressure_barg": 20.91,
+      "mass_flow_kg_hr": 150.0,
+      "mass_density_kg_m3": 14.36,
+      "enthalpy_kW": -112.2,
+      "viscosity_cP": 0.012,
+      "mole_fractions": {
+        "AMMONIA": 0.9953,
+        "WATER": 0.0047
+      },
+      "extras": {
+        "average_MW": 17.0
+      }
+    },
+    "201": {
+      "stream_id": "201",
+      "vapour_fraction": 1.0,
+      "temperature_C": 79.54,
+      "pressure_barg": 20.56,
+      "mass_flow_kg_hr": 25.0,
+      "mass_density_kg_m3": 14.12,
+      "enthalpy_kW": -18.7,
+      "viscosity_cP": 0.012,
+      "mole_fractions": {
+        "AMMONIA": 0.9953,
+        "WATER": 0.0047
+      },
+      "extras": {
+        "average_MW": 17.0
+      }
+    },
+    "202": {
+      "stream_id": "202",
+      "vapour_fraction": 1.0,
+      "temperature_C": 76.04,
+      "pressure_barg": 17.76,
+      "mass_flow_kg_hr": 25.0,
+      "mass_density_kg_m3": 12.24,
+      "enthalpy_kW": -18.7,
+      "mole_fractions": {
+        "AMMONIA": 0.9953,
+        "WATER": 0.0047
+      },
+      "extras": {
+        "average_MW": 17.0,
+        "service": "NH3 feed to E-20101"
+      },
+      "std_vapor_volume_l_min": 548.2,
+      "std_gas_flow_mmscfd": 0.0278777066976
+    },
+    "203": {
+      "stream_id": "203",
+      "vapour_fraction": 1.0,
+      "temperature_C": 546.0,
+      "pressure_barg": 17.54,
+      "mass_flow_kg_hr": 25.0,
+      "mass_density_kg_m3": 4.64,
+      "enthalpy_kW": -9.84,
+      "mole_fractions": {
+        "AMMONIA": 0.9953,
+        "WATER": 0.0047
+      },
+      "extras": {
+        "average_MW": 17.0,
+        "service": "heated NH3 from E-20101 to R-20201"
+      },
+      "std_vapor_volume_l_min": 548.2,
+      "std_gas_flow_mmscfd": 0.0278777066976
+    },
+    "204": {
+      "stream_id": "204",
+      "vapour_fraction": 1.0,
+      "temperature_C": 596.0,
+      "pressure_barg": 16.53,
+      "mass_flow_kg_hr": 24.95,
+      "mass_density_kg_m3": 2.14,
+      "enthalpy_kW": 11.73,
+      "viscosity_cP": 0.029,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8
+      },
+      "std_vapor_volume_l_min": 1053.6,
+      "std_gas_flow_mmscfd": 0.053578897804800005
+    },
+    "205": {
+      "stream_id": "205",
+      "vapour_fraction": 1.0,
+      "temperature_C": 596.01,
+      "pressure_barg": 16.32,
+      "mass_flow_kg_hr": 24.95,
+      "mass_density_kg_m3": 2.11,
+      "enthalpy_kW": 11.73,
+      "viscosity_cP": 0.029,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8,
+        "verified": "hmb_left.png 2026-11-16"
+      },
+      "std_vapor_volume_l_min": 1053.6,
+      "std_gas_flow_mmscfd": 0.053578897804800005
+    },
+    "206": {
+      "stream_id": "206",
+      "vapour_fraction": 1.0,
+      "temperature_C": 220.91,
+      "pressure_barg": 16.11,
+      "mass_flow_kg_hr": 24.95,
+      "mass_density_kg_m3": 3.66,
+      "enthalpy_kW": 2.78,
+      "viscosity_cP": 0.02,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8,
+        "service": "cooled reformate from E-20101",
+        "verified": "hmb_left.png 2026-11-16"
+      },
+      "std_vapor_volume_l_min": 1053.6,
+      "std_gas_flow_mmscfd": 0.053578897804800005
+    },
+    "207": {
+      "stream_id": "207",
+      "vapour_fraction": 1.0,
+      "temperature_C": 220.91,
+      "pressure_barg": 16.09,
+      "mass_flow_kg_hr": 149.72,
+      "mass_density_kg_m3": 3.66,
+      "enthalpy_kW": 16.68,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8,
+        "service": "combined reformate to E-20401"
+      },
+      "std_vapor_volume_l_min": 6321.9,
+      "std_gas_flow_mmscfd": 0.32148864277920003
+    },
+    "208": {
+      "stream_id": "208",
+      "vapour_fraction": 1.0,
+      "temperature_C": 55.0,
+      "pressure_barg": 15.88,
+      "mass_flow_kg_hr": 149.72,
+      "mass_density_kg_m3": 5.44,
+      "enthalpy_kW": -6.5,
+      "viscosity_cP": 0.015,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8
+      },
+      "std_vapor_volume_l_min": 6321.9,
+      "std_gas_flow_mmscfd": 0.32148864277920003
+    },
+    "209": {
+      "stream_id": "209",
+      "vapour_fraction": 1.0,
+      "temperature_C": 55.0,
+      "pressure_barg": 15.87,
+      "mass_flow_kg_hr": 104.72,
+      "mass_density_kg_m3": 5.43,
+      "enthalpy_kW": -4.54,
+      "viscosity_cP": 0.015,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8
+      }
+    },
+    "210": {
+      "stream_id": "210",
+      "vapour_fraction": 1.0,
+      "temperature_C": 55.0,
+      "pressure_barg": 15.51,
+      "mass_flow_kg_hr": 104.62,
+      "mass_density_kg_m3": 5.32,
+      "enthalpy_kW": -4.54,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8
+      }
+    },
+    "211": {
+      "stream_id": "211",
+      "vapour_fraction": 1.0,
+      "temperature_C": 54.99,
+      "pressure_barg": 15.01,
+      "mass_flow_kg_hr": 104.62,
+      "mass_density_kg_m3": 5.16,
+      "enthalpy_kW": -4.54,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8
+      }
+    },
+    "212": {
+      "stream_id": "212",
+      "vapour_fraction": 1.0,
+      "temperature_C": 54.99,
+      "pressure_barg": 15.01,
+      "mass_flow_kg_hr": 0.0,
+      "mass_density_kg_m3": 5.16,
+      "enthalpy_kW": 0.0,
+      "extras": {
+        "average_MW": 8.8,
+        "note": "NNF at rated steady state"
+      }
+    },
+    "213": {
+      "stream_id": "213",
+      "vapour_fraction": 1.0,
+      "temperature_C": 54.89,
+      "pressure_barg": 0.1,
+      "mass_flow_kg_hr": 0.09,
+      "mass_density_kg_m3": 0.36,
+      "enthalpy_kW": 0.0,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8,
+        "note": "E-reactor path low/NNF at rated"
+      }
+    },
+    "214": {
+      "stream_id": "214",
+      "vapour_fraction": 1.0,
+      "temperature_C": 54.89,
+      "pressure_barg": 0.1,
+      "mass_flow_kg_hr": 0.09,
+      "mass_density_kg_m3": 0.36,
+      "enthalpy_kW": 0.0,
+      "extras": {
+        "average_MW": 8.8,
+        "note": "NNF at rated"
+      }
+    },
+    "215": {
+      "stream_id": "215",
+      "vapour_fraction": 1.0,
+      "temperature_C": 700.0,
+      "pressure_barg": 0.6,
+      "mass_flow_kg_hr": 123.27,
+      "mass_density_kg_m3": 0.51,
+      "enthalpy_kW": -17.31,
+      "mole_fractions": {
+        "NITROGEN": 0.7334,
+        "WATER": 0.145,
+        "ARGON": 0.0119,
+        "OXYGEN": 0.0
+      },
+      "extras": {
+        "average_MW": 27.0,
+        "service": "combustion exhaust from R-20201 (NOT air to filter)",
+        "note": "H corrected -17.31 (OCR had misread -17.81)"
+      },
+      "std_vapor_volume_l_min": 1698.8,
+      "std_gas_flow_mmscfd": 0.0863893617984
+    },
+    "216": {
+      "stream_id": "216",
+      "vapour_fraction": 1.0,
+      "temperature_C": 685.0,
+      "pressure_barg": 0.5,
+      "mass_flow_kg_hr": 739.64,
+      "mass_density_kg_m3": 0.61,
+      "enthalpy_kW": -107.71,
+      "extras": {
+        "average_MW": 27.0,
+        "service": "exhaust OSBL to SCR"
+      },
+      "std_vapor_volume_l_min": 10189.6,
+      "std_gas_flow_mmscfd": 0.5181734406528001
+    },
+    "217": {
+      "stream_id": "217",
+      "vapour_fraction": 1.0,
+      "temperature_C": 50.0,
+      "pressure_barg": -0.1,
+      "mass_flow_kg_hr": 694.64,
+      "mass_density_kg_m3": 1.1,
+      "enthalpy_kW": 4.81,
+      "mole_fractions": {
+        "NITROGEN": 0.78,
+        "OXYGEN": 0.21,
+        "ARGON": 0.01
+      },
+      "extras": {
+        "average_MW": 29.0,
+        "service": "compressor suction after F-20502"
+      },
+      "std_vapor_volume_l_min": 8957.3,
+      "std_gas_flow_mmscfd": 0.45550708172640003
+    },
+    "218": {
+      "stream_id": "218",
+      "vapour_fraction": 1.0,
+      "temperature_C": 200.26,
+      "pressure_barg": 1.4,
+      "mass_flow_kg_hr": 694.64,
+      "mass_density_kg_m3": 1.78,
+      "enthalpy_kW": 34.21,
+      "viscosity_cP": 0.026,
+      "mole_fractions": {
+        "NITROGEN": 0.78,
+        "OXYGEN": 0.21,
+        "ARGON": 0.01
+      },
+      "extras": {
+        "average_MW": 29.0,
+        "service": "compressor discharge / air to reactors"
+      },
+      "std_vapor_volume_l_min": 8957.3,
+      "std_gas_flow_mmscfd": 0.45550708172640003
+    },
+    "220": {
+      "stream_id": "220",
+      "vapour_fraction": 1.0,
+      "temperature_C": 200.26,
+      "pressure_barg": 1.28,
+      "mass_flow_kg_hr": 115.77,
+      "mass_density_kg_m3": 1.69,
+      "enthalpy_kW": 5.7,
+      "mole_fractions": {
+        "NITROGEN": 0.78,
+        "OXYGEN": 0.21,
+        "ARGON": 0.01
+      },
+      "extras": {
+        "average_MW": 29.0
+      },
+      "std_vapor_volume_l_min": 1492.9,
+      "std_gas_flow_mmscfd": 0.0759186945072
+    },
+    "221": {
+      "stream_id": "221",
+      "vapour_fraction": 1.0,
+      "temperature_C": 200.25,
+      "pressure_barg": 1.15,
+      "mass_flow_kg_hr": 115.77,
+      "mass_density_kg_m3": 1.56,
+      "enthalpy_kW": 5.7,
+      "mole_fractions": {
+        "NITROGEN": 0.78,
+        "OXYGEN": 0.21,
+        "ARGON": 0.01
+      },
+      "extras": {
+        "average_MW": 29.0,
+        "service": "air branch to R-20201"
+      },
+      "std_vapor_volume_l_min": 1492.9,
+      "std_gas_flow_mmscfd": 0.0759186945072
+    },
+    "222": {
+      "stream_id": "222",
+      "vapour_fraction": 1.0,
+      "temperature_C": 54.99,
+      "pressure_barg": 15.01,
+      "mass_flow_kg_hr": 0.09,
+      "mass_density_kg_m3": 5.16,
+      "enthalpy_kW": 0.0,
+      "extras": {
+        "average_MW": 8.8,
+        "note": "NNF at rated"
+      }
+    },
+    "224": {
+      "stream_id": "224",
+      "vapour_fraction": 1.0,
+      "temperature_C": 54.91,
+      "pressure_barg": 3.35,
+      "mass_flow_kg_hr": 7.5,
+      "mass_density_kg_m3": 1.41,
+      "enthalpy_kW": -0.33,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8,
+        "service": "fuel to C-reactors"
+      }
+    },
+    "230": {
+      "stream_id": "230",
+      "vapour_fraction": 0.0,
+      "temperature_C": 50.0,
+      "pressure_barg": 2.8,
+      "mass_flow_kg_hr": 4629.47,
+      "mass_density_kg_m3": 1047.48,
+      "enthalpy_kW": -1484.8,
+      "viscosity_cP": 2.71,
+      "mole_fractions": {
+        "WATER": 0.775,
+        "ARGON": 0.225
+      },
+      "extras": {
+        "average_MW": 27.9,
+        "service": "HP CWS (printed HMB)"
+      }
+    },
+    "231": {
+      "stream_id": "231",
+      "vapour_fraction": 0.0,
+      "temperature_C": 55.0,
+      "pressure_barg": 2.3,
+      "mass_flow_kg_hr": 4629.47,
+      "mass_density_kg_m3": 1044.22,
+      "enthalpy_kW": -1482.509,
+      "viscosity_cP": 1.494,
+      "mole_fractions": {
+        "WATER": 0.775,
+        "ARGON": 0.225
+      },
+      "extras": {
+        "average_MW": 27.9,
+        "service": "HP CWR (printed HMB)"
+      }
+    },
+    "226": {
+      "stream_id": "226",
+      "notes": [
+        "placeholder \u2014 fill from HMB if present"
+      ]
+    },
+    "227": {
+      "stream_id": "227",
+      "notes": [
+        "placeholder \u2014 fill from HMB if present"
+      ]
+    },
+    "225": {
+      "stream_id": "225",
+      "vapour_fraction": 1.0,
+      "temperature_C": 54.89,
+      "pressure_barg": 1.01,
+      "mass_flow_kg_hr": 7.5,
+      "mass_density_kg_m3": 0.65,
+      "enthalpy_kW": -0.33,
+      "mole_fractions": {
+        "AMMONIA": 0.0362,
+        "HYDROGEN": 0.721,
+        "NITROGEN": 0.2403,
+        "WATER": 0.0025
+      },
+      "extras": {
+        "average_MW": 8.8,
+        "service": "small reformate / fuel-related near R-20201"
+      },
+      "std_vapor_volume_l_min": 316.7,
+      "std_gas_flow_mmscfd": 0.016105198305599998
+    }
+  },
+  "notes": [
+    "HMB values transcribed from on-sheet SI table (rated case) for process columns.",
+    "Capacity uses MMSCFD (gas) or m3/h from mass/density per Rules_Filling Equipment List.docx.",
+    "Exchanger duty from |\u0394H| (enthalpy_kW). Design P=110% OpP; Design T=OpT+30\u00b0C.",
+    "NNF / startup paths (E-20302, R-20301, F-20303) have near-zero flow at rated case.",
+    "Engineer review required \u2014 some utility/air enthalpies approximated where table digits were hard to read.",
+    "std_vapor_volume_l_min for 215-218 taken from printed HMB row (not ideal-gas mass/MW).",
+    "2026-11-15: corrected 203 (heated NH3), 207 (220 C reformate), 215/216 exhaust, 217/218 mass 694.64 from table OCR.",
+    "2026-11-15: H217 corrected to printed 4.81 kW (was wrongly 1.2).",
+    "230/231: capacity not filled from invented mass \u2014 HMB flow cells empty for CW.",
+    "230/231 corrected from printed HMB (H=-1484.8 / -1482.509). R-20201 jacketed: inner 203\u2192204; outer 221+225\u2192215.",
+    "H215 corrected to -17.31 kW (was OCR -17.81). H225 remains -0.33 per table row."
+  ]
+}

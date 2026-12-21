@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "unit_system": "US customary as printed (lb/h, F, psia, MMBtu/h); pressure_psig = psia - 14.7; enthalpy_Btu_hr = MMBtu/h * 1e6",
+  "streams": {
+    "101": {
+      "stream_id": "101",
+      "vapour_fraction": 0.0,
+      "temperature_C": null,
+      "pressure_barg": null,
+      "mass_flow_kg_hr": null,
+      "enthalpy_kW": null,
+      "mass_density_kg_m3": null,
+      "volumetric_flow_m3_hr": null,
+      "std_vapor_volume_l_min": null,
+      "temperature_F": 60.0,
+      "pressure_psig": 0.3,
+      "molar_flow_lbmol_hr": null,
+      "mass_flow_lb_hr": 204131.0,
+      "mass_density_lb_ft3": null,
+      "mass_heat_capacity": null,
+      "viscosity_cP": null,
+      "thermal_conductivity": null,
+      "surface_tension": null,
+      "std_gas_flow_mmscfd": null,
+      "enthalpy_Btu_hr": -569000000.0,
+      "mole_fractions": {},
+      "component_mass_lb_hr": {
+        "Water": 20413.0,
+        "Wood": 183718.0
+      },
+      "extras": {
+        "pressure_psia_printed": 15,
+        "enthalpy_MMBtu_hr_printed": -569,
+        "material_label": "BIOMASS"
+      }
+    }
+  },
+  "notes": [
+    "HMB read from PFD-61712-A101 on PDF page 2: single column 101 (204,131 lb/h, 60 F, 15 psia, VF 0, -569 MMBtu/h).",
+    "Source raster low resolution (1671x1081); digits read visually. Column 101 repeats on page 4 with same values (cross-check OK).",
+    "Heat table to right of HMB is empty (all 0)."
+  ]
+}

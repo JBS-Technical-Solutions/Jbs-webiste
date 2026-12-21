@@ -1,0 +1,263 @@
+{
+  "drawing": "PFD-61712-A201",
+  "links": {
+    "K-202": {
+      "inlet_streams": [
+        "223"
+      ],
+      "outlet_streams": [
+        "224"
+      ],
+      "duty_inlet_streams": [
+        "223"
+      ],
+      "duty_outlet_streams": [
+        "224"
+      ],
+      "name": "K-202 COMBUSTOR AIR COMPRESSOR"
+    },
+    "H-209": {
+      "inlet_streams": [
+        "224"
+      ],
+      "outlet_streams": [
+        "225A"
+      ],
+      "duty_inlet_streams": [
+        "224"
+      ],
+      "duty_outlet_streams": [
+        "225A"
+      ],
+      "name": "H-209 AIR PREHEATER"
+    },
+    "K-201": {
+      "inlet_streams": [
+        "346"
+      ],
+      "outlet_streams": [
+        "203"
+      ],
+      "duty_inlet_streams": [
+        "346"
+      ],
+      "duty_outlet_streams": [
+        "203"
+      ],
+      "name": "K-201 FLUIDIZING GAS RECYCLE COMPRESSOR"
+    },
+    "H-201": {
+      "inlet_streams": [
+        "203"
+      ],
+      "outlet_streams": [
+        "204"
+      ],
+      "duty_inlet_streams": [
+        "203"
+      ],
+      "duty_outlet_streams": [
+        "204"
+      ],
+      "name": "H-201 FLUIDIZING GAS HEATER"
+    },
+    "R-201": {
+      "inlet_streams": [
+        "105",
+        "204",
+        "205"
+      ],
+      "outlet_streams": [
+        "208"
+      ],
+      "duty_inlet_streams": [
+        "105",
+        "204",
+        "205"
+      ],
+      "duty_outlet_streams": [
+        "208"
+      ],
+      "name": "R-201 CATALYTIC FLUIDIZED BED REACTOR"
+    },
+    "S-201": {
+      "inlet_streams": [
+        "212"
+      ],
+      "outlet_streams": [
+        "213",
+        "214"
+      ],
+      "duty_inlet_streams": [
+        "212"
+      ],
+      "duty_outlet_streams": [
+        "213",
+        "214"
+      ],
+      "name": "S-201 PRIMARY CYCLONE"
+    },
+    "S-202": {
+      "inlet_streams": [
+        "213"
+      ],
+      "outlet_streams": [
+        "300"
+      ],
+      "duty_inlet_streams": [
+        "213"
+      ],
+      "duty_outlet_streams": [
+        "300"
+      ],
+      "name": "S-202 SECONDARY CYCLONE"
+    },
+    "T-201": {
+      "inlet_streams": [
+        "214",
+        "210"
+      ],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "T-201 CATALYST STEAM STRIPPER"
+    },
+    "R-202C": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "R-202C CATALYST COOLER"
+    },
+    "R-202": {
+      "inlet_streams": [
+        "225A",
+        "214",
+        "217"
+      ],
+      "outlet_streams": [
+        "205",
+        "228"
+      ],
+      "duty_inlet_streams": [
+        "225A",
+        "214"
+      ],
+      "duty_outlet_streams": [
+        "228",
+        "205"
+      ],
+      "name": "R-202 CHAR COMBUSTOR"
+    },
+    "S-203": {
+      "inlet_streams": [],
+      "outlet_streams": [
+        "228"
+      ],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [
+        "228"
+      ],
+      "name": "S-203 CHAR COMBUSTOR PRIMARY CYCLONE"
+    },
+    "S-204": {
+      "inlet_streams": [
+        "228"
+      ],
+      "outlet_streams": [
+        "232",
+        "233"
+      ],
+      "duty_inlet_streams": [
+        "228"
+      ],
+      "duty_outlet_streams": [
+        "232",
+        "233"
+      ],
+      "name": "S-204 CHAR COMBUSTOR SECONDARY CYCLONE"
+    },
+    "C-202": {
+      "inlet_streams": [
+        "233"
+      ],
+      "outlet_streams": [
+        "235"
+      ],
+      "duty_inlet_streams": [
+        "233"
+      ],
+      "duty_outlet_streams": [
+        "235"
+      ],
+      "name": "C-202 FINES PURGE COOLER"
+    },
+    "H-210C": {
+      "inlet_streams": [
+        "210B"
+      ],
+      "outlet_streams": [
+        "210"
+      ],
+      "duty_inlet_streams": [
+        "210B"
+      ],
+      "duty_outlet_streams": [
+        "210"
+      ],
+      "name": "H-210C STEAM STRIPPER SUPERHEATER"
+    },
+    "H-210B": {
+      "inlet_streams": [
+        "210B"
+      ],
+      "outlet_streams": [
+        "210"
+      ],
+      "duty_inlet_streams": [
+        "210B"
+      ],
+      "duty_outlet_streams": [
+        "210"
+      ],
+      "name": "H-210B STEAM STRIPPER BOILER"
+    },
+    "T-202": {
+      "inlet_streams": [
+        "235"
+      ],
+      "outlet_streams": [],
+      "duty_inlet_streams": [
+        "235"
+      ],
+      "duty_outlet_streams": [],
+      "name": "T-202 DEPLETED CATALYST AND ASH STORAGE BIN"
+    },
+    "T-207": {
+      "inlet_streams": [
+        "217"
+      ],
+      "outlet_streams": [],
+      "duty_inlet_streams": [
+        "217"
+      ],
+      "duty_outlet_streams": [],
+      "name": "T-207 CATALYST FEED BIN"
+    },
+    "H-208": {
+      "inlet_streams": [
+        "232"
+      ],
+      "outlet_streams": [
+        "239"
+      ],
+      "duty_inlet_streams": [
+        "232"
+      ],
+      "duty_outlet_streams": [
+        "239"
+      ],
+      "name": "H-208 FLUE GAS HEAT RECOVERY"
+    }
+  }
+}
