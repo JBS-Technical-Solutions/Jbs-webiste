@@ -742,7 +742,230 @@ def _equip_label_short(node_id_or_tag: str) -> str:
     return s.replace("EQUIP:", "")
 
 
-def _name_action_clause(name: str, kind: str, tag: str) -> str:
+_SOLID_COMPONENT_KEYS = (
+    "wood",
+    "biomass",
+    "ash",
+    "char",
+    "coke",
+    "sand",
+    "catalyst",
+    "sand/catalyst solids",
+    "catalyst solids",
+    "chip",
+    "pellet",
+)
+
+_SOLID_NAME_HINTS = (
+    "wood",
+    "chip",
+    "biomass",
+    "char",
+    "catalyst",
+    "ash",
+    "coke",
+    "sand",
+    "pellet",
+    "solid",
+    "powder",
+    "particle",
+    "milled",
+    "dried biomass",
+)
+
+_LIQUID_NAME_HINTS = (
+    "liquid",
+    "oil",
+    "water",
+    "condensate",
+    "organic",
+    "diesel",
+    "gasoline",
+    "naphtha",
+    "quench",
+    "amine",
+    "solvent",
+    "slurry",
+    "brine",
+    "acid",
+    "caustic",
+)
+
+
+def _inventory_clause_for_matter(matter: Optional[str]) -> str:
+    """One-matter inventory wording — never 'solid or liquid'."""
+    if matter == "solid":
+        return "holds and surges solid inventory for controlled downstream feed"
+    if matter == "liquid":
+        return "holds and surges liquid inventory for controlled downstream feed"
+    return "holds and surges inventory for controlled downstream feed"
+
+
+def _matter_hint_from_text(text: Optional[str]) -> Optional[str]:
+    """Infer solid vs liquid from a material / equipment name string."""
+    low = (text or "").strip().lower()
+    if not low:
+        return None
+    solid_hit = any(k in low for k in _SOLID_NAME_HINTS)
+    liquid_hit = any(k in low for k in _LIQUID_NAME_HINTS)
+    if solid_hit and not liquid_hit:
+        return "solid"
+    if liquid_hit and not solid_hit:
+        return "liquid"
+    # Hopper / bin / conveyor names almost always hold solids on these PFDs.
+    if re.search(r"\b(hopper|bin|conveyor|feeder|stacker|loader|screener)\b", low):
+        return "solid"
+    # Tank / accumulator / receiver names almost always hold liquid.
+    if re.search(r"\b(tank|accumulator|receiver|decanter)\b", low):
+        return "liquid"
+    return None
+
+
+def _snap_inventory_phase(snap: dict[str, Any]) -> Optional[str]:
+    """Classify one HMB stream snapshot as solid | liquid | gas for inventory text."""
+    if not snap:
+        return None
+    comps = {str(k).lower(): float(v) for k, v in _component_mass_map(snap).items() if v}
+    if comps:
+        total = sum(comps.values()) or 1.0
+        solid_mass = sum(
+            v for k, v in comps.items() if any(sk in k for sk in _SOLID_COMPONENT_KEYS)
+        )
+        if solid_mass / total >= 0.4:
+            return "solid"
+
+    label_bits = " ".join(
+        str(snap.get(k) or "")
+        for k in ("material_label", "stream_label", "label", "service")
+    )
+    hint = _matter_hint_from_text(label_bits)
+    if hint in {"solid", "liquid"}:
+        return hint
+
+    vf = snap.get("vapour_fraction")
+    try:
+        if vf is not None:
+            v = float(vf)
+            if v >= 0.95:
+                return "gas"
+            if v <= 0.05:
+                # Non-vapour with no solid composition cue → liquid inventory.
+                return "liquid"
+            return None
+    except (TypeError, ValueError):
+        pass
+
+    dens = snap.get("mass_density_kg_m3")
+    try:
+        if dens is not None:
+            d = float(dens)
+            if d < 50.0:
+                return "gas"
+            if d >= 50.0:
+                return "liquid"
+    except (TypeError, ValueError):
+        pass
+
+    if snap.get("std_vapor_volume_l_min") is not None or snap.get(
+        "std_gas_flow_mmscfd"
+    ) is not None:
+        return "gas"
+    return None
+
+
+def _consecutive_stream_ids(stream_ids: list[str], snaps: dict[str, dict[str, Any]]) -> list[str]:
+    """Neighbor diamond numbers in the same HMB sequence (N-1 / N+1)."""
+    neighbors: list[str] = []
+    seen = {str(s) for s in stream_ids if s}
+    for sid in stream_ids:
+        m = re.search(r"(\d+)", str(sid))
+        if not m:
+            continue
+        n = int(m.group(1))
+        prefix = str(sid)[: m.start(1)]
+        suffix = str(sid)[m.end(1) :]
+        for cand_n in (n - 1, n + 1, n - 2, n + 2):
+            if cand_n <= 0:
+                continue
+            cand = f"{prefix}{cand_n}{suffix}"
+            if cand in seen or cand not in snaps:
+                continue
+            if _snap_has_hmb(snaps.get(cand) or {}):
+                neighbors.append(cand)
+                seen.add(cand)
+    return neighbors
+
+
+def _resolve_inventory_matter(
+    *,
+    name: str = "",
+    kind: str = "",
+    stream_ids: Optional[list[str]] = None,
+    snaps: Optional[dict[str, dict[str, Any]]] = None,
+    connected_stream_ids: Optional[list[str]] = None,
+    material_hints: Optional[list[str]] = None,
+) -> Optional[str]:
+    """Pick one inventory matter (solid|liquid) from HMB, else connected HMB, else name.
+
+    Never returns a combined solid+liquid answer — callers must write about one matter.
+    """
+    snap_map = snaps or {}
+    votes: list[str] = []
+
+    def _collect(sids: list[str]) -> None:
+        for sid in sids:
+            phase = _snap_inventory_phase(snap_map.get(str(sid)) or {})
+            if phase in {"solid", "liquid"}:
+                votes.append(phase)
+            else:
+                mat = _hmb_material_phrase(str(sid), snap_map.get(str(sid)) or {})
+                hint = _matter_hint_from_text(mat)
+                if hint in {"solid", "liquid"}:
+                    votes.append(hint)
+
+    own_ids = [str(s) for s in (stream_ids or []) if s]
+    _collect(own_ids)
+
+    if not votes:
+        connected = [str(s) for s in (connected_stream_ids or []) if s]
+        _collect(connected)
+        if not votes:
+            # Own or connected diamond missing HMB → try consecutive sequence columns.
+            seed = list(dict.fromkeys([*own_ids, *connected]))
+            _collect(_consecutive_stream_ids(seed, snap_map))
+
+    if not votes:
+        for hint_text in material_hints or []:
+            hint = _matter_hint_from_text(hint_text)
+            if hint in {"solid", "liquid"}:
+                votes.append(hint)
+
+    if not votes:
+        hint = _matter_hint_from_text(f"{name} {kind}")
+        if hint in {"solid", "liquid"}:
+            return hint
+        return None
+
+    solid_n = sum(1 for v in votes if v == "solid")
+    liquid_n = sum(1 for v in votes if v == "liquid")
+    if solid_n and not liquid_n:
+        return "solid"
+    if liquid_n and not solid_n:
+        return "liquid"
+    # Mixed HMB cues on one node are rare for bins/hoppers — prefer majority,
+    # then equipment-name bias, never "solid or liquid".
+    if solid_n != liquid_n:
+        return "solid" if solid_n > liquid_n else "liquid"
+    return _matter_hint_from_text(f"{name} {kind}")
+
+
+def _name_action_clause(
+    name: str,
+    kind: str,
+    tag: str,
+    *,
+    inventory_matter: Optional[str] = None,
+) -> str:
     """Infer what the equipment does from printed name / kind / tag prefix."""
     n = (name or "").lower()
     k = (kind or "").strip().lower()
@@ -750,6 +973,8 @@ def _name_action_clause(name: str, kind: str, tag: str) -> str:
     m = re.match(r"^([A-Za-z]+)-", str(tag or ""))
     if m:
         prefix = m.group(1).upper()
+
+    inventory_clause = _inventory_clause_for_matter(inventory_matter)
 
     # Name-driven (most specific first). Order matters: conveyors/reactors
     # before generic "dryer" / "fluidiz" so "dryer feed screw" ≠ dryer.
@@ -773,7 +998,7 @@ def _name_action_clause(name: str, kind: str, tag: str) -> str:
         ),
         (r"\bcross\s*flow.*dryer|\bpellet\s+dryer\b|(?<!feed\s)\bdryer\b(?!\s+feed)", "dries solid feedstock by contacting it with hot gas before downstream milling / feeding"),
         (r"\block\s+hopper\b", "provides sealed surge inventory and controlled discharge of solids into the pressurized feed path, with pressurized inert gas"),
-        (r"\bfeed\s+bin\b|\bfeed\s+hopper\b|\bdump\s+hopper\b|\bhopper\b|\bstorage\s+bin\b", "holds and surges solid or liquid inventory for controlled downstream feed"),
+        (r"\bfeed\s+bin\b|\bfeed\s+hopper\b|\bdump\s+hopper\b|\bhopper\b|\bstorage\s+bin\b", inventory_clause),
         (r"\bmagnetic\b.*pulley|\bmagnet", "removes tramp metal from the solids stream to protect downstream equipment"),
         (r"\bcyclone\b", "separates entrained solids from the gas stream by centrifugal action"),
         (r"\bflash\b|\bknock[\s-]*out\b|\bko\s+drum\b|\bvapor\s+ko\b", "disengages vapor and liquid (and solids if present) before the next process step"),
@@ -2277,6 +2502,13 @@ def _snap_enthalpy(snap: dict[str, Any]) -> tuple[Optional[float], str]:
 
 
 def _snap_phase(snap: dict[str, Any]) -> str:
+    inv = _snap_inventory_phase(snap)
+    if inv == "solid":
+        return "solid"
+    if inv == "gas":
+        return "gas"
+    if inv == "liquid":
+        return "liquid"
     vf = snap.get("vapour_fraction")
     if vf is None:
         return "fluid"
@@ -4036,7 +4268,27 @@ def _rules_equipment(facts: dict[str, Any]) -> tuple[str, str, str, str]:
         # Legend-specific action — keep each tag distinct (no shared catalog blob)
         equip_name = _equip_name_for_purpose(tag, display)
         article = _indefinite_article(equip_name)
-        action = _name_action_clause(name, kind, tag)
+        # Inventory matter: own HMB first, then consecutive / connected streams.
+        connected_ids: list[str] = []
+        for link in list(fed_by or []) + list(feeds_to or []):
+            via = str((link or {}).get("via_stream") or "").strip()
+            if via:
+                connected_ids.append(via)
+        material_hints = [
+            str((item or {}).get("material") or "")
+            for item in (upstream_deliveries or [])
+        ]
+        inventory_matter = _resolve_inventory_matter(
+            name=name,
+            kind=kind,
+            stream_ids=[*inlets, *outlets, *(duty_in or []), *(duty_out or [])],
+            snaps=snaps,
+            connected_stream_ids=connected_ids,
+            material_hints=material_hints,
+        )
+        action = _name_action_clause(
+            name, kind, tag, inventory_matter=inventory_matter
+        )
         body_bits.append(
             f"{tag} is {article} {equip_name} which {action}."
         )
