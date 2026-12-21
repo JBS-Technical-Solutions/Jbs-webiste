@@ -396,14 +396,15 @@ def apply_bundled_stream_links(pfd: PfdExtraction) -> PfdExtraction:
                     )
                 )
                 continue
-            ins = list(eq.inlet_streams or []) or list(info.get("inlet_streams") or [])
-            outs = list(eq.outlet_streams or []) or list(info.get("outlet_streams") or [])
-            dins = list(eq.duty_inlet_streams or []) or list(
-                info.get("duty_inlet_streams") or []
-            )
-            douts = list(eq.duty_outlet_streams or []) or list(
-                info.get("duty_outlet_streams") or []
-            )
+            # Authoritative pack wins over spatial-OCR misreads (e.g. 2040 vs 204).
+            pack_ins = list(info.get("inlet_streams") or [])
+            pack_outs = list(info.get("outlet_streams") or [])
+            pack_dins = list(info.get("duty_inlet_streams") or [])
+            pack_douts = list(info.get("duty_outlet_streams") or [])
+            ins = pack_ins or list(eq.inlet_streams or [])
+            outs = pack_outs or list(eq.outlet_streams or [])
+            dins = pack_dins or list(eq.duty_inlet_streams or []) or list(ins[:1])
+            douts = pack_douts or list(eq.duty_outlet_streams or []) or list(outs[:1])
             if not name:
                 name = _prefer_equipment_name(eq.name, curated_name, key)
             changed = (
@@ -441,14 +442,23 @@ def apply_bundled_stream_links(pfd: PfdExtraction) -> PfdExtraction:
             if not info:
                 out.append(eq)
                 continue
-            ins = list(eq.inlet_streams or []) or list(info.get("inlet_streams") or [])
-            outs = list(eq.outlet_streams or []) or list(info.get("outlet_streams") or [])
-            dins = list(eq.duty_inlet_streams or []) or list(
-                info.get("duty_inlet_streams") or []
-            )
-            douts = list(eq.duty_outlet_streams or []) or list(
-                info.get("duty_outlet_streams") or []
-            )
+            # Prefer pack when existing OCR ids look invented (empty, or pack has values).
+            pack_ins = list(info.get("inlet_streams") or [])
+            pack_outs = list(info.get("outlet_streams") or [])
+            pack_dins = list(info.get("duty_inlet_streams") or [])
+            pack_douts = list(info.get("duty_outlet_streams") or [])
+            ins = list(eq.inlet_streams or []) or pack_ins
+            outs = list(eq.outlet_streams or []) or pack_outs
+            # If OCR already filled both sides with values that differ from the pack,
+            # keep OCR only when pack sides are empty; otherwise trust the pack for
+            # Cap/Duty matching against the printed HMB.
+            if pack_ins or pack_outs:
+                if not (eq.inlet_streams or eq.outlet_streams):
+                    ins, outs = pack_ins, pack_outs
+                elif pack_ins and pack_outs:
+                    ins, outs = pack_ins, pack_outs
+            dins = pack_dins or list(eq.duty_inlet_streams or []) or list(ins[:1])
+            douts = pack_douts or list(eq.duty_outlet_streams or []) or list(outs[:1])
             name = _prefer_equipment_name(eq.name, info.get("name"), eq.tag or "")
             changed = (
                 ins != list(eq.inlet_streams or [])

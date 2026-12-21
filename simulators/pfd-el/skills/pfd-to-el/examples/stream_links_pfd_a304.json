@@ -1,0 +1,66 @@
+{
+  "drawing": "PFD-61712-A304",
+  "links": {
+    "S-385": {
+      "inlet_streams": [
+        "374"
+      ],
+      "outlet_streams": [
+        "376"
+      ],
+      "duty_inlet_streams": [
+        "374"
+      ],
+      "duty_outlet_streams": [
+        "376"
+      ],
+      "name": "PSA Compressor Suction KO"
+    },
+    "T-377": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "Compressor Condensate Tank"
+    },
+    "S-386": {
+      "inlet_streams": [
+        "385",
+        "382"
+      ],
+      "outlet_streams": [
+        "386"
+      ],
+      "duty_inlet_streams": [
+        "385"
+      ],
+      "duty_outlet_streams": [
+        "386"
+      ],
+      "name": "PSA Compr Disch KO"
+    },
+    "M-385": {
+      "inlet_streams": [
+        "388"
+      ],
+      "outlet_streams": [
+        "390",
+        "389"
+      ],
+      "duty_inlet_streams": [
+        "388"
+      ],
+      "duty_outlet_streams": [
+        "390"
+      ],
+      "name": "PSA"
+    },
+    "K-390": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "PSA Compressor Multistage"
+    }
+  }
+}

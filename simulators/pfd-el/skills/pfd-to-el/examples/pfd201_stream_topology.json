@@ -1,0 +1,65 @@
+{
+  "drawing": "005-140-003-PFD_201",
+  "source": "HARD RULE: multi inlet/outlet → Cap/Duty/dP/Op/Des/Motor use closest pairs only (duty_*). Full inlet/outlet kept for KG connectivity. HMB 205/206 verified 2026-11-16.",
+  "with_diamonds": {
+    "E-20101A/B/C/D/E/F": {
+      "inlet_streams": ["202", "205"],
+      "outlet_streams": ["203", "206"],
+      "duty_inlet_streams": ["202", "205"],
+      "duty_outlet_streams": ["203", "206"],
+      "note": "Fluid paths from PFD: 202→203 (NH3), 205→206 (reformate). Never cross-pair. Printed HMB: 205 T=596.01 P=16.32 H=11.73 L/min=1053.6; 206 T=220.91 P=16.11 H=2.78 L/min=1053.6."
+    },
+    "F-20103A/B/C/D/E/F": {
+      "inlet_streams": ["204"],
+      "outlet_streams": ["205"],
+      "duty_inlet_streams": ["204"],
+      "duty_outlet_streams": ["205"],
+      "note": "Single path filter — closest = only pair"
+    },
+    "R-20201A/B/C/D/E/F": {
+      "inlet_streams": ["203", "221", "225"],
+      "outlet_streams": ["204", "215"],
+      "duty_inlet_streams": ["203", "221", "225"],
+      "duty_outlet_streams": ["204", "215", "215"],
+      "note": "Jacketed combustion reactor. Inner tube: 203→204. Outer jacket: air 221 + fuel 225 → exhaust 215. Cap/Duty/dP/Op use these three fluid paths."
+    },
+    "E-20401": {
+      "inlet_streams": ["207", "230"],
+      "outlet_streams": ["208", "231"],
+      "duty_inlet_streams": ["207", "230"],
+      "duty_outlet_streams": ["208", "231"],
+      "note": "Closest: process 207→208, CW 230→231"
+    },
+    "C-20501": {
+      "inlet_streams": ["217"],
+      "outlet_streams": ["218"],
+      "duty_inlet_streams": ["217"],
+      "duty_outlet_streams": ["218"],
+      "note": "Closest = only suction/discharge pair"
+    },
+    "F-20502": {
+      "inlet_streams": [],
+      "outlet_streams": ["217"],
+      "note": "Outlet-only diamond 217"
+    },
+    "F-20202A/B/C/D/E/F": {
+      "inlet_streams": ["226"],
+      "outlet_streams": ["226"],
+      "duty_inlet_streams": ["226"],
+      "duty_outlet_streams": ["226"],
+      "note": "Closest analyzer diamond 226"
+    },
+    "F-20402A/B": {
+      "inlet_streams": ["227"],
+      "outlet_streams": ["227"],
+      "duty_inlet_streams": ["227"],
+      "duty_outlet_streams": ["227"],
+      "note": "Closest analyzer diamond 227"
+    }
+  },
+  "no_diamonds": {
+    "E-20302": "Start-up HEX; NNF — no HMB diamonds",
+    "R-20301A/B": "Electrical reactors; NNF — no HMB diamonds",
+    "F-20303": "Start-up path; no HMB diamonds"
+  }
+}

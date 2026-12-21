@@ -1,0 +1,70 @@
+{
+  "drawing": "PFD-61712-A101",
+  "links": {
+    "M-101": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "M-101 HYDRAULIC TRUCK DUMP WITH SCALE"
+    },
+    "T-101": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "T-101 DUMP HOPPER"
+    },
+    "C-101": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "C-101 HOPPER FEEDER"
+    },
+    "C-102": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "C-102 SCREENER FEEDER CONVEYOR"
+    },
+    "S-101": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "S-101 MAGNETIC HEAD PULLEY"
+    },
+    "S-102": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "S-102 VIBRATORY CONVEYOR"
+    },
+    "C-103": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "C-103 RADIAL STACKER CONVEYOR"
+    },
+    "M-103": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "M-103 FRONT END LOADERS"
+    },
+    "T-103": {
+      "inlet_streams": [],
+      "outlet_streams": [
+        "101"
+      ],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "T-103 DRYER FEED BIN"
+    }
+  }
+}

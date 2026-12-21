@@ -1,0 +1,146 @@
+{
+  "drawing": "005-140-003-PFD_201",
+  "links": {
+    "E-20101A/B/C/D/E/F": {
+      "inlet_streams": [
+        "202",
+        "205"
+      ],
+      "outlet_streams": [
+        "203",
+        "206"
+      ],
+      "duty_inlet_streams": [
+        "202",
+        "205"
+      ],
+      "duty_outlet_streams": [
+        "203",
+        "206"
+      ]
+    },
+    "F-20103A/B/C/D/E/F": {
+      "inlet_streams": [
+        "204"
+      ],
+      "outlet_streams": [
+        "205"
+      ],
+      "duty_inlet_streams": [
+        "204"
+      ],
+      "duty_outlet_streams": [
+        "205"
+      ]
+    },
+    "R-20201A/B/C/D/E/F": {
+      "inlet_streams": [
+        "203",
+        "221",
+        "225"
+      ],
+      "outlet_streams": [
+        "204",
+        "215"
+      ],
+      "duty_inlet_streams": [
+        "203",
+        "221",
+        "225"
+      ],
+      "duty_outlet_streams": [
+        "204",
+        "215",
+        "215"
+      ],
+      "name": "JACKETED COMBUSTION REACTOR"
+    },
+    "E-20401": {
+      "inlet_streams": [
+        "207",
+        "230"
+      ],
+      "outlet_streams": [
+        "208",
+        "231"
+      ],
+      "duty_inlet_streams": [
+        "207",
+        "230"
+      ],
+      "duty_outlet_streams": [
+        "208",
+        "231"
+      ]
+    },
+    "C-20501": {
+      "inlet_streams": [
+        "217"
+      ],
+      "outlet_streams": [
+        "218"
+      ],
+      "duty_inlet_streams": [
+        "217"
+      ],
+      "duty_outlet_streams": [
+        "218"
+      ]
+    },
+    "F-20502": {
+      "inlet_streams": [],
+      "outlet_streams": [
+        "217"
+      ],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": []
+    },
+    "F-20202A/B/C/D/E/F": {
+      "inlet_streams": [
+        "226"
+      ],
+      "outlet_streams": [
+        "226"
+      ],
+      "duty_inlet_streams": [
+        "226"
+      ],
+      "duty_outlet_streams": [
+        "226"
+      ]
+    },
+    "F-20402A/B": {
+      "inlet_streams": [
+        "227"
+      ],
+      "outlet_streams": [
+        "227"
+      ],
+      "duty_inlet_streams": [
+        "227"
+      ],
+      "duty_outlet_streams": [
+        "227"
+      ]
+    },
+    "E-20302": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": []
+    },
+    "R-20301A/B": {
+      "name": "ELECTRICAL REACTORS",
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": []
+    },
+    "F-20303": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": []
+    }
+  }
+}

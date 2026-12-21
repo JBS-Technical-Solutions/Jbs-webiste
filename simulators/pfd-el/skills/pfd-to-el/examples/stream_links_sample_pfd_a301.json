@@ -1,0 +1,209 @@
+{
+  "drawing": "PFD-61712-A301",
+  "links": {
+    "H-310": {
+      "inlet_streams": [
+        "300"
+      ],
+      "outlet_streams": [
+        "311"
+      ],
+      "duty_inlet_streams": [
+        "300"
+      ],
+      "duty_outlet_streams": [
+        "311"
+      ],
+      "name": "PYROLYSIS VAPOR HEAT RECOVERY"
+    },
+    "D-301": {
+      "inlet_streams": [
+        "311",
+        "333"
+      ],
+      "outlet_streams": [
+        "312",
+        "318"
+      ],
+      "duty_inlet_streams": [
+        "311",
+        "333"
+      ],
+      "duty_outlet_streams": [
+        "312",
+        "318"
+      ],
+      "name": "HEAVY FRACTION CONDENSER ABSORBER"
+    },
+    "P-318": {
+      "inlet_streams": [
+        "333"
+      ],
+      "outlet_streams": [
+        "318"
+      ],
+      "duty_inlet_streams": [
+        "333"
+      ],
+      "duty_outlet_streams": [
+        "318"
+      ],
+      "name": "D-301 BOTTOMS PUMP"
+    },
+    "H-318": {
+      "inlet_streams": [
+        "318"
+      ],
+      "outlet_streams": [
+        "319"
+      ],
+      "duty_inlet_streams": [
+        "318"
+      ],
+      "duty_outlet_streams": [
+        "319"
+      ],
+      "name": "D-301 BOTTOMS HEAT RECOVERY"
+    },
+    "H-312": {
+      "inlet_streams": [
+        "312"
+      ],
+      "outlet_streams": [
+        "313"
+      ],
+      "duty_inlet_streams": [
+        "312"
+      ],
+      "duty_outlet_streams": [
+        "313"
+      ],
+      "name": "D-301 VAPOR HEAT RECOVERY"
+    },
+    "H-313": {
+      "inlet_streams": [
+        "313"
+      ],
+      "outlet_streams": [
+        "314"
+      ],
+      "duty_inlet_streams": [
+        "313"
+      ],
+      "duty_outlet_streams": [
+        "314"
+      ],
+      "name": "D-301 VAPOR ACHE"
+    },
+    "S-319": {
+      "inlet_streams": [
+        "319"
+      ],
+      "outlet_streams": [
+        "320",
+        "335A"
+      ],
+      "duty_inlet_streams": [
+        "319"
+      ],
+      "duty_outlet_streams": [
+        "320"
+      ],
+      "name": "D-301 BOTTOMS FILTER"
+    },
+    "P-332": {
+      "inlet_streams": [
+        "332"
+      ],
+      "outlet_streams": [
+        "333"
+      ],
+      "duty_inlet_streams": [
+        "332"
+      ],
+      "duty_outlet_streams": [
+        "333"
+      ],
+      "name": "QUENCH RECYCLE PUMP"
+    },
+    "H-314": {
+      "inlet_streams": [
+        "314"
+      ],
+      "outlet_streams": [
+        "315"
+      ],
+      "duty_inlet_streams": [
+        "314"
+      ],
+      "duty_outlet_streams": [
+        "315"
+      ],
+      "name": "D-302 FEED COOLER"
+    },
+    "T-332": {
+      "inlet_streams": [
+        "332"
+      ],
+      "outlet_streams": [
+        "333"
+      ],
+      "duty_inlet_streams": [
+        "332"
+      ],
+      "duty_outlet_streams": [
+        "333"
+      ],
+      "name": "D-301 CIRCULATION SURGE TANK"
+    },
+    "H-315": {
+      "inlet_streams": [
+        "315",
+        "321"
+      ],
+      "outlet_streams": [
+        "316",
+        "340"
+      ],
+      "duty_inlet_streams": [
+        "315",
+        "321"
+      ],
+      "duty_outlet_streams": [
+        "316",
+        "340"
+      ],
+      "name": "D-302 FEED/OVERHEAD HEAT EXCHANGER"
+    },
+    "H-320": {
+      "inlet_streams": [
+        "320"
+      ],
+      "outlet_streams": [
+        "320A"
+      ],
+      "duty_inlet_streams": [
+        "320"
+      ],
+      "duty_outlet_streams": [
+        "320A"
+      ],
+      "name": "HEAVY FRACTION ACHE"
+    },
+    "H-316": {
+      "inlet_streams": [
+        "316"
+      ],
+      "outlet_streams": [
+        "317"
+      ],
+      "duty_inlet_streams": [
+        "316"
+      ],
+      "duty_outlet_streams": [
+        "317"
+      ],
+      "name": "D-302 LIQUID FEED CHILLER"
+    }
+  }
+}

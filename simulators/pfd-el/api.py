@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -113,8 +114,6 @@ def _extractor_mode(override: str | None = None) -> str:
       PFD_EL_OCR_ONLY=1 → ocr
     Default: agent.
     """
-    import os
-
     chosen = _normalize_extractor(override)
     if chosen:
         return chosen
@@ -335,9 +334,16 @@ async def _generate_impl(
         "jpeg",
         "--skip-kg",
     ]
-    # OCR test mode: no Cursor agent AND no curated A101/A201/… packs, so
-    # Cap/Duty/diamonds reflect real OCR only.
-    if extractor == "ocr":
+    # Optional pure-OCR lab switch only. Website Program mode must still attach
+    # verified / bundled diamonds + HMB packs so Cap/Duty/Op can fill — spatial
+    # diamond OCR alone often invents wrong stream ids (e.g. 2040 vs 204).
+    pure_ocr = (os.environ.get("PFD_EL_PURE_OCR") or "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if extractor == "ocr" and pure_ocr:
         cmd += ["--skip-bundled", "--skip-verified-links"]
     try:
         proc = await asyncio.to_thread(_run_cmd, cmd)
@@ -362,8 +368,10 @@ async def _generate_impl(
             "Program mode: legend + stream-diamond OCR (Cursor agent off).",
         )
         log = (
-            log + "\nextractor=ocr (Program / OCR; Cursor agent skipped; "
-            "bundled packs skipped)"
+            log
+            + "\nextractor=ocr (Program / OCR; Cursor agent skipped"
+            + ("; pure OCR — bundled/verified skipped)" if pure_ocr else
+               "; verified/bundled diamonds + HMB packs enabled for Cap/Duty)")
         ).strip()
     else:
         from agent_extract import agent_lock, fill_equipment_json
@@ -400,7 +408,7 @@ async def _generate_impl(
             _attach_companion_hmb_and_relink,
             work,
             skip_stream_ocr=False,
-            skip_bundled=(extractor == "ocr"),
+            skip_bundled=(extractor == "ocr" and pure_ocr),
         )
     except Exception as exc:  # noqa: BLE001
         log = (log + f"\ncompanion HMB re-attach skipped: {exc}").strip()
@@ -519,10 +527,48 @@ async def _generate_impl(
             + "System Purpose sheet was not added — check pipeline logs."
         ).strip()
     elif design_filled == 0:
+        # Distinguish empty HMB vs missing/wrong stream-diamond links.
+        hmb_filled = 0
+        linked_eq = 0
+        try:
+            from pfd2el.hmb_fill import hmb_fill_count, load_hmb_file
+            from pfd2el.models import PfdExtraction
+
+            hmb_path = work / "extract" / "hmb_streams.json"
+            pfd_path = work / "extract" / "pfd_equipment.json"
+            if hmb_path.exists():
+                hmb_filled = hmb_fill_count(load_hmb_file(hmb_path))
+            if pfd_path.exists():
+                pe = PfdExtraction.model_validate_json(
+                    pfd_path.read_text(encoding="utf-8")
+                )
+                linked_eq = sum(
+                    1
+                    for e in pe.equipment
+                    if e.inlet_streams or e.outlet_streams
+                )
+        except Exception:  # noqa: BLE001
+            pass
+        if hmb_filled == 0:
+            detail = (
+                "HMB numbers were not recovered for this drawing "
+                "(outlined tables often need a clearer scan or companion HMB page)."
+            )
+        elif linked_eq == 0:
+            detail = (
+                f"HMB recovered {hmb_filled} streams, but no equipment has "
+                "stream-diamond links — Cap/Duty/Op cannot be calculated."
+            )
+        else:
+            detail = (
+                f"HMB recovered {hmb_filled} streams and {linked_eq} equipment "
+                "have diamond links, but Cap/Duty/Op still blank — linked stream "
+                "ids likely do not match the HMB table."
+            )
         warning = (
             (warning + " " if warning else "")
             + "Equipment tags found, but Cap/Duty/Op columns are blank — "
-            "HMB numbers were not recovered for this drawing."
+            + detail
         ).strip()
 
     return {

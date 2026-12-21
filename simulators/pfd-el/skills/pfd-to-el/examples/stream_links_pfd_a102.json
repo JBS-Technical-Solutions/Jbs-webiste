@@ -1,0 +1,108 @@
+{
+  "drawing": "PFD-61712-A102",
+  "links": {
+    "C-104": {
+      "inlet_streams": [
+        "101"
+      ],
+      "outlet_streams": [
+        "102"
+      ],
+      "duty_inlet_streams": [
+        "101"
+      ],
+      "duty_outlet_streams": [
+        "102"
+      ],
+      "name": "C-104 DRYER FEED SCREW CONVEYOR"
+    },
+    "M-104": {
+      "inlet_streams": [
+        "102",
+        "107"
+      ],
+      "outlet_streams": [
+        "103",
+        "108"
+      ],
+      "duty_inlet_streams": [
+        "102",
+        "107"
+      ],
+      "duty_outlet_streams": [
+        "103",
+        "108"
+      ],
+      "name": "M-104 CROSS FLOW PELLET DRYER"
+    },
+    "T-104": {
+      "inlet_streams": [
+        "103"
+      ],
+      "outlet_streams": [],
+      "duty_inlet_streams": [
+        "103"
+      ],
+      "duty_outlet_streams": [],
+      "name": "T-104 DRIED BIOMASS HOPPER"
+    },
+    "T-105": {
+      "inlet_streams": [
+        "104"
+      ],
+      "outlet_streams": [],
+      "duty_inlet_streams": [
+        "104"
+      ],
+      "duty_outlet_streams": [],
+      "name": "T-105 LOCK HOPPER"
+    },
+    "T-106": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "T-106 FEED HOPPER"
+    },
+    "M-102": {
+      "inlet_streams": [],
+      "outlet_streams": [],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "M-102 HAMMERMILL"
+    },
+    "T-102": {
+      "inlet_streams": [],
+      "outlet_streams": [
+        "104"
+      ],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "T-102 HAMMERMILL SURGE BIN"
+    },
+    "C-105": {
+      "inlet_streams": [],
+      "outlet_streams": [
+        "105"
+      ],
+      "duty_inlet_streams": [],
+      "duty_outlet_streams": [],
+      "name": "C-105 BIOMASS FEED SCREW CONVEYOR"
+    },
+    "K-101": {
+      "inlet_streams": [
+        "108"
+      ],
+      "outlet_streams": [
+        "110"
+      ],
+      "duty_inlet_streams": [
+        "108"
+      ],
+      "duty_outlet_streams": [
+        "110"
+      ],
+      "name": "K-101 FLUE GAS BLOWER"
+    }
+  }
+}
