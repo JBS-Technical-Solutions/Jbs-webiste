@@ -4,7 +4,9 @@
 Sections:
   - title + review note
   - overall purpose
+  - facility purpose (all areas combined; no Area labels in the text)
   - process summary
+  - area purpose summary
   - inputs / outputs
   - equipment roles table
   - assumptions
@@ -38,6 +40,7 @@ def _sheet_layout() -> dict[str, Any]:
             ),
             "sections": {
                 "overall_purpose": "1. Overall purpose",
+                "facility_purpose": "1b. Facility purpose",
                 "process_summary": "2. Process summary",
                 "area_purpose_summary": "2b. Area purpose summary",
                 "inputs": "3. Inputs",
@@ -168,6 +171,7 @@ def build_sheet_payload(
     confidence: Optional[dict[str, Any]] = None,
     system_type: Optional[dict[str, Any]] = None,
     area_purpose_summaries: Optional[list[dict[str, str]]] = None,
+    facility_purpose: Optional[str] = None,
 ) -> dict[str, Any]:
     """Assemble content for the sheet from Step 11/12 (+ fallbacks)."""
     validation = validation or {}
@@ -176,6 +180,16 @@ def build_sheet_payload(
     confidence = confidence or {}
     system_type = system_type or {}
     area_purpose_summaries = list(area_purpose_summaries or [])
+    facility_purpose_text = (facility_purpose or "").strip()
+    if not facility_purpose_text:
+        try:
+            from build_area_purpose_summaries import build_facility_purpose_summary
+
+            facility_purpose_text = build_facility_purpose_summary(
+                area_purpose_summaries
+            )
+        except Exception:  # noqa: BLE001
+            facility_purpose_text = ""
 
     ready = validation.get("sheet_ready") or {}
     match = (system_type.get("match") or {}) if system_type else {}
@@ -243,6 +257,7 @@ def build_sheet_payload(
         "drawing_number": drawing_number,
         "review_note": REVIEW_NOTE,
         "overall_purpose": overall,
+        "facility_purpose": facility_purpose_text,
         "process_summary": process,
         "process_summary_segments": process_segments,
         "process_summary_by_pfd": process_by_pfd,
@@ -288,6 +303,12 @@ def write_system_purpose_sheet(excel_path: Path, payload: dict[str, Any]) -> Pat
 
     row = _write_section_header(ws, row, sections.get("overall_purpose") or "1. Overall purpose")
     row = _write_paragraph(ws, row, str(payload.get("overall_purpose") or ""))
+    row += 1
+
+    row = _write_section_header(
+        ws, row, sections.get("facility_purpose") or "1b. Facility purpose"
+    )
+    row = _write_paragraph(ws, row, str(payload.get("facility_purpose") or ""))
     row += 1
 
     row = _write_section_header(ws, row, sections.get("process_summary") or "2. Process summary")

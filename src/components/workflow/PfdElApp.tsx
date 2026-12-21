@@ -84,14 +84,17 @@ function fmt(v: string | number | null | undefined) {
   return String(v);
 }
 
+/** Multipage OCR can run well past an hour; keep polling while the server job lives. */
+const JOB_POLL_MS = 5_000;
+const JOB_POLL_LIMIT_MS = 3 * 60 * 60 * 1000; // 3 hours
+
 async function pollJob(
   jobId: string,
   onPhase: (message: string) => void,
 ): Promise<GenerateApiResponse> {
   const started = Date.now();
-  const limitMs = 40 * 60 * 1000;
-  while (Date.now() - started < limitMs) {
-    await new Promise((resolve) => setTimeout(resolve, 4000));
+  while (Date.now() - started < JOB_POLL_LIMIT_MS) {
+    await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
     const mins = Math.max(1, Math.round((Date.now() - started) / 60000));
     const res = await fetch(`/api/pfd-el/jobs/${jobId}`, { cache: "no-store" });
     const data = (await res.json().catch(() => ({}))) as GenerateApiResponse;
@@ -109,7 +112,7 @@ async function pollJob(
     if (data.status === "done") return data;
   }
   throw new Error(
-    "PFD extract is still running after 40 minutes. Try again with fewer pages.",
+    "PFD extract is still running after 3 hours. The server job may still finish — refresh later or retry with fewer pages.",
   );
 }
 
@@ -128,6 +131,8 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
   const excelUrlRef = useRef<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [jobName, setJobName] = useState("my-pfd");
+  /** agent = Cursor agent; ocr = programmatic OCR pipeline */
+  const [interpretation, setInterpretation] = useState<"agent" | "ocr">("agent");
   const [dragOver, setDragOver] = useState(false);
   const [running, setRunning] = useState(false);
   const [phase, setPhase] = useState<string | null>(null);
@@ -178,6 +183,7 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
       const body = new FormData();
       body.append("file", file);
       body.append("job_name", jobName.trim() || file.name.replace(/\.pdf$/i, "") || "my-pfd");
+      body.append("extractor", interpretation);
 
       const res = await fetch("/api/pfd-el/generate", {
         method: "POST",
@@ -414,6 +420,63 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
               <p className="mt-2 text-xs leading-relaxed text-muted">
                 Used for the work folder and Excel file name.
               </p>
+
+              <fieldset className="mt-5" disabled={running}>
+                <legend className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">
+                  Interpretation method
+                </legend>
+                <div className="mt-3 grid gap-2">
+                  <label
+                    className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 transition ${
+                      interpretation === "agent"
+                        ? "border-accent/60 bg-accent-soft/40"
+                        : "border-line bg-soft/60 hover:border-accent/30"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="interpretation"
+                      value="agent"
+                      checked={interpretation === "agent"}
+                      onChange={() => setInterpretation("agent")}
+                      className="mt-1 accent-[var(--accent,#f47a00)]"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-ink">
+                        Interpretation using Agent
+                      </span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                        Cursor agent reads tags and stream diamonds on the drawing.
+                      </span>
+                    </span>
+                  </label>
+                  <label
+                    className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 transition ${
+                      interpretation === "ocr"
+                        ? "border-accent/60 bg-accent-soft/40"
+                        : "border-line bg-soft/60 hover:border-accent/30"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="interpretation"
+                      value="ocr"
+                      checked={interpretation === "ocr"}
+                      onChange={() => setInterpretation("ocr")}
+                      className="mt-1 accent-[var(--accent,#f47a00)]"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-ink">
+                        Interpretation using Program
+                      </span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                        Legend and stream-diamond OCR only — no Cursor agent.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+
               <div className="mt-auto flex flex-col gap-3 pt-6">
                 <button
                   type="button"

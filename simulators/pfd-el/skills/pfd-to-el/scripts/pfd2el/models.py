@@ -69,16 +69,27 @@ class EquipmentItem(BaseModel):
 class SheetConnector(BaseModel):
     """Off-page / inter-PFD inlet or outlet connector (rule 5).
 
+    Printed callout example::
+        FLUE GAS
+        TO M-703
+        PFD-61712-A701
+
+    Read as: material ``flue gas`` leaves this sheet toward equipment ``M-703``
+    on drawing ``PFD-61712-A701`` (A701 → Area-A7, sheet 01 of that area).
+
     Match across PFDs using:
     a. remote PFD / drawing number
     b. remote (and/or local) equipment tag
-    c. stream number on both sides (required for a confident process-flow link)
+    c. stream number on both sides (when printed — preferred for KG FEEDS)
     """
 
     direction: str = Field(
         description="'out' = stream leaving this PFD toward another; 'in' = stream arriving from another PFD"
     )
-    stream_id: str = Field(description="Stream diamond / HMB column on this connector")
+    stream_id: str = Field(
+        default="",
+        description="Stream diamond / HMB column on this connector (blank if not printed)",
+    )
     remote_pfd: Optional[str] = Field(
         None, description="PFD / drawing number where the stream comes from or goes to"
     )
@@ -88,6 +99,10 @@ class SheetConnector(BaseModel):
     local_equipment: Optional[str] = Field(
         None, description="Equipment tag on this PFD attached to the connector"
     )
+    material: Optional[str] = Field(
+        None,
+        description="Printed fluid / solid name on the connector (e.g. FLUE GAS)",
+    )
     label: Optional[str] = Field(None, description="Raw connector text as printed")
     confidence: float = 0.8
 
@@ -96,6 +111,13 @@ class SheetConnector(BaseModel):
     def _confidence_number(cls, value: Any) -> Any:
         if value is None or value == "":
             return 0.8
+        return value
+
+    @field_validator("stream_id", mode="before")
+    @classmethod
+    def _stream_id_str(cls, value: Any) -> Any:
+        if value is None:
+            return ""
         return value
 
 

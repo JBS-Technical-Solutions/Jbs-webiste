@@ -83,7 +83,10 @@ def run_system_purpose_pipeline(
             build_sheet_payload,
             write_system_purpose_sheet,
         )
-        from build_area_purpose_summaries import build_area_purpose_summaries
+        from build_area_purpose_summaries import (
+            build_area_purpose_summaries,
+            build_facility_purpose_summary,
+        )
         import json
 
         # Step 1
@@ -284,6 +287,7 @@ def run_system_purpose_pipeline(
             ),
             joined=joined,
         )
+        facility_purpose = build_facility_purpose_summary(area_summaries)
         payload = build_sheet_payload(
             validation=validation,
             sentences=with_nums,
@@ -291,11 +295,14 @@ def run_system_purpose_pipeline(
             confidence=confidence,
             system_type=system_type,
             area_purpose_summaries=area_summaries,
+            facility_purpose=facility_purpose,
         )
         write_system_purpose_sheet(excel_path, payload)
         result["steps_ok"].append("13_sheet")
         if area_summaries:
             result["area_columns"] = [a.get("area") for a in area_summaries]
+        if facility_purpose:
+            result["facility_purpose_chars"] = len(facility_purpose)
         result["ok"] = True
         result["sheet"] = "System Purpose"
         return result

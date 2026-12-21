@@ -310,11 +310,12 @@ def _section_purpose_from_equipment(names: list[str] | None) -> str:
             "biomass is dried, milled, and locked into the pressurized feed system"
         )
 
-    # Area 2 — conversion
+    # Area 2 — conversion (main product = pyrolysis vapor)
     if "fluidized bed" in b or "char combustor" in b:
         return (
-            "feedstock is converted in the catalytic fluidized bed while catalyst "
-            "is regenerated in the char combustor with cyclone and heat recovery"
+            "feedstock is converted in the catalytic fluidized bed into pyrolysis "
+            "vapor, while catalyst is regenerated in the char combustor and heat "
+            "is recovered from the reaction and combustion gases"
         )
 
     # Area 3 — quench / product recovery / gas treating
@@ -391,6 +392,19 @@ def _clean_summary_sentence(text: str) -> str:
     s = re.sub(r"^(Feed|Product)\b", "The process stream", s)
     s = re.sub(r"\bthe the\b", "the", s, flags=re.I)
     s = re.sub(r"\bThe the\b", "The", s)
+    # Area Purpose must name one inventory matter — never solid+liquid together.
+    s = re.sub(
+        r"\bsolid\s+(?:or|and)\s+liquid\s+inventory\b",
+        "inventory",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(
+        r"\bsolid\s+(?:or|and)\s+liquid\b",
+        "process",
+        s,
+        flags=re.I,
+    )
     return s.strip(" ,;")
 
 
@@ -465,44 +479,93 @@ def _section_clause(block: dict[str, Any]) -> str:
 
 
 def _area_purpose_theme(*, blob: str, area_label: str) -> str:
-    """One-line area purpose from equipment + process wording."""
+    """One-line area purpose from equipment + process wording.
+
+    Always name the area's main product when known — an Area Purpose without
+    the product is not useful. Applies to every area, not one sheet.
+    """
     b = (blob or "").lower()
     if any(k in b for k in ("wood chip", "biomass", "dryer", "hammermill", "stacker", "truck dump")):
         return (
-            "prepares and conditions solid biomass feedstock so it can be fed "
-            "safely to the downstream conversion train"
+            "prepares and conditions solid biomass feedstock as the main product "
+            "of this area so it can be fed safely to the downstream conversion train"
         )
     if any(k in b for k in ("char combustor", "fluidized bed", "catalytic fluidized", "catalyst steam stripper")):
         return (
-            "converts the prepared feedstock, regenerates catalyst, and recovers "
-            "heat from the reaction and combustion gases"
+            "converts the prepared feedstock in the catalytic fluidized bed into "
+            "pyrolysis vapor as the main product, while regenerating catalyst and "
+            "recovering heat from the reaction and combustion gases"
         )
     # Reform / H2 train before generic WGS/PSA (Area-A5 vs Area-A3).
     if any(k in b for k in ("steam reformer", "pyrolysis offgas compressor", "reformer combustor")):
         return (
             "reforms pyrolysis offgas to syngas, shifts CO to hydrogen, and "
-            "purifies the hydrogen product in PSA"
+            "delivers purified hydrogen as the main product from PSA"
         )
     if any(k in b for k in ("hydrocracker", "gasoline column", "diesel column", "hydrotreater", "ht feed")):
         return (
-            "hydrotreats the organic liquid, fractionates it into gasoline and "
-            "diesel cuts, and hydrocracks the heavier fraction"
+            "hydrotreats the organic liquid and fractionates it into gasoline and "
+            "diesel cuts as the main products, then hydrocracks the heavier fraction"
         )
     if any(k in b for k in ("condenser absorber", "light fraction", "heavy fraction", "organic product surge")):
         return (
-            "recovers condensable organics from pyrolysis vapor, shifts the "
-            "remaining light gas, and purifies it in PSA"
+            "recovers condensable organic liquid from pyrolysis vapor as the main "
+            "product, then shifts the remaining light gas and purifies it in PSA"
         )
     if any(k in b for k in ("psa", "wgs")):
         return (
-            "treats and purifies the light-gas stream for downstream hydrogen use"
+            "treats and purifies the light-gas stream and delivers hydrogen-rich "
+            "gas as the main product for downstream use"
         )
     if any(k in b for k in ("flare", "tail gas", "thermal oxid")):
-        return "collects and disposes of offgas and residual process vapors safely"
+        return (
+            "collects and disposes of offgas and residual process vapors safely "
+            "as the main duty of this area"
+        )
     if any(k in b for k in ("ammonia", "reformate", "combustion reactor")):
-        return "preheats and converts ammonia into reformate, then cools the product"
+        return (
+            "preheats and converts ammonia into reformate as the main product, "
+            "then cools the product"
+        )
     _ = area_label
-    return "moves the process stream through linked drawings in sequence and delivers the area product onward"
+    return (
+        "moves the process stream through linked drawings in sequence and "
+        "delivers the area main product onward"
+    )
+
+
+def _sanitize_area_purpose_text(text: str) -> str:
+    """Guard rails for every Area Purpose (not one-area patches)."""
+    s = re.sub(r"\s+", " ", (text or "").strip())
+    s = re.sub(
+        r"\bsolid\s+(?:or|and)\s+liquid\s+inventory\b",
+        "inventory",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(
+        r"\bsolid\s+(?:or|and)\s+liquid\b",
+        "process",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(r"\bthe the\b", "the", s, flags=re.I)
+    return s.strip()
+
+
+def _pfd_display_name(block: dict[str, Any], *, index: int) -> str:
+    """Short drawing name for Area Purpose (e.g. PFD-61712-A201)."""
+    label = str(block.get("label") or "").strip()
+    m = re.search(r"(PFD[-_][\w.\-]+)", label, flags=re.I)
+    if m:
+        return m.group(1)
+    code = _SHEET_AREA_CODE.search(label.upper())
+    if code:
+        return f"PFD-{code.group(0)}"
+    sheet = str(block.get("sheet_name") or "").strip()
+    if sheet:
+        return sheet
+    return f"drawing {index + 1}"
 
 
 def _combine_area_from_pfd_summaries(
@@ -512,9 +575,12 @@ def _combine_area_from_pfd_summaries(
 ) -> str:
     """Build Area Purpose from section purposes + outlet→inlet stream continuity.
 
-    Rule: shared outlet→inlet streams between successive PFDs drive the narrative
-    order. The bridge wording names the handoff in plain language only — never
-    print stream diamond numbers in the Area Purpose text.
+    Structure:
+      1) Area lead naming the main product / duty
+      2) Each PFD's purpose named in process sequence
+      3) Connection sentence between successive PFDs (shared streams when known)
+
+    Stream diamond numbers are never printed in the Area Purpose text.
     """
     blocks = [
         b
@@ -540,12 +606,17 @@ def _combine_area_from_pfd_summaries(
         clause = _section_clause(block)
         if not clause:
             continue
+        pfd_name = _pfd_display_name(block, index=index)
 
         if index == 0:
-            parts.append(f"Upstream, {clause}.")
+            if len(blocks) == 1:
+                parts.append(f"On {pfd_name}, {clause}.")
+            else:
+                parts.append(f"First, on {pfd_name}, {clause}.")
             continue
 
         prev = blocks[index - 1]
+        prev_name = _pfd_display_name(prev, index=index - 1)
         handoff = _handoff_streams(
             _stream_set(prev.get("outlet_streams")),
             _stream_set(prev.get("inlet_streams")),
@@ -554,14 +625,16 @@ def _combine_area_from_pfd_summaries(
         )
         if handoff:
             parts.append(
-                "The process stream leaving the previous section then feeds "
-                f"the next, where {clause}."
+                f"The process stream leaving {prev_name} then continues into "
+                f"{pfd_name}, where {clause}."
             )
         else:
-            parts.append(f"Within the same area, the train continues as {clause}.")
+            parts.append(
+                f"Next in sequence, on {pfd_name}, {clause}."
+            )
 
     body = " ".join(parts).strip()
-    return f"{lead} {body}".strip()
+    return _sanitize_area_purpose_text(f"{lead} {body}".strip())
 
 
 def _match_pfd_summary(
@@ -737,7 +810,7 @@ def build_area_purpose_summaries(
         blocks.sort(key=lambda b: _drawing_sort_key(b.get("label")))
         if process_summaries:
             summary = _combine_area_from_pfd_summaries(
-                area_label=label,
+            area_label=label,
                 pfd_blocks=blocks,
             )
         else:
@@ -755,8 +828,424 @@ def build_area_purpose_summaries(
         out.append(
             {
                 "area": label,
-                "summary": summary,
+                "summary": _sanitize_area_purpose_text(summary),
                 "pfd_count": str(len(blocks)),
             }
         )
     return out
+
+
+_AREA_LABEL_RE = re.compile(
+    r"\b(?:Area[\s\-_/]*A?\d+|Module[\s\-_/]*\d+)\b",
+    re.I,
+)
+
+
+def _strip_area_mentions(text: str) -> str:
+    """Remove Area/Module labels from facility narrative (user rule)."""
+    s = _AREA_LABEL_RE.sub("", text or "")
+    s = re.sub(r"\s{2,}", " ", s)
+    s = re.sub(r"\s+([,.;:])", r"\1", s)
+    s = re.sub(r"\(\s*\)", "", s)
+    return s.strip(" ,;")
+
+
+def _theme_clause_from_area_summary(summary: str) -> str:
+    """First sentence of an Area Purpose, without the Area-A* lead label."""
+    text = _strip_area_mentions(summary or "")
+    # Drop a leftover leading "Area-A1 prepares…" style if strip left the verb phrase only.
+    text = re.sub(
+        r"^(?:Area[\s\-_/]*A?\d+|Module[\s\-_/]*\d+)\s+",
+        "",
+        text,
+        flags=re.I,
+    ).strip()
+    sentences = _split_sentences(text)
+    if not sentences:
+        return ""
+    clause = sentences[0].rstrip(".")
+    # Prefer the purpose theme (first sentence), not the long Upstream body.
+    return _strip_area_mentions(clause)
+
+
+def _facility_stage_profile(theme: str) -> dict[str, str]:
+    """Map one area theme to a concise stage duty + named product + handoff material.
+
+    Facility Purpose must name each stage product in order — without dumping the
+    full Area Purpose text.
+    """
+    t = _strip_area_mentions(theme or "").strip().rstrip(".")
+    low = t.lower()
+
+    # Most-specific trains first so shared words (organic liquid / pyrolysis vapor)
+    # do not steal a later stage's identity.
+    if any(k in low for k in ("wood chip", "biomass feedstock", "dryer", "hammermill", "truck dump", "stacker")):
+        return {
+            "kind": "feed_prep",
+            "duty": "prepares and conditions solid biomass feedstock",
+            "product": "conditioned biomass feedstock",
+            "handoff": "conditioned biomass feedstock",
+        }
+    if any(k in low for k in ("hydrotreat", "hydrocrack", "gasoline", "diesel")):
+        return {
+            "kind": "hydroprocessing",
+            "duty": (
+                "hydrotreats the organic liquid and fractionates it into gasoline "
+                "and diesel cuts, then hydrocracks the heavier fraction"
+            ),
+            "product": "gasoline and diesel cuts",
+            "handoff": "gasoline and diesel cuts",
+        }
+    if any(k in low for k in ("steam reformer", "pyrolysis offgas", "reformer combustor")):
+        return {
+            "kind": "reforming",
+            "duty": (
+                "reforms pyrolysis offgas to syngas, shifts CO to hydrogen, and "
+                "purifies hydrogen in PSA"
+            ),
+            "product": "purified hydrogen",
+            "handoff": "purified hydrogen",
+        }
+    if any(
+        k in low
+        for k in (
+            "condenser",
+            "organic product",
+            "heavy fraction",
+            "light fraction",
+            "quench",
+            "recovers condensable",
+        )
+    ):
+        return {
+            "kind": "recovery",
+            "duty": (
+                "cools and quenches the pyrolysis vapor to recover condensable "
+                "organic liquid, then separates pyrolysis offgas"
+            ),
+            "product": "organic liquid and pyrolysis offgas",
+            "handoff": "organic liquid",
+            "co_handoff": "pyrolysis offgas",
+        }
+    if any(
+        k in low
+        for k in (
+            "fluidized bed",
+            "char combustor",
+            "catalytic fluidized",
+            "into pyrolysis vapor",
+        )
+    ):
+        return {
+            "kind": "conversion",
+            "duty": (
+                "converts the conditioned feedstock in the catalytic fluidized bed "
+                "into pyrolysis vapor, while regenerating catalyst and recovering heat"
+            ),
+            "product": "pyrolysis vapor",
+            "handoff": "pyrolysis vapor",
+        }
+    if any(k in low for k in ("psa", "wgs")) and "reform" not in low:
+        return {
+            "kind": "gas_treating",
+            "duty": (
+                "shifts and purifies the light-gas stream to a hydrogen-rich product"
+            ),
+            "product": "hydrogen-rich gas",
+            "handoff": "hydrogen-rich gas",
+        }
+    if any(k in low for k in ("flare", "tail gas", "thermal oxid")):
+        return {
+            "kind": "disposal",
+            "duty": (
+                "collects and safely disposes of offgas and residual process vapors"
+            ),
+            "product": "treated offgas to disposal",
+            "handoff": "offgas",
+        }
+    if any(k in low for k in ("ammonia", "reformate")):
+        return {
+            "kind": "ammonia",
+            "duty": "preheats and converts ammonia into reformate, then cools it",
+            "product": "reformate",
+            "handoff": "reformate",
+        }
+
+    # Fallback: keep a tightened theme clause; still try to name a product.
+    clause = t[0].lower() + t[1:] if t else "advances the process stream"
+    product = "the area product"
+    m = re.search(
+        r"\b(?:into|as(?:\s+the)?\s+main\s+products?|delivers?)\s+([^,]{3,60})",
+        low,
+    )
+    if m:
+        product = m.group(1).strip(" .")
+    return {
+        "kind": "other",
+        "duty": clause,
+        "product": product,
+        "handoff": product,
+    }
+
+
+def _facility_main_products(stages: list[dict[str, str]]) -> list[str]:
+    """Plant-level finished products (not intermediate handoffs), in process order."""
+    finished: list[str] = []
+    kinds = {s.get("kind") for s in stages}
+    for stage in stages:
+        kind = stage.get("kind") or ""
+        product = (stage.get("product") or "").strip()
+        if not product:
+            continue
+        # Skip pure intermediates that are only feed to the next train.
+        if kind in {"feed_prep", "conversion"} and (
+            "hydroprocessing" in kinds or "recovery" in kinds or "reforming" in kinds
+        ):
+            continue
+        if kind == "recovery" and "hydroprocessing" in kinds:
+            # Organic liquid is intermediate to gasoline/diesel when hydroprocessing exists.
+            continue
+        if kind == "gas_treating" and "reforming" in kinds:
+            continue
+        if product.lower() not in {p.lower() for p in finished}:
+            finished.append(product)
+    if finished:
+        return finished
+    # If only early trains uploaded, still name what this facility delivers now.
+    for stage in reversed(stages):
+        product = (stage.get("product") or "").strip()
+        if product:
+            return [product]
+    return ["the finished process products"]
+
+
+def _join_product_list(products: list[str]) -> str:
+    items = [p for p in products if p]
+    if not items:
+        return "the finished process products"
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return ", ".join(items[:-1]) + f", and {items[-1]}"
+
+
+def _facility_lead_from_stages(stages: list[dict[str, str]], blob: str) -> str:
+    """Opening sentence: feed + main products (no Area names)."""
+    b = (blob or "").lower()
+    products = _join_product_list(_facility_main_products(stages))
+    kinds = {s.get("kind") for s in stages}
+
+    if "feed_prep" in kinds or any(k in b for k in ("biomass", "wood chip")):
+        if any(k in kinds for k in ("conversion", "recovery", "hydroprocessing", "reforming")):
+            return (
+                f"This facility converts solid biomass into {products} as its "
+                f"main products."
+            )
+        return (
+            f"This facility prepares solid biomass and delivers {products} "
+            f"as its main product."
+        )
+    if "ammonia" in kinds or "ammonia" in b:
+        return (
+            f"This facility converts ammonia into {products} as its main product."
+        )
+    return (
+        f"This facility processes the plant feed through linked trains and "
+        f"delivers {products} as its main products."
+    )
+
+
+def _facility_continuity_bridge(
+    prev: dict[str, str],
+    nxt: dict[str, str],
+) -> str:
+    """Material-named handoff between successive facility stages (real continuity).
+
+    Prefer the material the *destination* train actually consumes when known
+    (e.g. reforming takes pyrolysis offgas, not gasoline/diesel liquid).
+    When the previous stage does not produce that feed (parallel branch),
+    mark the bridge as a separate path rather than a false serial handoff.
+    """
+    nxt_kind = nxt.get("kind") or ""
+    prev_kind = prev.get("kind") or ""
+    dest_feed = {
+        "conversion": "conditioned biomass feedstock",
+        "recovery": "pyrolysis vapor",
+        "hydroprocessing": "organic liquid",
+        "reforming": "pyrolysis offgas",
+        "gas_treating": "light gas",
+        "disposal": "residual offgas",
+        "ammonia": "ammonia feed",
+    }
+    serial_pairs = {
+        ("feed_prep", "conversion"): "conditioned biomass feedstock",
+        ("conversion", "recovery"): "pyrolysis vapor",
+        ("recovery", "hydroprocessing"): "organic liquid",
+        ("recovery", "reforming"): "pyrolysis offgas",
+        ("recovery", "gas_treating"): "pyrolysis offgas",
+        ("gas_treating", "reforming"): "syngas",
+    }
+    material = serial_pairs.get((prev_kind, nxt_kind))
+    branched = False
+    if not material:
+        # Destination-known feed that previous stage did not just hand off.
+        material = dest_feed.get(nxt_kind) or (
+            prev.get("handoff") or prev.get("product") or "the process stream"
+        )
+        prev_products = " ".join(
+            [
+                prev.get("handoff") or "",
+                prev.get("co_handoff") or "",
+                prev.get("product") or "",
+            ]
+        ).lower()
+        needed = (dest_feed.get(nxt_kind) or "").lower()
+        if needed and needed not in prev_products:
+            branched = True
+            material = dest_feed[nxt_kind]
+        elif prev_kind == "recovery" and nxt_kind == "hydroprocessing":
+            material = prev.get("handoff") or "organic liquid"
+        elif nxt_kind == "reforming":
+            material = "pyrolysis offgas"
+            if prev_kind not in {"recovery", "gas_treating"}:
+                branched = True
+
+    material = str(material).strip()
+    dest_by_kind = {
+        "conversion": "catalytic conversion",
+        "recovery": "quench and product recovery",
+        "hydroprocessing": "hydrotreating and fractionation",
+        "reforming": "reforming and hydrogen purification",
+        "gas_treating": "gas treating and purification",
+        "disposal": "offgas disposal",
+        "ammonia": "ammonia conversion",
+        "feed_prep": "feedstock preparation",
+    }
+    dest = dest_by_kind.get(nxt_kind, "the next process train")
+    plural = (
+        " and " in material.lower()
+        or material.lower().endswith("cuts")
+        or material.lower().endswith("products")
+        or material.lower().endswith("gases")
+    )
+    if branched:
+        if plural:
+            return f"Separately, those {material} continue into {dest}"
+        return f"Separately, that {material} continues into {dest}"
+    if plural:
+        return f"Those {material} then continue into {dest}"
+    return f"That {material} then continues into {dest}"
+
+
+def _facility_stage_sentence(
+    stage: dict[str, str],
+    *,
+    index: int,
+    total: int,
+) -> str:
+    """One concise stage sentence: duty + named product (no Area dump)."""
+    duty = (stage.get("duty") or "").strip().rstrip(".")
+    product = (stage.get("product") or "").strip()
+    if not duty:
+        return ""
+    # Avoid "duty … as product" duplication when duty already names the product.
+    if product and product.lower() not in duty.lower():
+        core = f"{duty}, delivering {product}"
+    else:
+        core = duty
+    if index == 0:
+        return f"First, the plant {core}."
+    if index == total - 1:
+        return f"Finally, the plant {core}."
+    return f"Next, the plant {core}."
+
+
+def _sanitize_facility_purpose(text: str) -> str:
+    """Same accuracy guards as Process / Area Purpose."""
+    s = _sanitize_area_purpose_text(text or "")
+    s = _strip_area_mentions(s)
+    # No dual-phase inventory wording at facility level either.
+    s = re.sub(
+        r"\bsolid\s+(?:or|and)\s+liquid\s+inventory\b",
+        "inventory",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(r"\bthe the\b", "the", s, flags=re.I)
+    s = re.sub(r"\s{2,}", " ", s).strip()
+    return s
+
+
+def build_facility_purpose_summary(
+    area_purpose_summaries: Optional[list[dict[str, Any]]] = None,
+) -> str:
+    """Build a concise plant narrative from Area Purposes — never name Areas.
+
+    Rules:
+      1) Lead names the facility main products
+      2) Each stage states its duty and product in process order
+      3) Bridges use the previous stage's real product (continuity)
+      4) Concise but complete — no Area-Purpose dump, no missing key points
+      5) Same accuracy sanitizers as Process / Area Purpose
+    """
+    rows = [r for r in (area_purpose_summaries or []) if isinstance(r, dict)]
+    themes: list[str] = []
+    for row in rows:
+        label = str(row.get("area") or "")
+        if "unassigned" in label.lower():
+            continue
+        clause = _theme_clause_from_area_summary(str(row.get("summary") or ""))
+        if not clause:
+            continue
+        clause = _strip_area_mentions(clause)
+        if clause and clause.lower() not in {t.lower() for t in themes}:
+            themes.append(clause)
+
+    if not themes:
+        return (
+            "Facility purpose is not available yet — Area Purpose text was "
+            "missing for this upload."
+        )
+
+    stages = [_facility_stage_profile(theme) for theme in themes]
+    # Drop empty / duplicate consecutive kinds (e.g. two gas-treating themes).
+    compact: list[dict[str, str]] = []
+    for stage in stages:
+        if not (stage.get("duty") or "").strip():
+            continue
+        if compact and compact[-1].get("kind") == stage.get("kind") and stage.get("kind") != "other":
+            # Keep the richer duty text.
+            if len(stage.get("duty") or "") > len(compact[-1].get("duty") or ""):
+                compact[-1] = stage
+            continue
+        compact.append(stage)
+    stages = compact or stages
+
+    blob = " ".join(themes)
+    lead = _facility_lead_from_stages(stages, blob)
+    parts: list[str] = [lead]
+    total = len(stages)
+    for index, stage in enumerate(stages):
+        if index > 0:
+            bridge = _facility_continuity_bridge(stages[index - 1], stage)
+            # Attach bridge to the coming stage sentence for tighter prose.
+            stage_sentence = _facility_stage_sentence(
+                stage, index=index, total=total
+            )
+            if bridge and stage_sentence:
+                # "That pyrolysis vapor then continues into quench…. Next, the plant …"
+                # Merge into one continuity + duty beat when possible.
+                duty = (stage.get("duty") or "").strip().rstrip(".")
+                product = (stage.get("product") or "").strip()
+                if product and product.lower() not in duty.lower():
+                    parts.append(f"{bridge}, where the plant {duty}, delivering {product}.")
+                else:
+                    parts.append(f"{bridge}, where the plant {duty}.")
+                continue
+        sentence = _facility_stage_sentence(stage, index=index, total=total)
+        if sentence:
+            parts.append(sentence)
+
+    narrative = " ".join(p for p in parts if p).strip()
+    return _sanitize_facility_purpose(narrative)

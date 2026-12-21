@@ -9,6 +9,7 @@ text.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any, Optional
@@ -729,6 +730,18 @@ def _verb(label: str, singular: str, plural: str) -> str:
     return plural if _is_plural_equipment(label) else singular
 
 
+def _dest_phrase(next_name: Optional[str], *, with_the: bool = True) -> str:
+    """Format a handoff destination without producing 'the the next area'."""
+    text = (next_name or "").strip()
+    if not text:
+        return ""
+    if text.lower().startswith("the "):
+        return text
+    if re.match(r"^[A-Z]{1,4}-?\d+", text):
+        return text
+    return f"the {text}" if with_the else text
+
+
 def _next_equipment_name(
     items: list[tuple[str, dict[str, Any], str]],
     start_index: int,
@@ -745,6 +758,488 @@ def _next_equipment_name(
                 return eq_name
     if start_index + 1 < len(items):
         return items[start_index + 1][2]
+    return None
+
+
+def _load_connectors_near_excel(
+    excel_path: Path,
+    *,
+    drawing_hint: str = "",
+) -> list[dict[str, Any]]:
+    """Load rule-5 connectors from nearby page extracts when joined lacks them."""
+    root = Path(excel_path).resolve().parent
+    candidates = [
+        root / "extract" / "pages",
+        root.parent / "extract" / "pages",
+        root / "pages",
+    ]
+    hint = (drawing_hint or "").upper()
+    hint_token = ""
+    m = re.search(r"(A\d{3})", hint)
+    if m:
+        hint_token = m.group(1)
+    # Without a sheet code (A102…) do not guess across every page extract.
+    if not hint_token:
+        return []
+    found: list[dict[str, Any]] = []
+    for pages_dir in candidates:
+        if not pages_dir.is_dir():
+            continue
+        for pfd_json in sorted(pages_dir.glob("**/pfd_equipment.json")):
+            try:
+                data = json.loads(pfd_json.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            drawing = str(data.get("drawing_number") or data.get("title") or "").upper()
+            folder = pfd_json.parent.name.upper()
+            if (
+                hint_token not in drawing
+                and hint_token not in folder
+                and hint_token not in str(pfd_json).upper()
+            ):
+                continue
+            for conn in data.get("connectors") or []:
+                if isinstance(conn, dict):
+                    found.append(conn)
+        if found:
+            break
+    return found
+
+
+def _stream_consumer_index(
+    majors: list[dict[str, Any]],
+) -> dict[str, list[str]]:
+    """Map stream id → major tags that take it as inlet on this drawing."""
+    consumers: dict[str, list[str]] = {}
+    for item in majors:
+        tag = str(item.get("tag") or "")
+        if not tag:
+            continue
+        for sid in item.get("inlet_streams") or []:
+            key = str(sid).strip()
+            if not key:
+                continue
+            consumers.setdefault(key, []).append(tag)
+    return consumers
+
+
+def _path_family(role: str, name: str, material: str = "") -> str:
+    """Coarse process-path family for universal handoff checks (any PFD)."""
+    blob = f"{role} {name} {material}".lower()
+    if any(
+        k in blob
+        for k in (
+            "biomass",
+            "wood",
+            "chip",
+            "screw",
+            "conveyor",
+            "hopper",
+            "bin",
+            "dryer",
+            "hammermill",
+            "mill",
+            "screener",
+            "stacker",
+            "loader",
+        )
+    ) and not any(k in blob for k in ("flue", "fluidiz", "recycle gas")):
+        return "solids"
+    if "catalyst" in blob and "cooler" in blob:
+        return "catalyst_cooling"
+    if any(k in blob for k in ("combustor air", "air preheater")) or (
+        "air" in blob and "preheat" in blob
+    ):
+        return "combustor_air"
+    if ("air" in blob or role == "compressor") and "combustor air" in blob:
+        return "combustor_air"
+    if any(k in blob for k in ("fluidiz", "recycle gas")) and (
+        "compressor" in blob or "heater" in blob or "recycle" in blob
+    ):
+        return "fluidizing_recycle"
+    if "flue" in blob and any(k in blob for k in ("blower", "fan", "heat recovery")):
+        return "flue_gas"
+    if "cyclone" in blob:
+        return "cyclone"
+    if any(k in blob for k in ("char combustor", "combustor")) and "air" not in blob:
+        return "combustor"
+    return "other"
+
+
+def _handoff_compatible(
+    *,
+    from_role: str,
+    from_name: str,
+    to_role: str,
+    to_name: str,
+    current_material: str,
+) -> bool:
+    """Reject cross-path handoffs on every PFD — not sheet-specific patches.
+
+    Inventory / utility paths stay separate:
+      solids ≠ flue-gas blower
+      combustor air ≠ fluidizing-gas recycle
+      catalyst cooler ≠ cyclone train
+    """
+    from_blob = f"{from_name} {current_material}".lower()
+    to_blob = (to_name or "").lower()
+    current = (current_material or "").lower()
+    from_fam = _path_family(from_role, from_name, current_material)
+    to_fam = _path_family(to_role, to_name, "")
+
+    gas_blower = to_role == "compressor" and any(
+        k in to_blob for k in ("flue", "gas blower", "air blower", "blower", "fan")
+    )
+    solids_unit = from_role in {
+        "conveyor",
+        "hopper",
+        "mill",
+        "receiver",
+        "screener",
+        "magnet",
+        "stacker",
+        "loader",
+        "dryer",
+    }
+    solids_mat = any(
+        k in current or k in from_blob
+        for k in ("biomass", "wood", "chip", "solid", "char", "catalyst")
+    )
+    gas_mat = any(k in current for k in ("flue", "gas", "air", "vapor", "vapour"))
+
+    # Solids path must never narrate into a gas mover.
+    if from_fam == "solids" and to_fam in {"flue_gas", "fluidizing_recycle", "combustor_air"}:
+        return False
+    if solids_unit and gas_blower and solids_mat and not gas_mat:
+        return False
+    if gas_blower and solids_mat and not gas_mat:
+        return False
+
+    # Combustor air loop ≠ fluidizing / recycle gas loop (any drawing).
+    if from_fam == "combustor_air" and to_fam == "fluidizing_recycle":
+        return False
+    air_side = (
+        "air" in current
+        or "air" in from_blob
+        or "preheater" in from_blob
+        or "combustor air" in from_blob
+    )
+    fluidizing_recycle = to_role == "compressor" and (
+        "fluidiz" in to_blob or ("recycle" in to_blob and "gas" in to_blob)
+    )
+    if air_side and fluidizing_recycle:
+        return False
+    if "heated air" in current and fluidizing_recycle:
+        return False
+
+    # Catalyst cooler is local cooling — never invent a cyclone destination.
+    if from_fam == "catalyst_cooling" and to_fam == "cyclone":
+        return False
+    from_catalyst_cooler = "catalyst" in from_blob and "cooler" in from_blob
+    to_cyclone = to_role == "cyclone" or "cyclone" in to_blob
+    if from_catalyst_cooler and to_cyclone:
+        return False
+    if to_cyclone and "catalyst" in current and "cooler" in from_blob:
+        return False
+
+    # Solids conveyors / hoppers should not jump to combustor cyclones by list order.
+    if from_fam == "solids" and to_fam == "cyclone":
+        return False
+
+    return True
+
+
+def _sanitize_summary_antipatterns(text: str) -> str:
+    """Last-pass guard so known false handoffs / dual-phase wording never ship."""
+    s = text or ""
+    # Dual inventory phase — one matter only.
+    s = re.sub(
+        r"\bsolid\s+(?:or|and)\s+liquid\s+inventory\b",
+        "inventory",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(
+        r"\bsolid\s+(?:or|and)\s+liquid\b",
+        "process",
+        s,
+        flags=re.I,
+    )
+    # Biomass / solids screw never feeds a flue-gas / air blower.
+    s = re.sub(
+        r"(biomass[^.]{0,80}(?:screw\s+conveyor|conveyor|feeder)[^.]{0,40})"
+        r"onward to the [^.]{0,40}(?:flue\s+gas\s+blower|air\s+blower)",
+        r"\1onward to the next area",
+        s,
+        flags=re.I,
+    )
+    # Heated air never feeds fluidizing-gas recycle compressor.
+    s = re.sub(
+        r"heated air then goes to the [^.]{0,60}fluidiz(?:ing|ation)?\s+gas\s+"
+        r"recycle\s+compressor",
+        "heated air then goes to the combustor air path",
+        s,
+        flags=re.I,
+    )
+    # Catalyst cooler never continues into a cyclone.
+    s = re.sub(
+        r"(catalyst\s+cooler[^.]{0,80})continues to the [^.]{0,60}cyclone",
+        r"\1returns to the process",
+        s,
+        flags=re.I,
+    )
+    # Primary→secondary cyclone: gas/fines continue, not "captured solids".
+    s = re.sub(
+        r"captured solids continue to the ([^.]{0,40}secondary\s+cyclone)",
+        r"gas and remaining fines continue to the \1 while captured solids drop out",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(r"\bthe the\b", "the", s, flags=re.I)
+    s = re.sub(r"\s{2,}", " ", s).strip()
+    return s
+
+
+def _bundled_stream_links_dir() -> Optional[Path]:
+    """examples/ folder next to the pfd-to-el skill (curated diamond maps)."""
+    here = Path(__file__).resolve()
+    candidates = [
+        here.parents[1] / "skills" / "pfd-to-el" / "examples",
+        here.parents[2] / "skills" / "pfd-to-el" / "examples",
+    ]
+    for path in candidates:
+        if path.is_dir():
+            return path
+    return None
+
+
+def _drawing_sheet_token(text: str) -> Optional[str]:
+    m = re.search(r"(?<![A-Z0-9])A(\d{3})(?![A-Z0-9])", (text or "").upper())
+    return f"A{m.group(1)}" if m else None
+
+
+def _enrich_streams_from_bundled_links(
+    joined: dict[str, Any],
+    *,
+    drawing_hint: str = "",
+) -> dict[str, Any]:
+    """Fill empty inlet/outlet lists from curated stream_links_pfd_aNNN.json.
+
+    Website extracts sometimes keep legend tags without diamonds; Process Summary
+    still needs real outlet→inlet handoffs (e.g. A201 air preheater → combustor).
+    """
+    examples = _bundled_stream_links_dir()
+    if examples is None:
+        return joined
+    token = _drawing_sheet_token(drawing_hint)
+    if not token:
+        # Infer from equipment tags present on the page (R-201 / H-209 → A201 pack).
+        tags = {
+            str(e.get("tag") or "").upper()
+            for e in (joined.get("equipment") or [])
+            if e.get("tag")
+        }
+        pack_hits: list[tuple[int, Path]] = []
+        for path in examples.glob("stream_links_pfd_a*.json"):
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            links = {
+                str(t).upper()
+                for t in (raw.get("links") or {})
+            }
+            overlap = len(tags & links)
+            if overlap >= 4:
+                pack_hits.append((overlap, path))
+        if not pack_hits:
+            return joined
+        pack_hits.sort(key=lambda row: -row[0])
+        link_path = pack_hits[0][1]
+    else:
+        link_path = examples / f"stream_links_pfd_{token.lower()}.json"
+        if not link_path.exists():
+            # Also try without leading zeros style already covered by token.
+            return joined
+
+    try:
+        raw = json.loads(link_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return joined
+    links = raw.get("links") or {}
+    if not isinstance(links, dict) or not links:
+        return joined
+
+    equipment = []
+    for eq in joined.get("equipment") or []:
+        if not isinstance(eq, dict):
+            continue
+        tag = str(eq.get("tag") or "").upper()
+        info = links.get(tag) or links.get(eq.get("tag") or "")
+        if not isinstance(info, dict):
+            equipment.append(eq)
+            continue
+        updated = dict(eq)
+        for key in (
+            "inlet_streams",
+            "outlet_streams",
+            "duty_inlet_streams",
+            "duty_outlet_streams",
+        ):
+            cur = list(updated.get(key) or [])
+            pack = list(info.get(key) or [])
+            if not cur and pack:
+                updated[key] = pack
+        if not (updated.get("name") or "").strip() and info.get("name"):
+            updated["name"] = info.get("name")
+        equipment.append(updated)
+    return {**joined, "equipment": equipment}
+
+
+def _downstream_from_streams(
+    *,
+    item: dict[str, Any],
+    role: str,
+    eq_name: str,
+    current_material: str,
+    items_by_tag: dict[str, tuple[str, dict[str, Any], str]],
+    consumers: dict[str, list[str]],
+) -> Optional[str]:
+    """Next equipment on this sheet from shared outlet→inlet stream ids only."""
+    tag = str(item.get("tag") or "")
+    candidates: list[tuple[int, str]] = []
+    current = (current_material or "").lower()
+    for sid in item.get("outlet_streams") or []:
+        key = str(sid).strip()
+        for cons in consumers.get(key) or []:
+            if cons == tag:
+                continue
+            row = items_by_tag.get(cons)
+            if not row:
+                continue
+            to_role, _to_item, to_name = row
+            if not _handoff_compatible(
+                from_role=role,
+                from_name=eq_name,
+                to_role=to_role,
+                to_name=to_name,
+                current_material=current_material,
+            ):
+                continue
+            score = 0
+            to_l = (to_name or "").lower()
+            # Prefer the fluid path that matches what this sentence is carrying.
+            if any(k in current for k in ("flue", "gas", "air")) and (
+                to_role == "cyclone" or "cyclone" in to_l or "heat recovery" in to_l
+            ):
+                score += 5
+            if "air" in current and (
+                "combustor" in to_l or to_role == "combustion_reactor"
+            ):
+                score += 5
+            if "catalyst" in current and "cooler" in (eq_name or "").lower():
+                if to_role == "reactor" or "fluidized" in to_l:
+                    score += 4
+                if to_role == "cyclone" or "cyclone" in to_l:
+                    score -= 10
+            if "heated" in current and "fluidiz" in to_l and "compressor" in to_l:
+                score -= 10
+            candidates.append((score, to_name))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda row: -row[0])
+    return candidates[0][1]
+
+
+def _offpage_destination_name(
+    *,
+    item: dict[str, Any],
+    role: str,
+    eq_name: str,
+    current_material: str,
+    connectors: list[dict[str, Any]],
+) -> Optional[str]:
+    """Destination wording from an off-page TO connector, else 'the next area'."""
+    tag = str(item.get("tag") or "").upper().replace(" ", "")
+    outs = {str(s).strip() for s in (item.get("outlet_streams") or []) if s}
+    name_l = (eq_name or "").lower()
+    mat_l = (current_material or "").lower()
+
+    best: Optional[str] = None
+    for raw in connectors or []:
+        if not isinstance(raw, dict):
+            continue
+        if str(raw.get("direction") or "out").lower() not in {"out", "to"}:
+            continue
+        remote_eq = str(raw.get("remote_equipment") or "").strip()
+        remote_pfd = str(raw.get("remote_pfd") or "").strip()
+        material = str(raw.get("material") or "").strip()
+        local = str(raw.get("local_equipment") or "").upper().replace(" ", "")
+        sid = str(raw.get("stream_id") or "").strip()
+
+        score = 0
+        if tag and local and local == tag:
+            score += 4
+        if sid and sid in outs:
+            score += 4
+        if material and (
+            material.lower() in mat_l
+            or material.lower() in name_l
+            or mat_l in material.lower()
+        ):
+            score += 3
+        if "flue" in name_l and material and "flue" in material.lower():
+            score += 2
+        if role in {"conveyor", "hopper", "mill"} and material and any(
+            k in material.lower() for k in ("biomass", "wood", "chip", "solid")
+        ):
+            score += 2
+        if score < 3 or not (remote_eq or remote_pfd):
+            continue
+
+        area = None
+        m = re.search(r"(?<![A-Z0-9])A(\d)(\d{2})(?![A-Z0-9])", remote_pfd.upper())
+        if m:
+            area = f"Area-A{m.group(1)}"
+        # Destination only (equipment + drawing + area) — the sentence already
+        # names the material ("Flue gas enters… and is sent to M-703…").
+        if remote_eq and remote_pfd and area:
+            phrase = f"{remote_eq} on {remote_pfd} ({area})"
+        elif remote_eq and remote_pfd:
+            phrase = f"{remote_eq} on {remote_pfd}"
+        elif remote_eq and area:
+            phrase = f"{remote_eq} in {area}"
+        elif remote_eq:
+            phrase = remote_eq
+        elif area:
+            phrase = f"the next area ({area})"
+        else:
+            phrase = "the next area"
+        if score >= 3:
+            best = phrase
+            if score >= 6:
+                return best
+    if best:
+        return best
+    # Outlet leaves this drawing with no on-page consumer → next area.
+    if outs and role in {
+        "conveyor",
+        "hopper",
+        "mill",
+        "compressor",
+        "dryer",
+        "cyclone",
+        "reactor",
+        "combustion_reactor",
+        "exchanger",
+        "cooler",
+        "product_cooler",
+        "other",
+        "pump",
+    }:
+        return "the next area"
     return None
 
 
@@ -912,6 +1407,13 @@ def _action_from_purpose(purpose: str, eq_name: str) -> Optional[str]:
     clause = _TAG_TOKEN.sub("", clause)
     clause = re.sub(r"\s{2,}", " ", clause).strip(" ,.;")
     clause = re.sub(r"\bprocess fluid\b", "material", clause, flags=re.I)
+    # Never keep ambiguous "solid or/and liquid inventory" — one matter only.
+    clause = re.sub(
+        r"\bsolid\s+(?:or|and)\s+liquid\s+inventory\b",
+        "inventory",
+        clause,
+        flags=re.I,
+    )
     clause_low = clause.lower()
     if len(clause) < 12:
         return None
@@ -1075,6 +1577,15 @@ def _sequence_sentence(
             return (f"The {eq_name} {action}", feed)
         onward = "them" if _is_plural_material(feed) else "it"
         if next_name:
+            # Off-page: "the next area" / "M-703 on PFD-… (Area-A7)"
+            if next_name.lower().startswith("the next area") or re.match(
+                r"^[A-Z]{1,4}-?\d+", next_name
+            ):
+                return (
+                    f"{mat.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
+                    f"which meters {onward} onward to {next_name}",
+                    feed,
+                )
             return (
                 f"{mat.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
                 f"which meters {onward} onward to the {next_name}",
@@ -1082,7 +1593,7 @@ def _sequence_sentence(
             )
         return (
             f"{mat.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
-            f"which meters {onward} onward through the train",
+            f"which meters {onward} onward to the next area",
             feed,
         )
 
@@ -1122,28 +1633,54 @@ def _sequence_sentence(
     if role == "cyclone":
         low = eq_name.lower()
         solids_out = "char and catalyst" if "combustor" in low or "char" in low else feed
+        next_is_cyclone = bool(next_name and "cyclone" in next_name.lower())
         if "primary" in low:
-            clause = (
-                f"Gas and solids separate in the {eq_name}; the captured solids "
-                f"continue to the {next_name}"
-                if next_name
-                else f"Gas and solids separate in the {eq_name} before leaving {ending}"
-            )
+            if next_name and next_is_cyclone:
+                # Overflow gas/fines go to the next cyclone; captured solids drop out.
+                clause = (
+                    f"Gas and solids separate in the {eq_name}; the gas and remaining "
+                    f"fines continue to the {next_name} while captured solids drop out"
+                )
+            elif next_name:
+                clause = (
+                    f"Gas and solids separate in the {eq_name}; the separated solids "
+                    f"continue to the {next_name}"
+                )
+            else:
+                clause = (
+                    f"Gas and solids separate in the {eq_name} before leaving {ending}"
+                )
         elif "secondary" in low:
-            clause = (
-                f"The {eq_name} recovers remaining fines from the gas, and the "
-                f"solids continue to the {next_name}"
-                if next_name
-                else f"The {eq_name} recovers remaining fines from the gas before "
-                f"leaving {ending}"
-            )
+            if next_name:
+                dest = (
+                    next_name
+                    if next_name.lower().startswith("the ")
+                    else f"the {next_name}"
+                )
+                clause = (
+                    f"The {eq_name} recovers remaining fines from the gas, and the "
+                    f"cleaned gas continues to {dest}"
+                )
+            else:
+                clause = (
+                    f"The {eq_name} recovers remaining fines from the gas before "
+                    f"leaving {ending}"
+                )
         else:
-            clause = (
-                f"Gas and solids separate in the {eq_name}; the solids continue to "
-                f"the {next_name}"
-                if next_name
-                else f"Gas and solids separate in the {eq_name} before leaving {ending}"
-            )
+            if next_name and next_is_cyclone:
+                clause = (
+                    f"Gas and solids separate in the {eq_name}; the gas and remaining "
+                    f"fines continue to the {next_name}"
+                )
+            elif next_name:
+                clause = (
+                    f"Gas and solids separate in the {eq_name}; the solids continue to "
+                    f"the {next_name}"
+                )
+            else:
+                clause = (
+                    f"Gas and solids separate in the {eq_name} before leaving {ending}"
+                )
         return (clause, solids_out)
 
     if role == "stripper":
@@ -1164,15 +1701,21 @@ def _sequence_sentence(
     if role in {"feed_product_hex", "exchanger"}:
         if "air" in eq_name.lower():
             heat_source = product if product not in {"feed", "product"} else "hot process gas"
+            # Never send combustor air into the fluidizing-gas recycle compressor.
+            if next_name and (
+                "fluidiz" in next_name.lower()
+                or ("recycle" in next_name.lower() and "compressor" in next_name.lower())
+            ):
+                next_name = None
             if next_name:
                 return (
                     f"Air enters the {eq_name}, where it is heated by {heat_source}, "
-                    f"and the heated air then goes to the {next_name}",
+                    f"and the heated air then goes to {_dest_phrase(next_name)}",
                     "heated air",
                 )
             return (
                 f"Air enters the {eq_name}, where it is heated by {heat_source} "
-                f"before continuing downstream",
+                f"before continuing to the combustor air path",
                 "heated air",
             )
         if "gas" in eq_name.lower() and "flue" not in eq_name.lower():
@@ -1241,14 +1784,18 @@ def _sequence_sentence(
                 f"burned to regenerate the catalyst"
             )
             if next_name:
-                sentence += f", and the hot flue gas then goes to the {next_name}"
+                sentence += (
+                    f", and the hot flue gas then goes to {_dest_phrase(next_name)}"
+                )
             return (sentence, "hot flue gas")
         sentence = (
             f"{feed.capitalize()} {_mv(feed, 'enters', 'enter')} the {eq_name}, "
             f"where {pronoun} {convert} {obj} into {products}"
         )
         if next_name:
-            sentence += f", and the {product} then continues to the {next_name}"
+            sentence += (
+                f", and the {product} then continues to {_dest_phrase(next_name)}"
+            )
         return (sentence, f"hot {product}")
 
     if role in {"product_cooler", "cooler"}:
@@ -1258,10 +1805,19 @@ def _sequence_sentence(
             stream = "catalyst"
         elif "fines" in eq_name.lower():
             stream = "fines-laden gas" if "gas" in (mat_plain or "").lower() else "fines stream"
+        # Catalyst cooler is a local cooling duty — never invent a cyclone handoff.
+        if "catalyst" in eq_name.lower() and next_name and "cyclone" in next_name.lower():
+            next_name = None
         if next_name:
             return (
                 f"The hot {stream} then enters the {eq_name}, where it is cooled "
                 f"against {utility}, and continues to the {next_name}",
+                f"cooled {stream}",
+            )
+        if "catalyst" in eq_name.lower():
+            return (
+                f"The hot {stream} then enters the {eq_name}, where it is cooled "
+                f"against {utility} before returning to the process",
                 f"cooled {stream}",
             )
         return (
@@ -1278,6 +1834,15 @@ def _sequence_sentence(
         elif "recycle" in low_name or "fluidiz" in low_name:
             gas = "recycle gas"
         if next_name:
+            # Off-page connector destination already includes tag/PFD/area.
+            if next_name.lower().startswith("the next area") or re.match(
+                r"^[A-Z]{1,4}-?\d+", next_name
+            ):
+                return (
+                    f"{gas.capitalize()} enters the {eq_name}, is compressed, and is "
+                    f"sent to {next_name}",
+                    gas,
+                )
             return (
                 f"{gas.capitalize()} enters the {eq_name}, is compressed, and is "
                 f"sent to the {next_name}",
@@ -1285,7 +1850,7 @@ def _sequence_sentence(
             )
         return (
             f"{gas.capitalize()} enters the {eq_name}, is compressed, and is sent "
-            f"into the process",
+            f"to the next area",
             gas,
         )
 
@@ -1331,7 +1896,7 @@ def _sequence_sentence(
 def _build_layman_paragraph(
     *,
     majors: list[dict[str, Any]],
-    ctx: dict[str, str],
+    ctx: dict[str, Any],
 ) -> str:
     """Descriptive consecutive story: material enters equipment, what happens, where it goes.
 
@@ -1398,10 +1963,55 @@ def _build_layman_paragraph(
     current = feed
     hopper_index = 0
     seen_compressors: set[str] = set()
+    connectors = list(ctx.get("connectors") or []) if isinstance(ctx.get("connectors"), list) else []
+    consumers = _stream_consumer_index([row[1] for row in items])
+    items_by_tag: dict[str, tuple[str, dict[str, Any], str]] = {}
+    page_has_streams = False
+    for role, item, eq_name in items:
+        tag = str(item.get("tag") or "")
+        if tag:
+            items_by_tag[tag] = (role, item, eq_name)
+        if (item.get("inlet_streams") or item.get("outlet_streams")):
+            page_has_streams = True
 
     for index, (role, item, eq_name) in enumerate(items):
         purpose = str(item.get("purpose") or "")
-        next_name = items[index + 1][2] if index + 1 < len(items) else None
+        own_outs = bool(item.get("outlet_streams"))
+        # Prefer real outlet→inlet stream handoffs over equipment-list order.
+        next_name = _downstream_from_streams(
+            item=item,
+            role=role,
+            eq_name=eq_name,
+            current_material=current,
+            items_by_tag=items_by_tag,
+            consumers=consumers,
+        )
+        if not next_name:
+            next_name = _offpage_destination_name(
+                item=item,
+                role=role,
+                eq_name=eq_name,
+                current_material=current,
+                connectors=connectors,
+            )
+        # List-order is unsafe once any diamonds exist — it invents cross-path
+        # links (solids→blower, air→recycle compressor, cooler→cyclone).
+        if (
+            not next_name
+            and not page_has_streams
+            and index + 1 < len(items)
+        ):
+            cand_role, _cand_item, cand_name = items[index + 1]
+            if _handoff_compatible(
+                from_role=role,
+                from_name=eq_name,
+                to_role=cand_role,
+                to_name=cand_name,
+                current_material=current,
+            ):
+                next_name = cand_name
+        elif not next_name and own_outs:
+            next_name = "the next area"
         # Avoid repeating the same compressor if already narrated.
         if role == "compressor" and eq_name in seen_compressors:
             continue
@@ -1678,6 +2288,10 @@ def compose_engineer_process_summary(
     preferred_tag_order: Optional[list[str]] = None,
 ) -> dict[str, Any]:
     """Return a layman process_summary paragraph + supporting sentence blocks."""
+    # Prefer curated diamond maps when extract left inlet/outlet blank.
+    joined = _enrich_streams_from_bundled_links(
+        joined, drawing_hint=str(system_name or "")
+    )
     purpose_by_tag = read_equipment_purpose_rows(excel_path) if excel_path else {}
     role_by = {r["tag"]: r for r in (roles.get("equipment_roles") or []) if r.get("tag")}
     eq_by = {e["tag"]: e for e in (joined.get("equipment") or []) if e.get("tag")}
@@ -1732,6 +2346,20 @@ def compose_engineer_process_summary(
         if s.get("stream_id") is not None
     }
 
+    # Off-page connectors (rule 5) when present on joined page data, else
+    # recover from nearby extract/pfd_equipment.json (arrow callouts).
+    connectors = [
+        c
+        for c in (joined.get("connectors") or [])
+        if isinstance(c, dict)
+    ]
+    if not connectors and excel_path is not None:
+        connectors = _load_connectors_near_excel(
+            excel_path, drawing_hint=str(system_name or "")
+        )
+    if connectors:
+        ctx["connectors"] = connectors
+
     major_rows: list[dict[str, Any]] = []
     blocks: list[dict[str, Any]] = []
     for tag in majors:
@@ -1754,6 +2382,8 @@ def compose_engineer_process_summary(
                 "purpose": (purpose_row.get("purpose") or "").strip(),
                 "in_mats": in_mats,
                 "out_mats": out_mats,
+                "inlet_streams": list(eq_row.get("inlet_streams") or []),
+                "outlet_streams": list(eq_row.get("outlet_streams") or []),
             }
         )
         blocks.append(
@@ -1795,6 +2425,8 @@ def compose_engineer_process_summary(
         summary,
         flags=re.I,
     )
+    # Universal last pass — false handoffs / dual-phase wording never ship.
+    summary = _sanitize_summary_antipatterns(summary)
     if not summary:
         summary = (
             "Insufficient linked stream and equipment data were available to write "
