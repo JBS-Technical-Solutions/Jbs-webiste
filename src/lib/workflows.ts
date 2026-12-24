@@ -32,4 +32,25 @@ export const workflows: WorkflowProject[] = [
     ],
     href: "/engineering-workflow/pfd-to-equipment-list",
   },
+  {
+    slug: "pfd-to-hazop",
+    name: "Build HAZOP",
+    category: "Process safety",
+    summary: "PFD + P&ID + spec + risk matrix → HAZOP worksheet.",
+    description:
+      "Upload the PFD, P&ID, piping specification, and risk matrix. The study drafts HAZOP nodes, deviations, causes, consequences, safeguards, and risk ranking into a review-ready worksheet.",
+    tracks: [
+      "PFD streams, HMB, and equipment purpose",
+      "P&ID lines, valves, instruments, and PSVs",
+      "Piping-spec design P / T",
+      "Guide-word deviations",
+      "C × L ranking on the project matrix",
+    ],
+    outcomes: [
+      "HAZOP worksheet with Deviation, Causes, Consequences, Safeguards, Tag, C, L, Risk, Recommendation",
+      "Node summary with design intent and operating / design conditions",
+      "Downloadable Excel for engineer review",
+    ],
+    href: "/engineering-workflow/pfd-to-hazop",
+  },
 ];

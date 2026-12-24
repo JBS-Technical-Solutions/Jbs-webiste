@@ -47,6 +47,10 @@ __pycache__/
 /hazop/frontend/.next/
 /hazop/backend/data/
 
+# Build HAZOP job files
+/simulators/pfd-hazop/work/
+/simulators/pfd-hazop/outputs/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

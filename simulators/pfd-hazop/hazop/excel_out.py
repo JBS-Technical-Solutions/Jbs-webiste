@@ -1,0 +1,173 @@
+"""Write the HAZOP worksheet Excel."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
+from openpyxl.utils import get_column_letter
+
+HEADERS = [
+    "Deviation",
+    "Causes",
+    "Consequences",
+    "Safeguards",
+    "Tag",
+    "C",
+    "L",
+    "Risk",
+    "Recommendation",
+]
+
+
+def write_workbook(
+    path: Path,
+    *,
+    job: str,
+    nodes: list[dict[str, Any]],
+    rows: list[dict[str, Any]],
+    matrix: dict[str, Any],
+    sources: dict[str, str],
+) -> None:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "HAZOP Worksheet"
+    accent = PatternFill("solid", fgColor="F47A00")
+    head_font = Font(bold=True, color="FFFFFF")
+    thin = Border(
+        left=Side(style="thin", color="ECE3D9"),
+        right=Side(style="thin", color="ECE3D9"),
+        top=Side(style="thin", color="ECE3D9"),
+        bottom=Side(style="thin", color="ECE3D9"),
+    )
+    ws["A1"] = "HAZOP Worksheet"
+    ws["A1"].font = Font(bold=True, size=16, color="1D1612")
+    ws["A2"] = f"Job: {job}"
+    ws["A3"] = (
+        f"PFD: {sources.get('pfd','')} · P&ID: {sources.get('pid','')} · "
+        f"Spec: {sources.get('spec','')} · Risk matrix: {sources.get('matrix','')}"
+    )
+    ws["A4"] = "Machine-assisted draft — engineer review required before the worksheet is used as a study record."
+    label_fill = PatternFill("solid", fgColor="FBE7D3")
+    r = 6
+    rows_by_node: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        rows_by_node.setdefault(str(row.get("node_id") or ""), []).append(row)
+    for node in nodes:
+        ws.cell(r, 1, f"{node.get('node_id')}  {node.get('name') or ''}").font = Font(bold=True, size=13, color="1D1612")
+        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=9)
+        r += 1
+        for label, value in (
+            ("Node Description", node.get("node_description") or node.get("design_intent") or ""),
+            ("Design Intent", node.get("design_intent") or ""),
+        ):
+            lab = ws.cell(r, 1, label)
+            lab.font = Font(bold=True, color="1D1612")
+            lab.fill = label_fill
+            lab.alignment = Alignment(wrap_text=True, vertical="top")
+            ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=9)
+            cell = ws.cell(r, 2, value)
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
+            lines = max(2, (len(str(value)) // 140) + 1)
+            ws.row_dimensions[r].height = 18 * lines + 12
+            r += 1
+        lab = ws.cell(r, 1, "Design Conditions")
+        lab.font = Font(bold=True, color="1D1612")
+        lab.fill = label_fill
+        lab.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=9)
+        paragraph = node.get("design_conditions_text") or ""
+        if not paragraph:
+            bits = []
+            for cond in node.get("design_conditions") or []:
+                bits.append(
+                    f"{cond.get('tag')} {cond.get('name') or ''}".strip()
+                    + f" operates at {cond.get('operating_pressure')} and {cond.get('operating_temperature')}, "
+                    + f"and is designed for {cond.get('design_pressure')} and {cond.get('design_temperature')}."
+                )
+            paragraph = " ".join(bits) or "Not stated on the PFD or P&ID."
+        cell = ws.cell(r, 2, paragraph)
+        cell.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.row_dimensions[r].height = 72
+        r += 2
+        for col, header in enumerate(HEADERS, start=1):
+            cell = ws.cell(r, col, header)
+            cell.fill = accent
+            cell.font = head_font
+            cell.alignment = Alignment(wrap_text=True, vertical="center")
+        ws.row_dimensions[r].height = 22
+        r += 1
+        prev_group = None
+        merges: list[tuple[int, int, int]] = []
+        node_rows = rows_by_node.get(str(node.get("node_id") or ""), [])
+        for idx, row in enumerate(node_rows):
+            group = (row.get("node_id") or row.get("tag_eq") or row.get("node"), row.get("deviation"))
+            deviation = row.get("deviation") if group != prev_group else ""
+            prev_group = group
+            span = row.get("cause_span")
+            if span is None:
+                span = 1
+            span = int(span)
+            follow = span == 0
+            values = [
+                deviation,
+                "" if follow else row.get("causes"),
+                row.get("consequences"),
+                "" if follow else row.get("safeguards"),
+                "" if follow else row.get("tag"),
+                row.get("c"),
+                row.get("l"),
+                row.get("risk_display") or row.get("risk"),
+                row.get("recommendation"),
+            ]
+            for c_i, value in enumerate(values, start=1):
+                cell = ws.cell(r, c_i, value)
+                cell.alignment = Alignment(wrap_text=True, vertical="top")
+                cell.border = thin
+            if span > 1:
+                for col in (2, 4, 5):
+                    merges.append((r, r + span - 1, col))
+            r += 1
+        for start, end, col in merges:
+            ws.merge_cells(start_row=start, start_column=col, end_row=end, end_column=col)
+        r += 1
+    widths = [22, 42, 54, 48, 22, 6, 6, 10, 36]
+    for i, w in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+    ws.freeze_panes = "A6"
+
+    ns = wb.create_sheet("Node Summary")
+    ns.append(["Node", "Tag", "Name", "Kind", "Design intent", "Op P (psig)", "Des P (psig)", "Op T (°F)", "Des T (°F)", "P&ID match"])
+    for node in nodes:
+        ns.append(
+            [
+                node.get("node_id"),
+                node.get("tag"),
+                node.get("name"),
+                node.get("kind"),
+                node.get("design_intent"),
+                node.get("operating_pressure_psig"),
+                node.get("design_pressure_psig"),
+                node.get("operating_temperature_F"),
+                node.get("design_temp_f"),
+                "yes" if node.get("matched_pid") else "review",
+            ]
+        )
+
+    rm = wb.create_sheet("Risk Matrix")
+    rm["A1"] = f"Source: {matrix.get('source')}"
+    rm["A2"] = "Risk = matrix[L][C]"
+    c_keys = sorted({c for row in (matrix.get("matrix") or {}).values() for c in row}, key=lambda x: int(x))
+    l_keys = sorted((matrix.get("matrix") or {}).keys(), key=lambda x: int(x))
+    rm.cell(4, 1, "L \\ C")
+    for i, c in enumerate(c_keys, start=2):
+        rm.cell(4, i, int(c))
+    for r_i, l in enumerate(l_keys, start=5):
+        rm.cell(r_i, 1, int(l))
+        for c_i, c in enumerate(c_keys, start=2):
+            rm.cell(r_i, c_i, ((matrix.get("matrix") or {}).get(l) or {}).get(c))
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path)

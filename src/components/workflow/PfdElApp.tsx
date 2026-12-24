@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from "motion/react";
 import Logo from "@/components/Logo";
 import PfdDiagram from "@/components/workflow/PfdDiagram";
 import { easeInOut, easeOut } from "@/components/motion/easing";
-import demo from "@/components/workflow/demo-equipment.json";
 
 type EquipRow = {
   Tag: string;
@@ -169,7 +168,7 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
 
   const generate = async () => {
     if (!file) {
-      setError("Upload a PFD PDF first — or load the sample below.");
+      setError("Upload a PFD PDF first.");
       return;
     }
 
@@ -226,31 +225,6 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
       setPhase(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-      setPhase(null);
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  const loadSample = async () => {
-    setFile(null);
-    setJobName(demo.job);
-    setRunning(true);
-    setError(null);
-    setResult(null);
-    clearExcelUrl();
-    setPhase("Loading sample result…");
-    try {
-      setResult({
-        job: demo.job,
-        page_count: demo.page_count,
-        node_count: demo.node_count,
-        rows: demo.rows as EquipRow[],
-        sourceName: "Sample PFD (Area 300 condensation)",
-        // cache-bust so browsers don't keep a broken/empty prior download
-        excelHref: `/pfd-el/PFD-2_Equipment_List.xlsx?v=${Date.now()}`,
-        excelName: "Sample_PFD_Equipment_List.xlsx",
-      });
       setPhase(null);
     } finally {
       setRunning(false);
@@ -496,14 +470,6 @@ export default function PfdElApp({ className = "" }: { className?: string }) {
                       />
                     </svg>
                   )}
-                </button>
-                <button
-                  type="button"
-                  disabled={running}
-                  onClick={loadSample}
-                  className="inline-flex items-center justify-center rounded-full border border-line bg-soft px-6 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-ink transition hover:border-accent hover:text-accent disabled:opacity-70"
-                >
-                  Load sample PFD-2 result
                 </button>
               </div>
             </div>

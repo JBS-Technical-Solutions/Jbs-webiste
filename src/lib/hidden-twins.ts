@@ -7,6 +7,7 @@ export const HIDDEN_TWIN_PATHS = [
 /** Full-viewport workflow tools (Streamlit / sim embeds) — skip site header/footer. */
 export const EMBEDDED_WORKFLOW_PATHS = [
   "/engineering-workflow/pfd-to-equipment-list",
+  "/engineering-workflow/pfd-to-hazop",
 ] as const;
 
 export function isHiddenTwinPath(pathname: string | null | undefined) {
