@@ -1,0 +1,11 @@
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.venv
+**/work/**
+**/outputs/**
+**/.git
+pfd-el/_*.py
+pfd-el/_*.sh
+pfd-hazop/work/**
+pfd-hazop/outputs/**

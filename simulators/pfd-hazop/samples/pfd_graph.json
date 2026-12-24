@@ -1,0 +1,546 @@
+{
+  "schema_version": "pfd-kg-1.0",
+  "generator": "pfd-to-el",
+  "generated_at": "2026-11-18T18:41:12.774487+00:00",
+  "plant": {
+    "id": "fuel-gas-fresh",
+    "name": "Process Flow Diagram — Fuel Gas System",
+    "source_file": null,
+    "drawing_number": "JBS-CFG-PFD-02",
+    "title": "Process Flow Diagram — Fuel Gas System"
+  },
+  "nodes": [
+    {
+      "id": "PLANT:fuel-gas-fresh",
+      "type": "Plant",
+      "label": "Process Flow Diagram — Fuel Gas System",
+      "tag": null,
+      "kind": null,
+      "name": "Process Flow Diagram — Fuel Gas System",
+      "confidence": 1.0,
+      "attributes": {}
+    },
+    {
+      "id": "SHEET:JBS-CFG-PFD-02",
+      "type": "Sheet",
+      "label": "JBS-CFG-PFD-02",
+      "tag": null,
+      "kind": null,
+      "name": "Process Flow Diagram — Fuel Gas System",
+      "confidence": 1.0,
+      "attributes": {
+        "drawing_number": "JBS-CFG-PFD-02",
+        "title": "Process Flow Diagram — Fuel Gas System",
+        "revision": "A",
+        "drawing_type": "pfd"
+      }
+    },
+    {
+      "id": "STREAM:13",
+      "type": "Stream",
+      "label": "13",
+      "tag": "13",
+      "kind": "process_stream",
+      "name": "Stream 13",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 1.0,
+        "temperature_F": 104.98,
+        "pressure_psig": 686.3,
+        "molar_flow_lbmol_hr": 2500.0,
+        "mass_flow_lb_hr": 58223.68,
+        "mass_density_lb_ft3": 3.3,
+        "std_gas_flow_mmscfd": 22.73,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "STREAM:14",
+      "type": "Stream",
+      "label": "14",
+      "tag": "14",
+      "kind": "process_stream",
+      "name": "Stream 14",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 1.0,
+        "temperature_F": 93.5,
+        "pressure_psig": 676.3,
+        "molar_flow_lbmol_hr": 2500.0,
+        "mass_flow_lb_hr": 58223.68,
+        "mass_density_lb_ft3": 3.37,
+        "std_gas_flow_mmscfd": 22.73,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "STREAM:15",
+      "type": "Stream",
+      "label": "15",
+      "tag": "15",
+      "kind": "process_stream",
+      "name": "Stream 15",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 0.99,
+        "temperature_F": 73.94,
+        "pressure_psig": 418.0,
+        "molar_flow_lbmol_hr": 2500.0,
+        "mass_flow_lb_hr": 58223.68,
+        "mass_density_lb_ft3": 2.05,
+        "std_gas_flow_mmscfd": 22.73,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "STREAM:16",
+      "type": "Stream",
+      "label": "16",
+      "tag": "16",
+      "kind": "process_stream",
+      "name": "Stream 16",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 1.0,
+        "temperature_F": 73.94,
+        "pressure_psig": 418.0,
+        "molar_flow_lbmol_hr": 2483.19,
+        "mass_flow_lb_hr": 57373.3,
+        "mass_density_lb_ft3": 2.02,
+        "std_gas_flow_mmscfd": 22.57,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "STREAM:17",
+      "type": "Stream",
+      "label": "17",
+      "tag": "17",
+      "kind": "process_stream",
+      "name": "Stream 17",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 1.0,
+        "temperature_F": 85.08,
+        "pressure_psig": 408.0,
+        "molar_flow_lbmol_hr": 2483.19,
+        "mass_flow_lb_hr": 57373.3,
+        "mass_density_lb_ft3": 1.91,
+        "std_gas_flow_mmscfd": 22.57,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "STREAM:18",
+      "type": "Stream",
+      "label": "18",
+      "tag": "18",
+      "kind": "process_stream",
+      "name": "Stream 18",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 1.0,
+        "temperature_F": 131.0,
+        "pressure_psig": 403.0,
+        "molar_flow_lbmol_hr": 2483.19,
+        "mass_flow_lb_hr": 57373.3,
+        "mass_density_lb_ft3": 1.68,
+        "std_gas_flow_mmscfd": 22.57,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "STREAM:19",
+      "type": "Stream",
+      "label": "19",
+      "tag": "19",
+      "kind": "process_stream",
+      "name": "Stream 19",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 1.0,
+        "temperature_F": 93.5,
+        "pressure_psig": 691.3,
+        "molar_flow_lbmol_hr": 416.7,
+        "mass_flow_lb_hr": 9703.9,
+        "mass_density_lb_ft3": 3.37,
+        "std_gas_flow_mmscfd": 3.8,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "STREAM:20",
+      "type": "Stream",
+      "label": "20",
+      "tag": "20",
+      "kind": "process_stream",
+      "name": "Stream 20",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 1.0,
+        "temperature_F": 105.0,
+        "pressure_psig": 681.3,
+        "molar_flow_lbmol_hr": 416.7,
+        "mass_flow_lb_hr": 9703.9,
+        "mass_density_lb_ft3": 3.3,
+        "std_gas_flow_mmscfd": 3.8,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "STREAM:21",
+      "type": "Stream",
+      "label": "21",
+      "tag": "21",
+      "kind": "process_stream",
+      "name": "Stream 21",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 0.99,
+        "temperature_F": 73.7,
+        "pressure_psig": 418.0,
+        "molar_flow_lbmol_hr": 416.7,
+        "mass_flow_lb_hr": 9703.9,
+        "mass_density_lb_ft3": 2.05,
+        "std_gas_flow_mmscfd": 3.8,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "STREAM:15L",
+      "type": "Stream",
+      "label": "15L",
+      "tag": "15L",
+      "kind": "process_stream",
+      "name": "Stream 15L",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 0.0,
+        "temperature_F": 73.94,
+        "pressure_psig": 418.0,
+        "molar_flow_lbmol_hr": 16.81,
+        "mass_flow_lb_hr": 850.38,
+        "mass_density_lb_ft3": 33.21,
+        "std_gas_flow_mmscfd": 0.15,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "STREAM:15V",
+      "type": "Stream",
+      "label": "15V",
+      "tag": "15V",
+      "kind": "process_stream",
+      "name": "Stream 15V",
+      "confidence": 1.0,
+      "attributes": {
+        "vapour_fraction": 1.0,
+        "temperature_F": 73.94,
+        "pressure_psig": 418.0,
+        "molar_flow_lbmol_hr": 2483.19,
+        "mass_flow_lb_hr": 57373.3,
+        "mass_density_lb_ft3": 2.02,
+        "std_gas_flow_mmscfd": 22.57,
+        "mole_fractions": {}
+      }
+    },
+    {
+      "id": "HBG-5870",
+      "type": "Equipment",
+      "label": "HBG-5870",
+      "tag": "HBG-5870",
+      "kind": "exchanger",
+      "name": "FUEL GAS EXCHANGER",
+      "confidence": 0.92,
+      "attributes": {
+        "parent_package": null,
+        "redundancy": null,
+        "inlet_streams": [
+          "13",
+          "16"
+        ],
+        "outlet_streams": [
+          "14",
+          "17"
+        ],
+        "duty_inlet_streams": [],
+        "duty_outlet_streams": [],
+        "notes": "Fresh vision extract 2026-11-18 from fuel-gas-fresh render. Tube: 13->14; shell: 16->17."
+      }
+    },
+    {
+      "id": "MBF-8250",
+      "type": "Equipment",
+      "label": "MBF-8250",
+      "tag": "MBF-8250",
+      "kind": "vessel",
+      "name": "HP FUEL GAS KO DRUM",
+      "confidence": 0.93,
+      "attributes": {
+        "parent_package": null,
+        "redundancy": null,
+        "inlet_streams": [
+          "15"
+        ],
+        "outlet_streams": [
+          "16",
+          "15L"
+        ],
+        "duty_inlet_streams": [],
+        "duty_outlet_streams": [],
+        "notes": "Fresh vision extract 2026-11-18. Inlet 15 (incl. buyback mix 21 upstream); vapor 16; liquid 15L."
+      }
+    },
+    {
+      "id": "HAP-2856/2857",
+      "type": "Equipment",
+      "label": "HAP-2856/2857",
+      "tag": "HAP-2856/2857",
+      "kind": "heater",
+      "name": "FUEL GAS HEATERS",
+      "confidence": 0.9,
+      "attributes": {
+        "parent_package": null,
+        "redundancy": "2x100%",
+        "inlet_streams": [
+          "17"
+        ],
+        "outlet_streams": [
+          "18"
+        ],
+        "duty_inlet_streams": [],
+        "duty_outlet_streams": [],
+        "notes": "Fresh vision extract 2026-11-18. Duplex heaters 17->18 to fuel gas users."
+      }
+    },
+    {
+      "id": "HAP-2850",
+      "type": "Equipment",
+      "label": "HAP-2850",
+      "tag": "HAP-2850",
+      "kind": "heater",
+      "name": "BUYBACK GAS PREHEATER",
+      "confidence": 0.92,
+      "attributes": {
+        "parent_package": null,
+        "redundancy": null,
+        "inlet_streams": [
+          "19"
+        ],
+        "outlet_streams": [
+          "20"
+        ],
+        "duty_inlet_streams": [],
+        "duty_outlet_streams": [],
+        "notes": "Fresh vision extract 2026-11-18. Buyback 19->20; CV then stream 21 mixes toward MBF."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "E0001",
+      "source": "SHEET:JBS-CFG-PFD-02",
+      "target": "PLANT:fuel-gas-fresh",
+      "type": "PART_OF",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {}
+    },
+    {
+      "id": "E0002",
+      "source": "HBG-5870",
+      "target": "SHEET:JBS-CFG-PFD-02",
+      "type": "PART_OF",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {}
+    },
+    {
+      "id": "E0003",
+      "source": "HBG-5870",
+      "target": "STREAM:13",
+      "type": "HAS_INLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "13"
+      }
+    },
+    {
+      "id": "E0004",
+      "source": "HBG-5870",
+      "target": "STREAM:16",
+      "type": "HAS_INLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "16"
+      }
+    },
+    {
+      "id": "E0005",
+      "source": "HBG-5870",
+      "target": "STREAM:14",
+      "type": "HAS_OUTLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "14"
+      }
+    },
+    {
+      "id": "E0006",
+      "source": "HBG-5870",
+      "target": "STREAM:17",
+      "type": "HAS_OUTLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "17"
+      }
+    },
+    {
+      "id": "E0007",
+      "source": "MBF-8250",
+      "target": "SHEET:JBS-CFG-PFD-02",
+      "type": "PART_OF",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {}
+    },
+    {
+      "id": "E0008",
+      "source": "MBF-8250",
+      "target": "STREAM:15",
+      "type": "HAS_INLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "15"
+      }
+    },
+    {
+      "id": "E0009",
+      "source": "MBF-8250",
+      "target": "STREAM:16",
+      "type": "HAS_OUTLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "16"
+      }
+    },
+    {
+      "id": "E0010",
+      "source": "MBF-8250",
+      "target": "STREAM:15L",
+      "type": "HAS_OUTLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "15L"
+      }
+    },
+    {
+      "id": "E0011",
+      "source": "HAP-2856/2857",
+      "target": "SHEET:JBS-CFG-PFD-02",
+      "type": "PART_OF",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {}
+    },
+    {
+      "id": "E0012",
+      "source": "HAP-2856/2857",
+      "target": "STREAM:17",
+      "type": "HAS_INLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "17"
+      }
+    },
+    {
+      "id": "E0013",
+      "source": "HAP-2856/2857",
+      "target": "STREAM:18",
+      "type": "HAS_OUTLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "18"
+      }
+    },
+    {
+      "id": "E0014",
+      "source": "HAP-2850",
+      "target": "SHEET:JBS-CFG-PFD-02",
+      "type": "PART_OF",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {}
+    },
+    {
+      "id": "E0015",
+      "source": "HAP-2850",
+      "target": "STREAM:19",
+      "type": "HAS_INLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "19"
+      }
+    },
+    {
+      "id": "E0016",
+      "source": "HAP-2850",
+      "target": "STREAM:20",
+      "type": "HAS_OUTLET",
+      "confidence": 1.0,
+      "derived": false,
+      "attributes": {
+        "stream_id": "20"
+      }
+    },
+    {
+      "id": "E0017",
+      "source": "HBG-5870",
+      "target": "HAP-2856/2857",
+      "type": "FEEDS",
+      "confidence": 0.95,
+      "derived": true,
+      "attributes": {
+        "via_stream": "17"
+      }
+    },
+    {
+      "id": "E0018",
+      "source": "MBF-8250",
+      "target": "HBG-5870",
+      "type": "FEEDS",
+      "confidence": 0.95,
+      "derived": true,
+      "attributes": {
+        "via_stream": "16"
+      }
+    }
+  ],
+  "stats": {
+    "node_count": 17,
+    "edge_count": 18,
+    "nodes_by_type": {
+      "Plant": 1,
+      "Sheet": 1,
+      "Stream": 11,
+      "Equipment": 4
+    },
+    "edges_by_type": {
+      "PART_OF": 5,
+      "HAS_INLET": 5,
+      "HAS_OUTLET": 6,
+      "FEEDS": 2
+    }
+  },
+  "issues": []
+}

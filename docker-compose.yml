@@ -17,6 +17,7 @@ services:
       PUMP_API_URL: http://water-pump:8000
       COMPRESSOR_API_URL: http://compressor:8000
       PFD_EL_API_URL: http://pfd-el:8000
+      PFD_HAZOP_API_URL: http://pfd-hazop:8000
     depends_on:
       - heat-exchanger
       - methanol-reformer
@@ -24,6 +25,7 @@ services:
       - water-pump
       - compressor
       - pfd-el
+      - pfd-hazop
     restart: unless-stopped
     logging: *logging
 
@@ -78,6 +80,31 @@ services:
       start_period: 20s
     logging: *logging
 
+  pfd-hazop:
+    build:
+      context: ./simulators
+      dockerfile: pfd-hazop/Dockerfile
+    environment:
+      CURSOR_API_KEY: ${CURSOR_API_KEY:-}
+      PFD_EL_AGENT_MODEL: ${PFD_EL_AGENT_MODEL:-composer-2.5}
+    restart: unless-stopped
+    volumes:
+      - pfd_hazop_work:/opt/simulators/pfd-hazop/work
+      - pfd_hazop_outputs:/opt/simulators/pfd-hazop/outputs
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging: *logging
+
   caddy:
     image: caddy:2
     ports:
@@ -100,3 +127,5 @@ volumes:
   caddy_config:
   pfd_el_work:
   pfd_el_outputs:
+  pfd_hazop_work:
+  pfd_hazop_outputs:
