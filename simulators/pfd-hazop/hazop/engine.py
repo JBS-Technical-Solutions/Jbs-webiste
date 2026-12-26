@@ -10,6 +10,7 @@ from .spec import lookup_spec
 from .tags import (
     area_codes,
     expand_equipment_tag,
+    is_complete_loop_tag,
     is_control_valve,
     is_psv,
     loop_numbers,
@@ -324,6 +325,65 @@ def _safeguards_for(
     return text, ", ".join(uniq) if uniq else "-", min(credits, 3)
 
 
+_SAFETY_ORDER = ("S", "A", "€")
+
+
+def _consequence_symbols(cons: dict[str, Any]) -> set[str]:
+    """Map one consequence to S (safety), A (asset) and/or € (environment)."""
+    cc = str(cons.get("cc") or "").strip().lower()
+    text = str(cons.get("text") or "").lower()
+    found: set[str] = set()
+    if cc in {"asset", "a"}:
+        found.add("A")
+    elif cc in {"environment", "environmental", "env"}:
+        found.add("€")
+    elif cc in {"safety", "health", "s"}:
+        found.add("S")
+
+    if any(word in text for word in ("flare", "to atmosphere", "environment", "emission", "spill", "vent header", "external leak", "external leakage")):
+        found.add("€")
+    if any(word in text for word in ("fatalit", "fire", "ignition", "exposure", "personnel", "toxic", "injury", "loss of containment", "operator")):
+        found.add("S")
+    if any(
+        word in text
+        for word in (
+            "asset damage",
+            "mechanical damage",
+            "erosion",
+            "cavitation",
+            "foul",
+            "off-spec",
+            "production",
+            "duty is not",
+            "starve",
+            "damaged",
+            "damage the",
+            "seal damage",
+            "embrittle",
+            "freeze",
+            "hydrate",
+            "surge",
+            "overheat",
+        )
+    ):
+        found.add("A")
+    if ("leak" in text or "release" in text) and "€" not in found:
+        found.add("S")
+        if "external" in text or text.startswith("release") or " release " in f" {text} ":
+            found.add("€")
+    if not found:
+        found.add("S")
+    return found
+
+
+def _safety_indication(consequences: list[dict[str, Any]]) -> str:
+    """Symbols for the safeguard that answers these consequences."""
+    found: set[str] = set()
+    for cons in consequences:
+        found |= _consequence_symbols(cons)
+    return " ".join(symbol for symbol in _SAFETY_ORDER if symbol in found)
+
+
 def _fluid_flags(eq: dict[str, Any], pid: dict[str, Any]) -> dict[str, bool]:
     blob = " ".join(
         [
@@ -436,21 +496,34 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
         valves = []
         instruments = []
         for v in pid_valves:
-            valves.append({**v, "kind": "control_valve" if v.get("prefix") in {"FV", "PV", "TV", "LV", "FCV", "PCV", "TCV", "LCV", "XV", "AV"} else ("relief_valve" if v.get("prefix") in {"PSV", "PSV"} else "valve")})
+            if not is_complete_loop_tag(v.get("tag")):
+                continue
+            prefix = v.get("prefix") or tag_prefix(v.get("tag"))
+            kind = "valve"
+            if prefix in {"FV", "PV", "TV", "LV", "FCV", "PCV", "TCV", "LCV"}:
+                kind = "control_valve"
+            elif prefix in {"CK", "NRV"}:
+                kind = "check_valve"
+            elif prefix in {"PSV", "PRV"}:
+                kind = "relief_valve"
+            valves.append({**v, "prefix": prefix, "kind": kind})
         for inst in pid_inst:
-            instruments.append(dict(inst))
+            if is_complete_loop_tag(inst.get("tag")):
+                instruments.append(dict(inst))
         # PFD valves along the path
         pfd_valves = []
         seq = path.get("sequence") or []
+        _assign_pid_tags(seq, valves)
         for idx, ev in enumerate(seq):
             if ev.get("type") != "valve":
                 continue
             upstream_eq = next((s for s in reversed(seq[:idx]) if s.get("type") == "equipment"), None)
             downstream_eq = next((s for s in seq[idx + 1 :] if s.get("type") == "equipment"), None)
+            assigned = str(ev.get("tag") or "")
             pfd_valves.append(
                 {
-                    "tag": f"PFD valve {len(pfd_valves) + 1}",
-                    "source": "PFD",
+                    "tag": assigned if is_complete_loop_tag(assigned) else f"PFD valve {len(pfd_valves) + 1}",
+                    "source": "P&ID" if is_complete_loop_tag(assigned) else "PFD",
                     "control": bool(ev.get("control")),
                     "normally_closed": bool(ev.get("normally_closed")),
                     "fail": ev.get("fail") or "",
@@ -511,6 +584,51 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
             }
         )
     return nodes
+
+
+def _assign_pid_tags(seq: list[dict[str, Any]], valves: list[dict[str, Any]]) -> None:
+    """Copy a drawing tag onto a PFD path valve when the P&ID valve sits on the same side."""
+    unused = [v for v in valves if is_complete_loop_tag(v.get("tag"))]
+    for idx, ev in enumerate(seq):
+        if ev.get("type") != "valve":
+            continue
+        if is_complete_loop_tag(ev.get("tag")):
+            continue
+        upstream = next((s for s in reversed(seq[:idx]) if s.get("type") == "equipment"), None)
+        downstream = next((s for s in seq[idx + 1 :] if s.get("type") == "equipment"), None)
+        want_side = "inlet" if downstream and not upstream else ("outlet" if upstream and not downstream else "")
+        bases = []
+        if downstream:
+            bases.append(str(downstream.get("base") or downstream.get("tag") or ""))
+        if upstream:
+            bases.append(str(upstream.get("base") or upstream.get("tag") or ""))
+        bases = [b for b in bases if b]
+        pick = None
+        for valve in unused:
+            base = str(valve.get("equipment") or "")
+            if bases and base not in bases and not any(base.startswith(b) or b.startswith(base) for b in bases):
+                # equipment on the node is stored as a base such as E-20101
+                node_base = re.match(r"^([A-Z]{1,4}-\d{3,5})", base)
+                if not node_base or node_base.group(1) not in {re.match(r"^([A-Z]{1,4}-\d{3,5})", b).group(1) if re.match(r"^([A-Z]{1,4}-\d{3,5})", b) else b for b in bases}:
+                    continue
+            if want_side and valve.get("side") not in {want_side, "", None}:
+                continue
+            role = valve.get("role") or "process"
+            if role in {"psv", "drain", "vent", "bypass"}:
+                continue
+            if ev.get("control") and not (valve.get("control") or role == "control"):
+                continue
+            pick = valve
+            break
+        if pick is None:
+            continue
+        unused.remove(pick)
+        ev["tag"] = pick.get("tag")
+        ev["fail"] = pick.get("fail") or ev.get("fail") or ""
+        ev["role"] = pick.get("role") or ev.get("role") or "process"
+        ev["control"] = bool(ev.get("control") or pick.get("control") or pick.get("role") == "control")
+        ev["normally_closed"] = bool(ev.get("normally_closed") or pick.get("normally_closed"))
+        ev["near"] = pick.get("near") or ev.get("near") or ""
 
 
 def _base_tag(tag: object) -> str:
@@ -1628,6 +1746,7 @@ def draft_worksheet(
                 if not consequences:
                     continue
                 span = len(consequences)
+                indication = _safety_indication(consequences)
                 for cons_i, cons in enumerate(consequences):
                     text = " ".join(str(cons.get("text") or "").split())
                     cons_text = f"{cons_i + 1}. {text}" if span > 1 else text
@@ -1655,6 +1774,7 @@ def draft_worksheet(
                             "cc": cc,
                             "safeguards": sg_text,
                             "tag": sg_tags,
+                            "safety_indication": indication,
                             "c": c_idx,
                             "l": final_l,
                             "risk": risk,

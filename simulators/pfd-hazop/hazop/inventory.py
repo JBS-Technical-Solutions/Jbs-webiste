@@ -13,6 +13,11 @@ from .tags import (
     EQUIP_RE,
     INSTRUMENT_PREFIXES,
     LINE_RE,
+    dominant_loop_length,
+    find_complete_tags,
+    is_complete_loop_tag,
+    keep_drawing_tag,
+    tag_area,
     is_control_valve,
     is_equipment_tag,
     is_psv,
@@ -265,10 +270,17 @@ def pid_from_pdf(path: Path, cache_dir: Path | None = None, force_ocr: bool = Fa
                 if names.get(tag) and (not item.get("name") or item.get("name") == tag):
                     item["name"] = names[tag]
 
+        parsed_tags = []
         for m in ANY_TAG_RE.finditer(upper):
-            tag = _clean_parsed_tag(f"{m.group(1)}-{m.group(2)}")
+            parsed_tags.append(_clean_parsed_tag(f"{m.group(1)}-{m.group(2)}"))
+        for tag in find_complete_tags(upper):
+            if tag not in parsed_tags:
+                parsed_tags.append(tag)
+        for tag in parsed_tags:
             prefix = tag_prefix(tag)
             if is_equipment_tag(tag) or prefix in {"NOTE", "SHEET", "PAGE", "REV"}:
+                continue
+            if not is_complete_loop_tag(tag):
                 continue
             if is_psv(tag) or is_valve(tag) or is_control_valve(tag):
                 item = seen_valves.get(tag)
@@ -303,6 +315,15 @@ def pid_from_pdf(path: Path, cache_dir: Path | None = None, force_ocr: bool = Fa
             parsed = parse_line_number(line)
             lines.append({"line_number": line, **parsed, "page": page_no})
         page_equipment.append(eq_on_page)
+
+    from collections import Counter
+
+    area_counts = Counter(tag_area(tag) for tag in seen_eq if tag_area(tag))
+    shared_areas = {area for area, count in area_counts.items() if count >= 2}
+    areas = shared_areas or set(area_counts)
+    loop_len = dominant_loop_length(list(seen_eq))
+    valves = [item for item in valves if keep_drawing_tag(item.get("tag"), areas, loop_len)]
+    instruments = [item for item in instruments if keep_drawing_tag(item.get("tag"), areas, loop_len)]
 
     for item in valves + instruments:
         near: set[str] = set()

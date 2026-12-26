@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .tags import is_control_valve, is_psv, tag_prefix
+from .tags import is_complete_loop_tag, is_control_valve, is_psv, tag_prefix
 
 
 EXCLUDED_ROLES = {"psv", "bypass", "drain", "vent"}
@@ -99,168 +99,112 @@ def _pid_valves_for(node: dict[str, Any], base: str) -> list[dict[str, Any]]:
 
 def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    seq = node.get("sequence") or []
     equipment = {e["base"]: e for e in node.get("equipment_items") or []}
     flammable = bool(node.get("flammable") or flags.get("flammable"))
     fluid = "flammable" if flammable else "process"
+    placed = _placed_valves(node)
+    written: set[str] = set()
 
-    # Walk the node from start to end.
-    for idx, ev in enumerate(seq):
-        if ev.get("type") != "valve":
+    for valve in placed:
+        role = valve.get("role") or "process"
+        if role in EXCLUDED_ROLES or valve.get("normally_closed") or is_psv(valve.get("tag"), valve.get("kind")):
             continue
-        role = ev.get("role") or "process"
-        if role in EXCLUDED_ROLES or ev.get("normally_closed"):
+        tag = str(valve.get("tag") or "")
+        if not is_complete_loop_tag(tag) or tag in written:
             continue
-        upstream = next((s for s in reversed(seq[:idx]) if s.get("type") == "equipment"), None)
-        downstream = next((s for s in seq[idx + 1 :] if s.get("type") == "equipment"), None)
-        up_eq = equipment.get((upstream or {}).get("base") or "")
-        down_eq = equipment.get((downstream or {}).get("base") or "")
-        vname = _valve_name(ev, node, idx)
-        vname = vname[0].upper() + vname[1:] if vname else vname
-        if down_eq:
-            cons = [
-                _cons(_purpose_effect(down_eq), 4, "Asset"),
-            ]
-            if _kind(down_eq) in {"compressor", "pump"}:
-                cons.append(_cons(f"Loss of flow can damage seals of {_label(down_eq)}.", 3, "Asset"))
-            inlet_cause = (
-                f"{vname} closes inadvertently."
-                if vname.lower().startswith("the inlet valve")
-                else f"{vname} on the inlet path of {_label(down_eq)} closes inadvertently."
-            )
-            rows.append(
-                _cause(
-                    inlet_cause,
-                    cons,
-                    vname,
-                )
-            )
-        if up_eq:
-            op = _max_num(up_eq.get("operating_pressure"))
-            des = _max_num(up_eq.get("design_pressure"))
-            exceeds = op is not None and des is not None and op >= des
-            if exceeds and flammable:
-                leak = _cons(
-                    f"Upstream pressure into {_label(up_eq)} (operating {up_eq.get('operating_pressure')}) exceeds design pressure {up_eq.get('design_pressure')}. "
-                    f"{_label(up_eq)} can be damaged and leak {fluid} fluid. Ignition can cause fire and one or more fatalities depending on location and operator presence.",
-                    2,
-                    "Safety",
-                )
-            elif exceeds:
-                leak = _cons(
-                    f"Upstream pressure into {_label(up_eq)} exceeds design pressure {up_eq.get('design_pressure')}, damaging {_label(up_eq)} and causing a leak.",
-                    3,
-                    "Safety",
-                )
-            else:
-                leak = _cons(
-                    f"If upstream pressure into {_label(up_eq)} exceeds design pressure {up_eq.get('design_pressure') or 'of the equipment'}, "
-                    f"{_label(up_eq)} can be damaged and leak"
-                    + (f" {fluid} fluid. A fire can cause one or more fatalities depending on location and operator presence." if flammable else "."),
-                    3 if flammable else 4,
-                    "Safety",
-                )
-            outlet_cause = (
-                f"{vname} closes inadvertently."
-                if vname.lower().startswith("the outlet valve")
-                else f"{vname} on the outlet path of {_label(up_eq)} closes inadvertently."
-            )
-            rows.append(
-                _cause(
-                    outlet_cause,
-                    [
-                        _cons(
-                            f"Continued upstream pressure is held against {_label(up_eq)}. "
-                            f"Operating pressure {up_eq.get('operating_pressure') or 'not stated'}; design pressure {up_eq.get('design_pressure') or 'not stated'}.",
-                            3,
-                            "Asset",
-                        ),
-                        leak,
-                    ],
-                    vname,
-                )
-            )
-    if not pfd_seen_valve(seq):
-        for eq in equipment.values():
-            rows.append(_cause(
-                f"An inlet isolation valve on {_label(eq)} closes inadvertently.",
-                [_cons(_purpose_effect(eq), 4, "Asset")],
-            ))
-            rows.append(_cause(
-                f"An outlet isolation valve on {_label(eq)} closes inadvertently.",
-                [_cons(
-                    f"Upstream pressure into {_label(eq)} can exceed design pressure {eq.get('design_pressure') or 'of the equipment'}. "
-                    f"{_label(eq)} can be damaged and leak"
-                    + (f" {fluid} fluid; fire can cause one or more fatalities depending on location and operator presence." if flammable else "."),
-                    3 if flammable else 4,
-                    "Safety",
-                )],
-            ))
-    # Compressor or pump seal leakage
-    for base, eq in equipment.items():
-        if _kind(eq) in {"compressor", "pump"}:
-            rows.append(
-                _cause(
-                    f"Seal leakage with seal damage on {_label(eq)}.",
-                    [
-                        _cons(
-                            f"Seal failure on {_label(eq)} releases {fluid} fluid. "
-                            + ("Fire and personnel injury are possible." if flammable else "The machine loses flow and can be damaged."),
-                            2 if flammable else 3,
-                            "Safety" if flammable else "Asset",
-                        ),
-                        _cons(f"Loss of {_label(eq)} stops flow along the path.", 4, "Asset"),
-                    ],
-                )
-            )
-    # P&ID valves that were not represented on the PFD
-    untagged_seen: set[tuple[str, str]] = set()
-    for v in list(node.get("valves") or []) + list(node.get("pid_symbols") or []):
-        role = v.get("role") or "process"
-        if role in EXCLUDED_ROLES or v.get("normally_closed") or is_psv(v.get("tag"), v.get("kind")):
-            continue
-        base = v.get("equipment")
-        eq = equipment.get(base)
+        eq = _equipment_for_valve(equipment, valve)
         if not eq:
             continue
-        tag = str(v.get("tag") or "")
-        side = _pid_side(node, v, eq)
-        if not tag:
-            key = (str(base), side)
-            if key in untagged_seen:
-                continue
-            untagged_seen.add(key)
-            shown = f"An untagged valve (P&ID page {v.get('page') or '?'})"
-        else:
-            shown = f"P&ID valve {tag}"
-        # Avoid duplicating if we already described this valve
-        if tag and any(tag in (r.get("cause") or "") for r in rows):
+        side = _pid_side(node, valve, eq)
+        prefix = tag_prefix(tag)
+        written.add(tag)
+        if prefix in {"CK", "NRV"} or role == "check":
+            rows.append(_cause(
+                f"{tag} sticks closed.",
+                [_cons(_purpose_effect(eq), 4, "Asset")],
+                tag,
+            ))
             continue
-        if side == "inlet":
-            rows.append(
-                _cause(
-                    f"{shown} on the inlet path of {_label(eq)} closes.",
-                    [_cons(_purpose_effect(eq), 4, "Asset")],
-                    tag,
-                )
-            )
-        elif side == "outlet":
-            op = _max_num(eq.get("operating_pressure"))
-            des = _max_num(eq.get("design_pressure"))
-            exceeds = op is not None and des is not None and op >= des
-            text = (
-                (f"Upstream pressure entering {_label(eq)} exceeds design pressure {eq.get('design_pressure') or 'of the equipment'}. " if exceeds
-                 else f"If upstream pressure entering {_label(eq)} exceeds design pressure {eq.get('design_pressure') or 'of the equipment'}, ")
-                + f"{_label(eq)} can be damaged and leak"
-                + (f" {fluid} fluid; fire can cause one or more fatalities depending on location and operator presence." if flammable else ".")
-            )
-            rows.append(
-                _cause(
-                    f"{shown} on the outlet path of {_label(eq)} closes.",
-                    [_cons(text, 2 if (exceeds and flammable) else 3, "Safety")],
-                    tag,
-                )
-            )
+        if side == "outlet":
+            rows.append(_cause(
+                _closure_cause(tag, valve, node, eq, side="outlet"),
+                _outlet_consequences(eq, flammable, fluid),
+                tag,
+            ))
+            continue
+        cause = _closure_cause(tag, valve, node, eq, side="inlet")
+        cons = [_cons(_purpose_effect(eq), 4, "Asset")]
+        if _kind(eq) in {"compressor", "pump"}:
+            cons.append(_cons(f"Loss of flow can damage seals of {_label(eq)}.", 3, "Asset"))
+        rows.append(_cause(cause, cons, tag))
+
+    # Equipment-specific causes that do not depend on a valve tag.
+    feed = " ".join(str(node.get("feed") or "feed").split()) or "feed"
+    rows.append(_cause(
+        f"Loss of {feed} supply from the header.",
+        [_cons(f"Feed to the node stops, so the equipment on this path is starved.", 4, "Asset")],
+    ))
+    for eq in equipment.values():
+        kind = _kind(eq)
+        if kind == "filter" or str(eq.get("base") or "").startswith("F-"):
+            rows.append(_cause(
+                f"{eq.get('tag') or eq.get('base')} plugs.",
+                [
+                    _cons(_purpose_effect(eq), 4, "Asset"),
+                    _cons(f"Pressure upstream of {_label(eq)} rises while flow through the filter falls.", 3, "Asset"),
+                ],
+                str(eq.get("tag") or eq.get("base") or ""),
+            ))
+        if kind in {"compressor", "pump"}:
+            rows.append(_cause(
+                f"{_label(eq)} trips.",
+                [
+                    _cons(f"Loss of {_label(eq)} stops flow along the path.", 4, "Asset"),
+                    _cons(f"{_label(eq)} can be damaged if it trips while the path is still pressurised.", 3, "Asset"),
+                ],
+                str(eq.get("tag") or ""),
+            ))
+            rows.append(_cause(
+                f"Seal leakage with seal damage on {_label(eq)}.",
+                [
+                    _cons(
+                        f"Seal failure on {_label(eq)} releases {fluid} fluid. "
+                        + ("Fire and personnel injury are possible." if flammable else "The machine loses flow and can be damaged."),
+                        2 if flammable else 3,
+                        "Safety" if flammable else "Asset",
+                    ),
+                    _cons(f"Loss of {_label(eq)} stops flow along the path.", 4, "Asset"),
+                ],
+            ))
+
+    items = node.get("equipment_items") or []
+    if items:
+        last = items[-1]
+        outlet_tags = [
+            str(v.get("tag"))
+            for v in placed
+            if _same_equipment(v, last) and _pid_side(node, v, last) == "outlet" and is_complete_loop_tag(v.get("tag"))
+        ]
+        if not outlet_tags:
+            rows.append(_cause(
+                f"Outlet of {_label(last)} is blocked.",
+                _outlet_consequences(last, flammable, fluid),
+            ))
+            rows.append(_cause(
+                f"Outlet isolation valve tag after {_label(last)} was not read on the P&ID and needs review.",
+                [_cons(_purpose_effect(last), 4, "Asset")],
+            ))
+        first = items[0]
+        inlet_tags = [
+            str(v.get("tag"))
+            for v in placed
+            if _same_equipment(v, first) and _pid_side(node, v, first) == "inlet" and is_complete_loop_tag(v.get("tag"))
+        ]
+        if not inlet_tags:
+            rows.append(_cause(
+                f"Inlet isolation valve tag ahead of {_label(first)} was not read on the P&ID and needs review.",
+                [_cons(_purpose_effect(first), 4, "Asset")],
+            ))
     return _unique_causes(rows)
 
 
@@ -318,17 +262,139 @@ def _unique_causes(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _valve_name(ev: dict[str, Any], node: dict[str, Any], idx: int) -> str:
     tag = str(ev.get("tag") or "").strip()
-    if tag and not tag.startswith("PFD valve"):
+    if is_complete_loop_tag(tag):
         return tag
-    upstream = next((s for s in reversed((node.get("sequence") or [])[:idx]) if s.get("type") == "equipment"), None)
-    downstream = next((s for s in (node.get("sequence") or [])[idx + 1 :] if s.get("type") == "equipment"), None)
-    if upstream and downstream:
-        return f"the valve between {upstream.get('tag')} and {downstream.get('tag')}"
-    if downstream:
-        return f"the inlet valve ahead of {downstream.get('tag')}"
-    if upstream:
-        return f"the outlet valve after {upstream.get('tag')}"
-    return "the valve"
+    return ""
+
+
+def _placed_valves(node: dict[str, Any]) -> list[dict[str, Any]]:
+    out = []
+    seen = set()
+    for valve in list(node.get("valves") or []) + list(node.get("pid_symbols") or []):
+        tag = str(valve.get("tag") or "")
+        if not is_complete_loop_tag(tag) or tag in seen:
+            continue
+        if _off_node_service(node, valve):
+            continue
+        seen.add(tag)
+        out.append(valve)
+    return out
+
+
+def _off_node_service(node: dict[str, Any], valve: dict[str, Any]) -> bool:
+    near = str(valve.get("near") or "").upper()
+    service = f"{node.get('feed') or ''} {node.get('outlet') or ''}".upper()
+    nitrogen_node = "NITROGEN" in service or bool(re.search(r"\bN2\b", service))
+    cooling_node = bool(re.search(r"\bCWS\b|\bCWR\b|COOLING", service))
+    if not nitrogen_node and (valve.get("service") == "nitrogen" or re.search(r"NITROGEN|\bN2\b", near)):
+        return True
+    if not nitrogen_node and not cooling_node and "A1G-NI" in near and not re.search(r"\bCWS\b|\bCWR\b", near):
+        return True
+    if cooling_node and not re.search(r"\bCWS\b|\bCWR\b|COOLING", near):
+        return True
+    if not cooling_node and re.search(r"\bCWS\b|\bCWR\b", near):
+        return True
+    return False
+
+
+def _same_equipment(valve: dict[str, Any], eq: dict[str, Any]) -> bool:
+    base = str(eq.get("base") or "")
+    owned = str(valve.get("equipment") or "")
+    return bool(base) and (owned == base or owned.startswith(base) or base.startswith(owned))
+
+
+def _equipment_for_valve(equipment: dict[str, dict[str, Any]], valve: dict[str, Any]) -> dict[str, Any] | None:
+    owned = str(valve.get("equipment") or "")
+    if owned in equipment:
+        return equipment[owned]
+    for base, eq in equipment.items():
+        if owned == base or owned.startswith(base) or base.startswith(owned):
+            return eq
+    return None
+
+
+def _bypass_tags(node: dict[str, Any], eq: dict[str, Any], exclude: str) -> list[str]:
+    tags = []
+    for valve in _placed_valves(node):
+        tag = str(valve.get("tag") or "")
+        if tag == exclude or not _same_equipment(valve, eq):
+            continue
+        role = valve.get("role") or "process"
+        if role == "bypass" or valve.get("normally_closed"):
+            tags.append(tag)
+    return tags
+
+
+def _closure_cause(tag: str, valve: dict[str, Any], node: dict[str, Any], eq: dict[str, Any], *, side: str) -> str:
+    prefix = tag_prefix(tag)
+    if prefix in {"FV", "PV", "TV", "LV", "FCV", "PCV", "TCV", "LCV"} or valve.get("role") == "control":
+        text = f"{tag} fails closed."
+    elif side == "outlet":
+        text = f"Inadvertent closure of {tag} on the outlet of {_label(eq)}."
+    else:
+        text = f"Inadvertent closure of {tag}."
+    if side == "inlet" and prefix in {"XV", "HV", "AV", "SDV", "MOV"}:
+        bypass = _bypass_tags(node, eq, tag)
+        main = _main_inlet_isolation(node, eq)
+        if bypass and tag == main:
+            joined = " and ".join(bypass)
+            text = f"Inadvertent closure of {tag} while the bypass through {joined} is isolated."
+    return text
+
+
+def _main_inlet_isolation(node: dict[str, Any], eq: dict[str, Any]) -> str:
+    bypass = [v for v in _placed_valves(node) if _same_equipment(v, eq) and (v.get("role") == "bypass")]
+    candidates = [
+        v for v in _placed_valves(node)
+        if _same_equipment(v, eq)
+        and (v.get("role") or "") != "bypass"
+        and tag_prefix(v.get("tag")) in {"XV", "HV", "AV", "SDV", "MOV"}
+        and _pid_side(node, v, eq) == "inlet"
+    ]
+    if not candidates:
+        return ""
+    if not bypass:
+        return str(candidates[0].get("tag") or "")
+    bx = sum(float(v.get("x") or 0) for v in bypass) / len(bypass)
+    by = sum(float(v.get("y") or 0) for v in bypass) / len(bypass)
+    best = min(candidates, key=lambda v: (float(v.get("x") or 0) - bx) ** 2 + (float(v.get("y") or 0) - by) ** 2)
+    return str(best.get("tag") or "")
+
+
+def _outlet_consequences(eq: dict[str, Any], flammable: bool, fluid: str) -> list[dict[str, Any]]:
+    op = _max_num(eq.get("operating_pressure"))
+    des = _max_num(eq.get("design_pressure"))
+    exceeds = op is not None and des is not None and op >= des
+    if exceeds and flammable:
+        leak = _cons(
+            f"Upstream pressure into {_label(eq)} (operating {eq.get('operating_pressure')}) exceeds design pressure {eq.get('design_pressure')}. "
+            f"{_label(eq)} can be damaged and leak {fluid} fluid. Ignition can cause fire and one or more fatalities depending on location and operator presence.",
+            2,
+            "Safety",
+        )
+    elif exceeds:
+        leak = _cons(
+            f"Upstream pressure into {_label(eq)} exceeds design pressure {eq.get('design_pressure')}, damaging {_label(eq)} and causing a leak.",
+            3,
+            "Safety",
+        )
+    else:
+        leak = _cons(
+            f"If upstream pressure into {_label(eq)} exceeds design pressure {eq.get('design_pressure') or 'of the equipment'}, "
+            f"{_label(eq)} can be damaged and leak"
+            + (f" {fluid} fluid. A fire can cause one or more fatalities depending on location and operator presence." if flammable else "."),
+            3 if flammable else 4,
+            "Safety",
+        )
+    return [
+        _cons(
+            f"Continued upstream pressure is held against {_label(eq)}. "
+            f"Operating pressure {eq.get('operating_pressure') or 'not stated'}; design pressure {eq.get('design_pressure') or 'not stated'}.",
+            3,
+            "Asset",
+        ),
+        leak,
+    ]
 
 
 def _pid_side(node: dict[str, Any], valve: dict[str, Any], eq: dict[str, Any]) -> str:
@@ -372,6 +438,8 @@ def high_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, An
         controls = [(idx, ev) for idx, ev in pfd_path_valves if _looks_control(ev)]
     for idx, ev in controls:
         vname = _valve_name(ev, node, idx)
+        if not vname or tag_prefix(vname) not in {"FV", "PV", "TV", "LV", "FCV", "PCV", "TCV", "LCV"}:
+            continue
         downstream = next((s for s in seq[idx + 1 :] if s.get("type") == "equipment"), None)
         down_eq = equipment.get((downstream or {}).get("base") or "")
         cons = []
@@ -391,50 +459,30 @@ def high_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, An
         if not cons:
             target = _label(down_eq) if down_eq else "downstream equipment"
             cons.append(_cons(f"High flow continues to {target} and the intended process duty is not achieved.", 4, "Asset"))
-        key = vname
-        if key in seen_cv:
+        if vname in seen_cv:
             continue
-        seen_cv.add(key)
-        rows.append(_cause(f"{_cap(vname)} opens fully or beyond the desired opening because of control system malfunction.", cons, vname))
+        seen_cv.add(vname)
+        rows.append(_cause(f"{vname} opens fully or beyond the desired opening because of control system malfunction.", cons, vname))
         if ev.get("fail") != "closed":
             rows.append(_cause(
-                f"Instrument air failure opens fail-open {_lower_the(vname)}." if ev.get("fail") == "open"
-                else f"Instrument air failure opens {_lower_the(vname)} when that control valve fails open.",
+                f"Instrument air failure opens fail-open control valve {vname}." if ev.get("fail") == "open"
+                else f"Instrument air failure opens control valve {vname} when that control valve fails open.",
                 list(cons),
                 vname,
             ))
-        rows.append(_cause(f"Wrong manual entry by the console operator opens {_lower_the(vname)} beyond the desired opening.", list(cons), vname))
-
-    if not controls and not any((v.get("control") or is_control_valve(v.get("tag"), v.get("kind"))) for v in list(node.get("valves") or []) + list(node.get("pid_symbols") or [])):
-        # No control valve was identified. Apply the control-valve high-flow causes to the path valves found on the PFD,
-        # or to one valve on each equipment if the PFD did not show a valve.
-        fallback = pfd_path_valves or []
-        if not fallback:
-            for eq in equipment.values():
-                fallback.append((0, {"control": True, "tag": "", "near": "", "equipment": eq["base"]}))
-        for idx, ev in fallback[:3]:
-            eq = equipment.get(ev.get("equipment") or "")
-            if eq is None:
-                downstream = next((s for s in seq[idx + 1 :] if s.get("type") == "equipment"), None)
-                eq = equipment.get((downstream or {}).get("base") or "")
-            if eq is None:
-                continue
-            vname = _valve_name(ev, node, idx) if ev.get("x") is not None else f"the control valve on {_label(eq)}"
-            cons = _high_flow_cons(node, eq, flammable, utility)
-            rows.append(_cause(f"{_cap(vname)} opens fully or beyond the desired opening because of control system malfunction.", cons, vname))
-            rows.append(_cause(f"Instrument air failure opens {_lower_the(vname)} when that control valve fails open.", list(cons), vname))
-            rows.append(_cause(f"Wrong manual entry by the console operator opens {_lower_the(vname)} beyond the desired opening.", list(cons), vname))
-            seen_cv.add(vname)
+        rows.append(_cause(f"Wrong manual entry by the console operator opens control valve {vname} beyond the desired opening.", list(cons), vname))
 
     # P&ID control valves
-    for v in list(node.get("valves") or []) + list(node.get("pid_symbols") or []):
+    for v in _placed_valves(node):
         tag = str(v.get("tag") or "")
         if not tag or tag in seen_cv:
             continue
         prefix = tag_prefix(tag)
-        if not (v.get("control") or is_control_valve(tag, v.get("kind")) or prefix in {"FV", "PV", "TV", "LV", "FCV", "PCV", "TCV", "LCV"}):
+        if prefix not in {"FV", "PV", "TV", "LV", "FCV", "PCV", "TCV", "LCV"} and not v.get("control"):
             continue
-        eq = equipment.get(v.get("equipment") or "")
+        if prefix in {"XV", "HV", "CK", "NRV", "PSV", "PRV"}:
+            continue
+        eq = _equipment_for_valve(equipment, v)
         if not eq:
             continue
         seen_cv.add(tag)
@@ -461,68 +509,37 @@ def high_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, An
             rows.append(_cause(f"Instrument air failure opens fail-open control valve {tag}.", list(cons), tag))
         rows.append(_cause(f"Wrong manual entry by the console operator opens control valve {tag} beyond the desired opening.", list(cons), tag))
 
-    # Normally closed PSV bypass / vent / drain
-    branch_seen = set()
-    for branch in node.get("side_branches") or []:
-        text = str(branch.get("text") or "").upper()
-        role = branch.get("role") or "process"
-        if role == "process":
-            if "VENT" in text or "FLARE" in text or "BYPASS" in text or "PSV" in text:
-                role = "vent"
-            elif "DRAIN" in text:
-                role = "drain"
-            elif "NNF" in text or "NC" in text:
-                role = "bypass"
-        valves = branch.get("valves") or []
-        if not valves:
-            continue
-        if role in branch_seen:
-            continue
-        if role in {"bypass", "vent", "psv"}:
-            branch_seen.add(role)
-            loc = branch.get("outlet") or "the flare or vent header"
-            rows.append(_cause(
-                f"A normally closed or lock-closed valve on the {role} line opens by operator error.",
-                [_cons(
-                    f"Stream-path fluid goes to flare and stream-path pressure falls. Fluid leaves toward {loc}.",
-                    4,
-                    "Environmental",
-                )],
-            ))
-        elif role == "drain":
-            branch_seen.add(role)
-            if flammable:
-                cons = [_cons("The drain system overpressures and external leakage of flammable fluid can occur, which can cause multiple fatalities.", 2, "Safety")]
-            else:
-                cons = [_cons("The drain system overpressures and external leakage can occur.", 3, "Safety")]
-            rows.append(_cause("A normally closed drain-line valve opens by operator error.", cons))
-    if not (branch_seen & {"bypass", "vent", "psv"}):
+    if not seen_cv:
+        first = next(iter(equipment.values()), None)
+        label = _label(first) if first else "the node"
         rows.append(_cause(
-            "A normally closed or lock-closed valve on a PSV bypass or vent line opens by operator error.",
-            [_cons("Stream-path fluid goes to flare and stream-path pressure falls.", 4, "Environmental")],
+            f"Control valve tag on {label} was not read on the P&ID and needs review.",
+            [_cons(f"High flow through {label} cannot be tied to a control-valve tag until the P&ID tag is read.", 4, "Asset")],
         ))
-    if "drain" not in branch_seen:
-        if flammable:
-            drain_cons = [_cons("The drain system overpressures and external leakage can occur. The fluid is flammable, so multiple fatalities are possible.", 2, "Safety")]
-        else:
-            drain_cons = [_cons("The drain system overpressures and external leakage can occur.", 3, "Safety")]
-        rows.append(_cause("A normally closed drain-line valve opens by operator error.", drain_cons))
 
-    for v in list(node.get("valves") or []) + list(node.get("pid_symbols") or []):
+    tagged_branch = False
+    for v in _placed_valves(node):
         role = v.get("role") or "process"
-        tag = str(v.get("tag") or "valve")
-        if role in {"bypass", "vent", "psv"} and (v.get("normally_closed") or role in {"bypass", "vent"}):
+        tag = str(v.get("tag") or "")
+        if role in {"bypass", "vent", "psv"} and (v.get("normally_closed") or role in {"vent", "psv"}):
+            tagged_branch = True
             rows.append(_cause(
                 f"Normally closed or lock-closed valve {tag} on a PSV bypass or vent line opens by operator error.",
                 [_cons("Stream-path fluid goes to flare and stream-path pressure falls.", 4, "Environmental")],
                 tag,
             ))
         if role == "drain" and v.get("normally_closed"):
+            tagged_branch = True
             if flammable:
                 cons = [_cons("The drain system overpressures and external leakage of flammable fluid can cause multiple fatalities.", 2, "Safety")]
             else:
                 cons = [_cons("The drain system overpressures and external leakage can occur.", 3, "Safety")]
             rows.append(_cause(f"Normally closed drain-line valve {tag} opens.", cons, tag))
+    if not tagged_branch:
+        rows.append(_cause(
+            "Bypass, vent, or drain valve tag was not read on the P&ID and needs review.",
+            [_cons("A normally closed branch valve may open, but its tag was not read on the drawing.", 4, "Environmental")],
+        ))
     return _unique_causes(rows)
 
 

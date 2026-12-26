@@ -8,6 +8,16 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
+from .tags import (
+    dominant_loop_length,
+    find_complete_tags,
+    is_complete_loop_tag,
+    keep_drawing_tag,
+    stitch_positional_items,
+    tag_area,
+    tag_prefix,
+)
+
 LEGEND_TAG = re.compile(r"^([A-Z]{1,3})-(\d{3,5})(?:[A-Z](?:/[A-Z])*)?$")
 DIAMOND = re.compile(r"^\d{3,4}$")
 
@@ -990,6 +1000,12 @@ def match_pid(pid_pages: list[list[dict]], traced: dict[str, Any], pid_path: str
         symbols = _pid_valve_symbols(pid_path, pid_pages)
         traced["pid_symbols"] = symbols
     traced["pid_designs"] = designs
+    stitched_pages = [stitch_positional_items(page) for page in pid_pages]
+    drawing_bases = []
+    for traced_node in traced.get("nodes") or []:
+        drawing_bases.extend(str(base) for base in traced_node.get("equipment_bases") or [])
+    drawing_areas = {tag_area(base) for base in drawing_bases if tag_area(base)}
+    drawing_loop_len = dominant_loop_length(drawing_bases)
     for node in traced.get("nodes") or []:
         bases = list(node.get("equipment_bases") or [])
         base_set = set(bases)
@@ -999,14 +1015,14 @@ def match_pid(pid_pages: list[list[dict]], traced: dict[str, Any], pid_path: str
         instruments = []
         lines = []
         connectors = []
-        for page_i, items in enumerate(pid_pages, start=1):
+        for page_i, items in enumerate(stitched_pages, start=1):
             page_eq = []
             for it in items:
                 text = str(it.get("t") or "").upper()
                 cx = (float(it["x0"]) + float(it["x1"])) / 2
                 cy = (float(it["y0"]) + float(it["y1"])) / 2
                 compact = text.replace(" ", "")
-                for m in re.finditer(r"(?<![A-Z0-9])([EFRCDVK])-(\d{5})([A-Z](?:/[A-Z])*)?", compact):
+                for m in re.finditer(r"(?<![A-Z0-9])([EFRCDVKP])-(\d{4,5})([A-Z](?:/[A-Z])*)?", compact):
                     base = f"{m.group(1)}-{m.group(2)}"
                     if base in base_set and not re.search(r"\d[\"'′”*]?-?" + re.escape(base), compact):
                         page_eq.append((base, cx, cy))
@@ -1022,9 +1038,10 @@ def match_pid(pid_pages: list[list[dict]], traced: dict[str, Any], pid_path: str
                 cx = (float(it["x0"]) + float(it["x1"])) / 2
                 cy = (float(it["y0"]) + float(it["y1"])) / 2
                 compact = re.sub(r"\s+", "", up)
-                m = re.search(r"\b(PSV|PRV|FV|PV|TV|LV|HV|XV|CK|NRV|SDV|BDV|MOV|FIC|PIC|TIC|LIC|FI|PI|TI|LI|FT|PT|TT|AI|FC|PC|TC|AV)-?(\d{4,5})([A-Z](?:/[A-Z])*)?", compact)
                 line = _LINE.search(up.replace(" ", ""))
-                owner = _nearest_anchor(anchors, cx, cy)
+                owner = _nearest_anchor(anchors, cx, cy, limit=280)
+                if owner is None and anchors:
+                    owner = _nearest_anchor(anchors, cx, cy, limit=460)
                 if line and owner:
                     service = line.group(2)
                     lines.append(
@@ -1038,38 +1055,83 @@ def match_pid(pid_pages: list[list[dict]], traced: dict[str, Any], pid_path: str
                             "y": cy,
                         }
                     )
-                if m and owner:
-                    prefix = m.group(1)
-                    tag = f"{prefix}-{m.group(2)}{m.group(3) or ''}"
-                    around = _around(items, cx, cy, 40)
+                note_blob = len(text) > 48 and bool(re.search(r"\b(NOTE|ARE|SHALL|INSTALLED|TO BE)\b", up))
+                if owner and not note_blob:
+                    around = _around(items, cx, cy, 48)
                     ax, ay = anchors[owner]
-                    rec = {
-                        "side": "outlet" if cx > ax + 8 else "inlet",
-                        "tag": tag,
-                        "prefix": prefix,
-                        "page": page_i,
-                        "equipment": owner,
-                        "x": cx,
-                        "y": cy,
-                        "near": around,
-                        "role": _pid_role(prefix, around),
-                        "fail": _fail_position(around),
-                        "normally_closed": bool(re.search(r"\b(NC|NNF|NORMALLY CLOSED|LOCKED CLOSED|LC)\b", around)),
-                    }
-                    if prefix in {"PSV", "PRV", "FV", "PV", "TV", "LV", "HV", "XV", "CK", "NRV", "SDV", "BDV", "MOV", "AV", "FCV", "PCV", "TCV", "LCV"}:
-                        valves.append(rec)
-                    else:
-                        instruments.append(rec)
+                    for tag in find_complete_tags(text):
+                        if not keep_drawing_tag(tag, drawing_areas, drawing_loop_len):
+                            continue
+                        if tag_area(tag) and tag_area(owner) and tag_area(tag) != tag_area(owner):
+                            continue
+                        prefix = tag_prefix(tag)
+                        if prefix in {"E", "F", "R", "C", "P", "H", "T", "D", "V", "K"}:
+                            continue
+                        side = "outlet" if cx > ax + 8 else "inlet"
+                        if "OUTLET" in around or "DISCHARGE" in around:
+                            side = "outlet"
+                        elif "INLET" in around or "SUCTION" in around:
+                            side = "inlet"
+                        role = _pid_role(prefix, around)
+                        if prefix in {"CK", "NRV"} and role == "process":
+                            role = "check"
+                        elif prefix in {"FV", "PV", "TV", "LV", "FCV", "PCV", "TCV", "LCV"} and role == "process":
+                            role = "control"
+                        elif prefix in {"XV", "HV", "SDV", "MOV", "AV", "GV"} and role == "process":
+                            role = "isolation"
+                        rec = {
+                            "side": side,
+                            "tag": tag,
+                            "prefix": prefix,
+                            "page": page_i,
+                            "equipment": owner,
+                            "x": cx,
+                            "y": cy,
+                            "near": around,
+                            "service": "nitrogen" if re.search(r"NITROGEN|\bN2\b", _around(items, cx, cy, 36)) else "",
+                            "role": role,
+                            "fail": _fail_position(around),
+                            "normally_closed": bool(re.search(r"\b(NC|NNF|NORMALLY CLOSED|LOCKED CLOSED)\b", around)),
+                            "control": prefix in {"FV", "PV", "TV", "LV", "FCV", "PCV", "TCV", "LCV"},
+                        }
+                        if prefix in {"PSV", "PRV", "FV", "PV", "TV", "LV", "HV", "XV", "CK", "NRV", "SDV", "BDV", "MOV", "AV", "FCV", "PCV", "TCV", "LCV", "GV"}:
+                            valves.append(rec)
+                        else:
+                            instruments.append(rec)
                 if owner and re.search(r"\b(FROM|TO)\b", up) and any(b in compact for b in ("FROM", "TO")):
                     connectors.append({"text": up, "page": page_i, "equipment": owner})
+                if anchors and re.search(r"CHECK VALVES?", up):
+                    owner = next(iter(anchors))
+                    for tag in find_complete_tags(text):
+                        if tag_prefix(tag) not in {"CK", "NRV"}:
+                            continue
+                        if not keep_drawing_tag(tag, drawing_areas, drawing_loop_len):
+                            continue
+                        valves.append(
+                            {
+                                "side": "inlet",
+                                "tag": tag,
+                                "prefix": tag_prefix(tag),
+                                "page": page_i,
+                                "equipment": owner,
+                                "x": cx,
+                                "y": cy,
+                                "near": text,
+                                "role": "check",
+                                "fail": "",
+                                "normally_closed": False,
+                                "control": False,
+                            }
+                        )
             for base in anchors:
                 pid_equipment.append({"base": base, "page": page_i})
-        node_symbols = [s for s in symbols if s.get("equipment") in base_set]
+        _mark_bypass_pairs(valves)
+        node_symbols = [s for s in symbols if s.get("equipment") in base_set and is_complete_loop_tag(s.get("tag"))]
         node["pid"] = {
             "equipment_pages": {b: pages_for.get(b, []) for b in bases},
-            "valves": _dedupe(valves, "tag"),
+            "valves": _dedupe([v for v in valves if keep_drawing_tag(v.get("tag"), drawing_areas, drawing_loop_len)], "tag"),
             "symbols": node_symbols,
-            "instruments": _dedupe(instruments, "tag"),
+            "instruments": _dedupe([v for v in instruments if keep_drawing_tag(v.get("tag"), drawing_areas, drawing_loop_len)], "tag"),
             "lines": _dedupe(lines, "line_number"),
             "connectors": _dedupe(connectors, "text")[:12],
             "designs": {b: designs.get(b, {}) for b in bases},
@@ -1117,10 +1179,8 @@ def _pid_valve_symbols(pdf_path: str | Path, pid_pages: list[list[dict]]) -> lis
                 continue
             ax, ay = anchors[owner]
             side = "outlet" if body["x"] > ax + 8 else "inlet"
-            tag = ""
-            m = re.search(r"\b(PSV|PRV|FV|PV|TV|LV|HV|XV|CK|NRV|SDV|BDV|MOV|AV|FCV|PCV|TCV|LCV)[- ]?(\d{4,5}[A-Z]?)", around)
-            if m:
-                tag = f"{m.group(1)}-{m.group(2)}"
+            found = find_complete_tags(around)
+            tag = found[0] if found else ""
             symbols.append(
                 {
                     "page": page_i,
@@ -1159,9 +1219,24 @@ def _around(items: list[dict], x: float, y: float, radius: float) -> str:
     return " ".join(bits)
 
 
+def _mark_bypass_pairs(valves: list[dict[str, Any]]) -> None:
+    """A control valve sitting beside an isolation valve is the bypass of the main inlet valve."""
+    for i, left in enumerate(valves):
+        for right in valves[i + 1 :]:
+            if left.get("equipment") != right.get("equipment") or left.get("page") != right.get("page"):
+                continue
+            dist = math.hypot(float(left.get("x") or 0) - float(right.get("x") or 0), float(left.get("y") or 0) - float(right.get("y") or 0))
+            if dist > 22:
+                continue
+            prefixes = {str(left.get("prefix") or ""), str(right.get("prefix") or "")}
+            if prefixes == {"PV", "XV"}:
+                left["role"] = "bypass"
+                right["role"] = "bypass"
+
+
 def _pid_role(prefix: str, around: str) -> str:
     up = around.upper()
-    if prefix in {"PSV", "PRV"} or re.search(r"\bPSV\b|RELIEF", up):
+    if prefix in {"PSV", "PRV"}:
         return "psv"
     if "BYPASS" in up or "BY-PASS" in up:
         return "bypass"

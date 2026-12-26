@@ -15,6 +15,7 @@ type HazopRow = {
   cause_span?: number;
   safeguards: string;
   tag: string;
+  safety_indication: string;
   c: number | null;
   l: number | null;
   risk_display: string;
@@ -87,6 +88,7 @@ const TABLE_COLS: { key: keyof HazopRow; label: string; narrow?: boolean }[] = [
   { key: "consequences", label: "Consequences" },
   { key: "safeguards", label: "Safeguards" },
   { key: "tag", label: "Tag", narrow: true },
+  { key: "safety_indication", label: "Safety Indication", narrow: true },
   { key: "c", label: "C", narrow: true },
   { key: "l", label: "L", narrow: true },
   { key: "risk_display", label: "Risk", narrow: true },
@@ -635,7 +637,11 @@ export default function HazopApp({ className = "" }: { className?: string }) {
                         >
                           {TABLE_COLS.map((col) => {
                             const span = row.cause_span ?? 1;
-                            const shared = col.key === "causes" || col.key === "safeguards" || col.key === "tag";
+                            const shared =
+                              col.key === "causes" ||
+                              col.key === "safeguards" ||
+                              col.key === "tag" ||
+                              col.key === "safety_indication";
                             if (shared && span === 0) return null;
                             const raw = col.key === "deviation" && !showDeviation ? "" : row[col.key];
                             const text = col.key === "deviation" && !showDeviation ? "" : fmt(raw);
@@ -644,8 +650,10 @@ export default function HazopApp({ className = "" }: { className?: string }) {
                               key={col.key}
                               rowSpan={shared && span > 1 ? span : undefined}
                               className={`max-w-[260px] px-4 py-3 align-top ${
-                                col.key === "tag" || col.key === "deviation" ? "font-mono text-[13px] text-accent-deep" : "text-ink"
-                              }`}
+                                col.key === "tag" || col.key === "deviation" || col.key === "safety_indication"
+                                  ? "font-mono text-[13px] text-accent-deep"
+                                  : "text-ink"
+                              } ${col.key === "safety_indication" ? "text-center" : ""}`}
                               title={col.key === "deviation" ? row.deviation : fmt(row[col.key])}
                             >
                               <span className={col.key === "consequences" ? "whitespace-pre-line" : "line-clamp-4"}>{text}</span>

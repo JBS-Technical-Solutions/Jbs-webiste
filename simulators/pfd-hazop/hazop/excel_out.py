@@ -15,6 +15,7 @@ HEADERS = [
     "Consequences",
     "Safeguards",
     "Tag",
+    "Safety Indication",
     "C",
     "L",
     "Risk",
@@ -57,7 +58,7 @@ def write_workbook(
         rows_by_node.setdefault(str(row.get("node_id") or ""), []).append(row)
     for node in nodes:
         ws.cell(r, 1, f"{node.get('node_id')}  {node.get('name') or ''}").font = Font(bold=True, size=13, color="1D1612")
-        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=9)
+        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=10)
         r += 1
         for label, value in (
             ("Node Description", node.get("node_description") or node.get("design_intent") or ""),
@@ -67,7 +68,7 @@ def write_workbook(
             lab.font = Font(bold=True, color="1D1612")
             lab.fill = label_fill
             lab.alignment = Alignment(wrap_text=True, vertical="top")
-            ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=9)
+            ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=10)
             cell = ws.cell(r, 2, value)
             cell.alignment = Alignment(wrap_text=True, vertical="top")
             lines = max(2, (len(str(value)) // 140) + 1)
@@ -77,7 +78,7 @@ def write_workbook(
         lab.font = Font(bold=True, color="1D1612")
         lab.fill = label_fill
         lab.alignment = Alignment(wrap_text=True, vertical="top")
-        ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=9)
+        ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=10)
         paragraph = node.get("design_conditions_text") or ""
         if not paragraph:
             bits = []
@@ -117,6 +118,7 @@ def write_workbook(
                 row.get("consequences"),
                 "" if follow else row.get("safeguards"),
                 "" if follow else row.get("tag"),
+                "" if follow else row.get("safety_indication"),
                 row.get("c"),
                 row.get("l"),
                 row.get("risk_display") or row.get("risk"),
@@ -124,16 +126,20 @@ def write_workbook(
             ]
             for c_i, value in enumerate(values, start=1):
                 cell = ws.cell(r, c_i, value)
-                cell.alignment = Alignment(wrap_text=True, vertical="top")
+                cell.alignment = Alignment(
+                    wrap_text=True,
+                    vertical="top",
+                    horizontal="center" if c_i == 6 else "left",
+                )
                 cell.border = thin
             if span > 1:
-                for col in (2, 4, 5):
+                for col in (2, 4, 5, 6):
                     merges.append((r, r + span - 1, col))
             r += 1
         for start, end, col in merges:
             ws.merge_cells(start_row=start, start_column=col, end_row=end, end_column=col)
         r += 1
-    widths = [22, 42, 54, 48, 22, 6, 6, 10, 36]
+    widths = [22, 42, 54, 48, 22, 16, 6, 6, 10, 36]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.freeze_panes = "A6"

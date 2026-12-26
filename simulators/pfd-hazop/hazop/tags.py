@@ -186,3 +186,210 @@ def is_valve(tag: str | None, kind: str | None = None) -> bool:
         return True
     prefix = tag_prefix(tag)
     return prefix in VALVE_PREFIXES or is_psv(tag, kind)
+
+
+TAG_PREFIXES = VALVE_PREFIXES | INSTRUMENT_PREFIXES | EQUIP_PREFIXES
+COMPLETE_TAG_RE = re.compile(
+    r"(?<![A-Z0-9])("
+    + "|".join(sorted(TAG_PREFIXES, key=len, reverse=True))
+    + r")-?(\d{4,5})([A-Z](?:/[A-Z])*)?(?![0-9A-Z])",
+    re.IGNORECASE,
+)
+LOOP_NUMBER_RE = re.compile(r"^(\d{4,5})([A-Z](?:/[A-Z])*)?$")
+OCR_LOOP_VARIANT_RE = re.compile(r"^(\d{5})9$")
+
+
+def clean_ocr_token(text: str) -> str:
+    raw = str(text or "").strip()
+    raw = raw.replace("（", "(").replace("）", ")").replace("–", "-").replace("—", "-")
+    raw = re.sub(r"^[(\[]+|[)\]]+$", "", raw).strip()
+    return raw
+
+
+def loop_digits(tag: str | None) -> str:
+    m = re.search(r"-(\d{2,5})", norm_tag(tag))
+    return m.group(1) if m else ""
+
+
+def tag_area(tag: str | None) -> str:
+    digits = loop_digits(tag)
+    return digits[:3] if len(digits) >= 4 else ""
+
+
+def dominant_loop_length(tags: list[str]) -> int:
+    lengths = [len(loop_digits(tag)) for tag in tags if len(loop_digits(tag)) >= 4]
+    if not lengths:
+        return 4
+    return max(set(lengths), key=lengths.count)
+
+
+def keep_drawing_tag(tag: str | None, areas: set[str], loop_len: int) -> bool:
+    """Keep a tag only when its loop number is complete for this drawing set."""
+    if not is_complete_loop_tag(tag):
+        return False
+    digits = loop_digits(tag)
+    if len(digits) < max(4, loop_len):
+        return False
+    area = tag_area(tag)
+    if areas and area not in areas:
+        return False
+    return True
+
+
+def is_complete_loop_tag(tag: str | None) -> bool:
+    """Accept only tags whose loop number was read in full. HV-20 is rejected."""
+    raw = norm_tag(tag)
+    m = re.match(r"^([A-Z]{1,6})-(\d{4,5})([A-Z](?:/[A-Z])*)?$", raw)
+    if not m:
+        return False
+    return m.group(1) in TAG_PREFIXES or m.group(1) in {"P"}
+
+
+def find_complete_tags(text: str) -> list[str]:
+    found: list[str] = []
+    sources = [str(text or "").upper(), re.sub(r"\s+", "", str(text or "").upper())]
+    loose = re.compile(
+        r"("
+        + "|".join(sorted(VALVE_PREFIXES | INSTRUMENT_PREFIXES, key=len, reverse=True))
+        + r")-?(\d{4,5})([A-Z](?:/[A-Z])*)?"
+    )
+    for source in sources:
+        source = source.replace("（", "(").replace("）", ")")
+        for pattern in (COMPLETE_TAG_RE, loose):
+            for m in pattern.finditer(source):
+                suffix = (m.group(3) or "").upper()
+                nxt = source[m.end() : m.end() + 1]
+                # A longer token such as 20117AB is a range, not a single readable tag.
+                if nxt and (nxt.isalnum() or nxt == "/"):
+                    continue
+                tag = f"{m.group(1).upper()}-{m.group(2)}{suffix}"
+                if is_complete_loop_tag(tag) and tag not in found:
+                    found.append(tag)
+    return found
+
+
+def _item_center(item: dict) -> tuple[float, float]:
+    return ((float(item["x0"]) + float(item["x1"])) / 2, (float(item["y0"]) + float(item["y1"])) / 2)
+
+
+def _prefix_only(text: str) -> str:
+    letters = re.sub(r"[^A-Z]", "", clean_ocr_token(text).upper())
+    letters = OCR_LETTER_FIX.get(letters, letters)
+    if letters in TAG_PREFIXES and not find_complete_tags(text):
+        return letters
+    return ""
+
+
+def _loop_only(text: str) -> str:
+    raw = clean_ocr_token(text).upper().replace(" ", "").replace("O", "0").lstrip("-")
+    if LOOP_NUMBER_RE.match(raw):
+        return raw
+    return ""
+
+
+def _variant_loop(text: str) -> str:
+    raw = clean_ocr_token(text).upper().replace(" ", "").replace("O", "0").lstrip("-")
+    m = OCR_LOOP_VARIANT_RE.match(raw)
+    return m.group(1) if m else ""
+
+
+def stitch_positional_items(items: list[dict]) -> list[dict]:
+    """Join ISA letters sitting above a loop number, and drop truncated leftovers."""
+    import math
+
+    cleaned: list[dict] = []
+    for item in items or []:
+        rec = dict(item)
+        rec["t"] = clean_ocr_token(str(item.get("t") or ""))
+        cleaned.append(rec)
+
+    prefixes = [i for i, item in enumerate(cleaned) if _prefix_only(item["t"])]
+    numbers = [i for i, item in enumerate(cleaned) if _loop_only(item["t"])]
+    variants = [i for i, item in enumerate(cleaned) if _variant_loop(item["t"])]
+    pairs: list[tuple[float, int, int, str]] = []
+    for pi in prefixes:
+        pcx, pcy = _item_center(cleaned[pi])
+        for ni in numbers:
+            number = _loop_only(cleaned[ni]["t"])
+            ncx, ncy = _item_center(cleaned[ni])
+            dx = abs(ncx - pcx)
+            dy = ncy - pcy
+            below = 1.2 <= dy <= 16 and dx <= 11
+            beside = 1.5 <= (ncx - pcx) <= 24 and abs(ncy - pcy) <= 7
+            if below or beside:
+                pairs.append((math.hypot(ncx - pcx, ncy - pcy), pi, ni, number))
+        # A six-digit OCR read such as 201179 is not used as a tag.
+        # If the same bubble also has a five-digit train number, use that.
+        if any(p[1] == pi for p in pairs):
+            continue
+        nearby_lettered = []
+        for ni in numbers:
+            number = _loop_only(cleaned[ni]["t"])
+            if not re.search(r"[A-Z]", number):
+                continue
+            ncx, ncy = _item_center(cleaned[ni])
+            if math.hypot(ncx - pcx, ncy - pcy) <= 22:
+                nearby_lettered.append((math.hypot(ncx - pcx, ncy - pcy), ni, number))
+        variant_near = False
+        for vi in variants:
+            vcx, vcy = _item_center(cleaned[vi])
+            if math.hypot(vcx - pcx, vcy - pcy) <= 16:
+                variant_near = True
+                break
+        if variant_near and len(nearby_lettered) == 1:
+            dist, ni, number = nearby_lettered[0]
+            pairs.append((dist, pi, ni, number))
+
+    pairs.sort()
+    used_p: set[int] = set()
+    used_n: set[int] = set()
+    joined: list[dict] = []
+    for _dist, pi, ni, number in pairs:
+        if pi in used_p or ni in used_n:
+            continue
+        used_p.add(pi)
+        used_n.add(ni)
+        prefix = _prefix_only(cleaned[pi]["t"])
+        left, right = cleaned[pi], cleaned[ni]
+        joined.append(
+            {
+                "t": f"{prefix}-{number}",
+                "x0": min(float(left["x0"]), float(right["x0"])),
+                "y0": min(float(left["y0"]), float(right["y0"])),
+                "x1": max(float(left["x1"]), float(right["x1"])),
+                "y1": max(float(left["y1"]), float(right["y1"])),
+            }
+        )
+
+    # A number that lost its prefix, such as -20108, can join a nearby prefix.
+    for ni, item in enumerate(cleaned):
+        if ni in used_n:
+            continue
+        number = _loop_only(item["t"])
+        if not number or not str(item["t"]).strip().startswith("-"):
+            continue
+        ncx, ncy = _item_center(item)
+        best = None
+        for pi in prefixes:
+            if pi in used_p:
+                continue
+            pcx, pcy = _item_center(cleaned[pi])
+            dist = math.hypot(ncx - pcx, ncy - pcy)
+            if dist <= 28 and (best is None or dist < best[0]):
+                best = (dist, pi)
+        if best is None:
+            continue
+        used_p.add(best[1])
+        used_n.add(ni)
+        prefix = _prefix_only(cleaned[best[1]]["t"])
+        left = cleaned[best[1]]
+        joined.append(
+            {
+                "t": f"{prefix}-{number}",
+                "x0": min(float(left["x0"]), float(item["x0"])),
+                "y0": min(float(left["y0"]), float(item["y0"])),
+                "x1": max(float(left["x1"]), float(item["x1"])),
+                "y1": max(float(left["y1"]), float(item["y1"])),
+            }
+        )
+    return cleaned + joined

@@ -47,7 +47,7 @@ export const workflows: WorkflowProject[] = [
       "C × L ranking on the project matrix",
     ],
     outcomes: [
-      "HAZOP worksheet with Deviation, Causes, Consequences, Safeguards, Tag, C, L, Risk, Recommendation",
+      "HAZOP worksheet with Deviation, Causes, Consequences, Safeguards, Tag, Safety Indication, C, L, Risk, Recommendation",
       "Node summary with design intent and operating / design conditions",
       "Downloadable Excel for engineer review",
     ],
