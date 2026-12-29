@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import reference_rules as ref
+from .detail import specifics
 from .tags import norm_tag, tag_prefix
 
 DATA = Path(__file__).resolve().parent / "reference" / "equipment_reference.json"
@@ -189,7 +190,9 @@ def _parts(value: object, unit: str) -> tuple[list[float], str]:
 
 
 def _show(value: float | None, unit: str) -> str:
-    return "" if value is None else f"{value:g} {unit}"
+    if value is None:
+        return ""
+    return f"{value:.0f} {unit}" if unit.startswith("°") else f"{value:g} {unit}"
 
 
 def _letters(node: dict[str, Any], eq: dict[str, Any]) -> list[str]:
@@ -314,6 +317,13 @@ class Context:
             return _range(base, _letters(self.node, item))
         return str(visit.get("next") or f"the {fluid} system downstream")
 
+    def _normal_p(self, tag: str) -> str:
+        """Normal pressure at the equipment, and that of its source when it is higher."""
+        if self.op_p is None or self.source_p is None:
+            return f"The PFD shows up to {_show(self.source_p, self.unit_p)} here."
+        source = f" and its source at {_show(self.source_p, self.unit_p)}" if self.source_p - self.op_p > 0.1 else ""
+        return f"{tag} normally runs at {_show(self.op_p, self.unit_p)}{source}."
+
     # Conditions of the rules
 
     def has(self, word: str) -> bool:
@@ -384,21 +394,24 @@ class Context:
         elif self.source_p is not None and self.des_p is not None and self.source_p >= self.des_p:
             over = f"The source pressure ({_show(self.source_p, self.unit_p)}) is at or above the {limit}, so"
         elif self.source_p is not None and self.des_p is not None:
-            over = f"The PFD shows up to {_show(self.source_p, self.unit_p)} here. If the shut-in pressure of the source exceeds the {limit},"
+            over = f"{self._normal_p(tag)} If the shut-in pressure of the source exceeds the {limit},"
         else:
             over = f"If pressure exceeds the {limit},"
         over_down, self.down_below = over, self.below_p
         over_t = f"Temperature at {tag} can exceed the design temperature{f' ({_show(self.des_t, self.unit_t)})' if self.des_t is not None else ''}, and"
         if self.below_t:
-            over_t = f"The PFD shows up to {_show(self.source_t, self.unit_t)} at {tag}. If an upset goes above the design temperature ({_show(self.des_t, self.unit_t)}),"
+            here = max((t for t in (self.op_t, _num(self.other_visit.get("t_in"))) if t is not None), default=self.source_t)
+            hotter = f", and the hottest stream upstream of it is at {_show(self.source_t, self.unit_t)}" if self.source_t - here >= 5 else ""
+            over_t = f"{tag} normally sees up to {_show(here, self.unit_t)}{hotter}. If an upset goes above the design temperature ({_show(self.des_t, self.unit_t)}),"
         if self.side == "outlet":
             after = next((e for e in self.node.get("equipment_items") or [] if e.get("base") == self.visit.get("next_base")), None)
             limits = Context(self.node, after) if after else None
-            over_down, self.down_below = "If this is above its design pressure,", False
+            passed = _num(self.visit.get("p_out"))
+            over_down, self.down_below = f"If this{f' ({_show(passed, self.unit_p)} in normal operation)' if passed is not None else ''} is above its design pressure,", False
             if limits and limits.des_p is not None and not limits.estimated and self.source_p is not None and self.source_p >= limits.des_p:
                 over_down = f"The source pressure ({_show(self.source_p, self.unit_p)}) is at or above its design pressure ({_show(limits.des_p, limits.unit_p)}), so"
             elif limits and limits.des_p is not None and not limits.estimated and self.source_p is not None:
-                over_down = f"The PFD shows up to {_show(self.source_p, self.unit_p)} here. If the shut-in pressure of the source exceeds {_show(limits.des_p, limits.unit_p)},"
+                over_down = f"{self._normal_p(tag)} If the shut-in pressure of the source exceeds {_show(limits.des_p, limits.unit_p)},"
                 self.down_below = True
         product = str(self.visit.get("fluid_out") or self.fluid)
         jacket = "jacket" in blob.lower()
@@ -514,7 +527,8 @@ def consequences(ctx: Context, deviation: str, modes: str, *, family: str = "", 
             ctx.words()
             below = {"{over_p}": ctx.below_p, "{over_down}": ctx.down_below, "{over_t}": ctx.below_t}
             c += int(not ctx.has("own hazard" if "{own_hazard}" in rule.text else "hazard")) + int(any(mark in rule.text and known for mark, known in below.items()))
-        out.append({"text": ctx.write(rule.text), "c": min(c, 5), "cc": rule.cc, "recommend": _recommendations(ctx, rule)})
+        text = f"{ctx.write(rule.text)} {specifics(ctx, family, deviation, rule, happened, ctx.words())}".strip()
+        out.append({"text": text, "c": min(c, 5), "cc": rule.cc, "recommend": _recommendations(ctx, rule)})
     return out
 
 

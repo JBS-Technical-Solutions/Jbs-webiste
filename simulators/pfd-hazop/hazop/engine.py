@@ -528,6 +528,7 @@ def _flow_visits(path: dict[str, Any], base: str, streams: dict[str, Any]) -> li
         out.append(
             {
                 **visit,
+                "flow_source": highest("mass_flow_kg_hr") if visit["flow_unit"] == "kg/h" else highest("mass_flow_lb_hr"),
                 "p_source": highest("pressure_barg"),
                 "t_source": highest("temperature_C"),
                 "next_base": near(after),
@@ -541,6 +542,9 @@ def _flow_visits(path: dict[str, Any], base: str, streams: dict[str, Any]) -> li
 
 def _stream_visit(inlet_id: str, outlet_id: str, streams: dict[str, Any]) -> dict[str, Any]:
     inlet, outlet = streams.get(inlet_id) or {}, streams.get(outlet_id) or {}
+    metric = bool(inlet.get("mass_flow_kg_hr"))
+    h_in, h_out = inlet.get("enthalpy_kW"), outlet.get("enthalpy_kW")
+    known = isinstance(h_in, (int, float)) and isinstance(h_out, (int, float))
     return {
         "streams": [inlet_id, outlet_id],
         "fluid": _stream_fluid(inlet) or _stream_fluid(outlet),
@@ -550,6 +554,11 @@ def _stream_visit(inlet_id: str, outlet_id: str, streams: dict[str, Any]) -> dic
         "t_out": outlet.get("temperature_C"),
         "p_in": inlet.get("pressure_barg"),
         "p_out": outlet.get("pressure_barg"),
+        "flow": inlet.get("mass_flow_kg_hr") if metric else inlet.get("mass_flow_lb_hr"),
+        "flow_unit": "kg/h" if metric else "lb/h",
+        "heat": h_out - h_in if known else None,
+        "mix_in": inlet.get("mole_fractions") or {},
+        "mix_out": outlet.get("mole_fractions") or {},
     }
 
 
@@ -614,6 +623,8 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
                 "purpose": purpose,
                 "process_role": meta.get("process_role") or "",
                 "working_principle": meta.get("working_principle") or "",
+                "area": meta.get("area") or "",
+                "duty": meta.get("duty"),
                 "operating_pressure": op_p,
                 "operating_temperature": op_t,
                 "design_pressure": de_p,
@@ -721,6 +732,7 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
                 "color_node": path.get("color_node") or {},
                 "matched_pid": bool(pid_info.get("equipment_pages") and any((pid_info.get("equipment_pages") or {}).values())),
                 "system": system,
+                "stream_data": pfd.get("streams") or {},
                 "utility": _is_utility(feed, path),
                 "flammable": _is_flammable(feed, path, elist),
             }
@@ -1960,6 +1972,7 @@ def draft_worksheet(
                     )
     _number_rows(rows)
     _write_advice(rows)
+    _refer_repeats(rows)
     return {"nodes": nodes, "rows": rows}
 
 
@@ -1980,6 +1993,18 @@ def _write_advice(rows: list[dict[str, Any]]) -> None:
         if earlier:
             parts.append(f"See the recommendation in {' and '.join(earlier)}.")
         row["recommendation"] = " ".join(parts)
+
+
+def _refer_repeats(rows: list[dict[str, Any]]) -> None:
+    """Write a consequence once in a node. The same text further down refers to its serial number and keeps its own ranking."""
+    stated: dict[tuple[str, str], str] = {}
+    for row in rows:
+        number = str(row["consequences"]).split(" ", 1)[0].rstrip(".")
+        key = (str(row["node_id"]), _strip_serial(row["consequences"]))
+        if key in stated:
+            row["consequences"] = f"{number}. Refer to {stated[key]}."
+        else:
+            stated[key] = number
 
 
 def _strip_serial(text: object) -> str:

@@ -19,6 +19,7 @@ from .drawing_marks import add_drawing_marks
 from .paths import _base, _pid_design_headers, header_designs, match_pid, merge_designs, trace_pfd_nodes
 from .pdf_text import extract_pdf_items
 from .spec import load_piping_spec
+from .tag_check import drop_unread_tags, tags_in, tags_on_drawing
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "samples"
@@ -163,6 +164,8 @@ def run_job(
         and (SAMPLES / "pid_graph.json").exists()
     )
     scan = None
+    pid_text: list[list[dict[str, Any]]] = []
+    tag_review: list[str] = []
 
     if use_sample_graphs:
         note("Loading the sample PFD knowledge graph.")
@@ -201,6 +204,7 @@ def run_job(
                 pid_items = extract_pdf_items(pid_path, cache_dir=work)
             except Exception:
                 pid_items = []
+            pid_text = pid_items
             match_pid(pid_items, traced, pid_path, cache_dir=work)
         pfd["paths"] = traced
     except Exception as exc:  # noqa: BLE001
@@ -210,6 +214,7 @@ def run_job(
         note("Reading the valves, equipment, instruments and lines inside each coloured node and joining its sheets.")
         items = extract_pdf_items(scan.clean_pdf, cache_dir=work)
         known = {_base(str(e.get("tag") or "")) for e in pfd.get("equipment") or []}
+        pid_text = items
         marked_pages = {s.page: items[s.index] for s in scan.sheets}
         color = read_color_nodes(scan, marked_pages, known)
         for found in color.get("nodes") or []:
@@ -241,6 +246,7 @@ def run_job(
         rendered = render_documents(work, {"pfd": pfd_path, "pid": pid_path, "spec": spec_path, "matrix": matrix_path})
         if scan is not None:
             rendered["pid_nodes"] = write_node_images(scan, work / "documents" / "pid_nodes")
+        drafted_tags = tags_in(pid, *(color.get("nodes") or []), *((p.get("pid") or {}) for p in (pfd.get("paths") or {}).get("nodes") or []))
         run_agent(work, rendered, note)
         extract = read_kg(extract_path)
         read = extract.get("color_nodes")
@@ -251,6 +257,14 @@ def run_job(
         spec = extract.get("spec") or spec
         matrix = extract.get("matrix") or matrix
         pfd["paths"] = extract.get("paths") or pfd.get("paths") or {}
+        on_drawing = tags_on_drawing(pid_text)
+        if on_drawing:
+            for found in color.get("nodes") or []:
+                found["review"] = [*(found.get("review") or []), *drop_unread_tags(found, drafted_tags, on_drawing)]
+            # With coloured nodes only the marked sheets were read, so tags of other sheets cannot be checked.
+            sections = [] if scan is not None else [pid, *(p["pid"] for p in pfd["paths"].get("nodes") or [] if isinstance(p.get("pid"), dict))]
+            for section in sections:
+                tag_review += drop_unread_tags(section, drafted_tags, on_drawing)
         if (work / "pfd").exists():
             pfd = _finish_pfd_graph(pfd_path, work, note, pfd)
 
@@ -336,7 +350,7 @@ def run_job(
         "interpreter": mode,
         "node_source": node_source,
         "node_colors": [str(p.get("color")) for p in (paths.get("nodes") or []) if p.get("color")],
-        "node_review": [str(r) for p in (paths.get("nodes") or []) for r in (p.get("color_node") or {}).get("review") or []],
+        "node_review": list(dict.fromkeys([*(str(r) for p in (paths.get("nodes") or []) for r in (p.get("color_node") or {}).get("review") or []), *tag_review])),
         "outside_nodes": paths.get("outside") or [],
         "color_unread": bool(color.get("nodes")) and node_source != "color",
         "knowledge_graph": "kg/hazop_kg.json",

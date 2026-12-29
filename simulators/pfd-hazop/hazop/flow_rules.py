@@ -6,6 +6,7 @@ import re
 from typing import Any
 
 from . import reference_rules as ref
+from .detail import purpose_lost, system_name
 from .reference import CONTROL_PREFIXES, Context, causes, consequences, join, opened, train_tags
 from .tags import is_complete_loop_tag, is_control_valve, is_psv, tag_prefix
 
@@ -146,6 +147,18 @@ def _opened(node: dict[str, Any], eq: dict[str, Any], valve: str, side: str) -> 
     return join(cons, _elsewhere(node, eq, valve, below="open", above="", deviation=ref.HIGH)) if cons else []
 
 
+def _node_stops(node: dict[str, Any]) -> list[dict[str, Any]]:
+    """The feed of the whole node stops: what the system, the area and the facility lose."""
+    items = node.get("equipment_items") or []
+    if not items or node.get("utility"):
+        return []
+    first, last = Context(node, items[0]), Context(node, items[-1], side="outlet").words()
+    lost = purpose_lost(node, [first.fluid, last["product"]])
+    if first.fire_side or not lost:
+        return []
+    return [_cons(f"No {last['product']} reaches {last['next']} and {system_name(node)} shuts down. {lost}", 3, "Asset")]
+
+
 def _all_trains(node: dict[str, Any], eq: dict[str, Any], bank: list[dict[str, Any]], side: str, flammable: bool, fluid: str) -> dict[str, Any] | None:
     """Every valve of a parallel bank closes at the same time. None when the bank does not serve parallel trains."""
     tags = sorted(str(v.get("tag")) for v in bank)
@@ -167,7 +180,7 @@ def _all_trains(node: dict[str, Any], eq: dict[str, Any], bank: list[dict[str, A
     if ctx.fire_side or node.get("utility"):
         stop = "so no train is left to carry the load and the unit shuts down." if whole else "so the remaining trains cannot carry the full load."
     else:
-        stop = f"so no {product} reaches {place} and the unit shuts down." if whole else f"so the {product} flow to {place} falls sharply."
+        stop = f"so no {product} reaches {place} and {system_name(node)} shuts down. {purpose_lost(node, [ctx.fluid, product])}".strip() if whole else f"so the {product} flow to {place} falls sharply."
     cons = join(cons, [{
         **_cons(f"{'All parallel trains' if whole else 'Trains ' + '/'.join(trains)} stop together, {stop}", 3, "Asset"),
         "recommend": [f"Confirm which single faults, such as instrument-air loss or a shared trip signal, can close {names} together."],
@@ -180,6 +193,12 @@ def _all_trains(node: dict[str, Any], eq: dict[str, Any], bank: list[dict[str, A
     air = all(v.get("fail") == "closed" for v in bank)
     example = "loss of instrument air or a shared trip signal" if air else "a shared trip signal or control-system fault"
     return _cause(f"All of {names} close at the same time, for example on {example}.", cons, tags[-1])
+
+
+def _on_header(node: dict[str, Any], eq: dict[str, Any], tag: str) -> bool:
+    """A valve without a train letter ahead of the first equipment carries the whole feed."""
+    first = next(iter(node.get("equipment_items") or []), {})
+    return eq.get("base") == first.get("base") and not re.search(r"\d[A-Z]$", tag)
 
 
 def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, Any]]:
@@ -207,7 +226,7 @@ def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, 
         if prefix in {"CK", "NRV"} or role == "check":
             rows.append(_cause(
                 f"{tag} sticks closed.",
-                _blocked(node, eq, flammable, fluid, tag) if side == "outlet" else _starved(node, eq, tag),
+                _blocked(node, eq, flammable, fluid, tag) if side == "outlet" else join(_starved(node, eq, tag), _node_stops(node) if _on_header(node, eq, tag) else []),
                 tag,
             ))
             continue
@@ -221,7 +240,7 @@ def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, 
             ))
             continue
         cause = _closure_cause(tag, valve, node, eq, side="inlet")
-        rows.append(_cause(cause, _starved(node, eq, tag, slow=is_control_valve(tag)), tag))
+        rows.append(_cause(cause, join(_starved(node, eq, tag, slow=is_control_valve(tag)), _node_stops(node) if _on_header(node, eq, tag) else []), tag))
 
     for (_stem, base, side), bank in banks.items():
         together = _all_trains(node, equipment[base], bank, side, flammable, fluid) if base in equipment else None
@@ -232,7 +251,7 @@ def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, 
     feed = " ".join(str(node.get("feed") or "feed").split()) or "feed"
     rows.append(_cause(
         f"Loss of {node.get('supply') or f'{feed} supply from the header'}.",
-        _starved(node, next(iter(equipment.values())), slow=True)
+        join(_starved(node, next(iter(equipment.values())), slow=True), _node_stops(node))
         if equipment
         else [_cons("Feed to the node stops, so the equipment on this path is starved.", 4, "Asset")],
     ))

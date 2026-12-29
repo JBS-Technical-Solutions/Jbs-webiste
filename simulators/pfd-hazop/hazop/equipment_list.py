@@ -79,6 +79,7 @@ def load_equipment_list(path: Path) -> dict[str, Any]:
                     "name": _clean(cells[9]),
                     "type": _clean(cells[10]),
                     "area": _clean(cells[11]) if len(cells) > 11 else "",
+                    "duty": _num(cells[13]) if len(cells) > 13 else None,
                     "operating_pressure": cells[15] if len(cells) > 15 else None,
                     "operating_temperature": cells[16] if len(cells) > 16 else None,
                     "design_pressure": cells[17] if len(cells) > 17 else None,
@@ -144,11 +145,12 @@ def load_equipment_list(path: Path) -> dict[str, Any]:
                     "purpose": _clean(cells[idx.get("process purpose", 4)]) if len(cells) > 4 else "",
                 }
 
-    system = {"overall": "", "facility": "", "process": "", "area": ""}
+    system: dict[str, Any] = {"overall": "", "facility": "", "process": "", "area": "", "areas": {}}
     if "System Purpose" in wb.sheetnames:
         ws = wb["System Purpose"]
         section = ""
         buckets: dict[str, list[str]] = {"overall": [], "facility": [], "process": [], "area": []}
+        columns: list[list[str]] = []  # Areas stand side by side: a row of names, then a row of summaries.
         for row in ws.iter_rows(values_only=True):
             text = _clean(row[0] if row else "")
             if not text:
@@ -171,8 +173,12 @@ def load_equipment_list(path: Path) -> dict[str, Any]:
                 continue
             if section:
                 buckets[section].append(text)
+            if section == "area":
+                columns.append([_clean(c) for c in row])
         for key, vals in buckets.items():
             system[key] = " ".join(vals)
+        if len(columns) >= 2:
+            system["areas"] = {name: text for name, text in zip(columns[0], columns[1]) if name and text}
         if not system["overall"] and rows_title(ws):
             system["title"] = rows_title(ws)
         else:
