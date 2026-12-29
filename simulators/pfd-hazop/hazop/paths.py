@@ -8,6 +8,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
+from .drawing_marks import add_drawing_marks
 from .tags import (
     dominant_loop_length,
     find_complete_tags,
@@ -873,6 +874,38 @@ _PID_TAG = re.compile(r"\b([A-Z]{1,5})[- ]?(\d{4,5})([A-Z](?:/[A-Z])*)?\b")
 _LINE = re.compile(r"(\d+(?:\.\d+)?(?:/\d+)?)\s*[\"'′”*]?\s*[-]?\s*([A-Z]{1,4})-(\d{5})-([A-Z0-9]{2,5})")
 
 
+def headers_from_items(items: list[dict[str, Any]], found: dict[str, dict[str, str]]) -> None:
+    """Add the design conditions printed under equipment names, from text with positions."""
+    tags = []
+    for it in items:
+        compact = re.sub(r"\s+", "", it["t"].upper())
+        m = re.match(r"^([EFRCPHDVK])-(\d{5})", compact)
+        if m:
+            tags.append((f"{m.group(1)}-{m.group(2)}", (it["x0"] + it["x1"]) / 2, it["y0"]))
+    for base, tx, ty in tags:
+        blob_parts = []
+        for it in items:
+            cx = (it["x0"] + it["x1"]) / 2
+            cy = it["y0"]
+            nearest = min(tags, key=lambda t: abs(t[1] - cx) + abs(t[2] - cy))
+            if nearest[0] != base:
+                continue
+            if abs(cx - tx) < 90 and ty - 40 <= cy <= ty + 90:
+                blob_parts.append(it["t"])
+        cond = _parse_design_blob(" ".join(blob_parts))
+        if cond:
+            prev = found.get(base, {})
+            found[base] = {**prev, **{k: v for k, v in cond.items() if v and not prev.get(k)}}
+
+
+def header_designs(pages: list[list[dict[str, Any]]]) -> dict[str, dict[str, str]]:
+    """Design conditions from the text already read on landscape sheets, whose name blocks sit along the top."""
+    found: dict[str, dict[str, str]] = {}
+    for items in pages:
+        headers_from_items([it for it in items if 15 < float(it["y0"]) < 140], found)
+    return found
+
+
 def _pid_design_headers(pdf_path: str | Path, cache_dir: Path | None = None) -> dict[str, dict[str, str]]:
     """Read design conditions printed under equipment names at the top of P&ID sheets."""
     import hashlib
@@ -916,30 +949,15 @@ def _pid_design_headers(pdf_path: str | Path, cache_dir: Path | None = None) -> 
             xs = [p[0] / scale + clip.x0 for p in box]
             ys = [p[1] / scale + clip.y0 for p in box]
             items.append({"t": text, "x0": min(xs), "y0": min(ys), "x1": max(xs), "y1": max(ys)})
-        tags = []
-        for it in items:
-            compact = re.sub(r"\s+", "", it["t"].upper())
-            m = re.match(r"^([EFRCPHDVK])-(\d{5})", compact)
-            if m:
-                tags.append((f"{m.group(1)}-{m.group(2)}", (it["x0"] + it["x1"]) / 2, it["y0"]))
-        for base, tx, ty in tags:
-            blob_parts = []
-            for it in items:
-                cx = (it["x0"] + it["x1"]) / 2
-                cy = it["y0"]
-                nearest = min(tags, key=lambda t: abs(t[1] - cx) + abs(t[2] - cy))
-                if nearest[0] != base:
-                    continue
-                if abs(cx - tx) < 90 and ty - 40 <= cy <= ty + 90:
-                    blob_parts.append(it["t"])
-            cond = _parse_design_blob(" ".join(blob_parts))
-            if cond:
-                prev = found.get(base, {})
-                found[base] = {**prev, **{k: v for k, v in cond.items() if v and not prev.get(k)}}
+        headers_from_items(items, found)
     doc.close()
     if cache is not None and found:
         cache.write_text(json.dumps(found), encoding="utf-8")
     return found
+
+
+def merge_designs(first: dict[str, dict[str, str]], second: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+    return {b: {**second.get(b, {}), **{k: v for k, v in first.get(b, {}).items() if v}} for b in {**second, **first}}
 
 
 def _parse_design_blob(blob: str) -> dict[str, str]:
@@ -996,7 +1014,7 @@ def match_pid(pid_pages: list[list[dict]], traced: dict[str, Any], pid_path: str
     designs: dict[str, dict[str, str]] = {}
     symbols: list[dict[str, Any]] = []
     if pid_path is not None:
-        designs = _pid_design_headers(pid_path, cache_dir)
+        designs = merge_designs(_pid_design_headers(pid_path, cache_dir), header_designs(pid_pages))
         symbols = _pid_valve_symbols(pid_path, pid_pages)
         traced["pid_symbols"] = symbols
     traced["pid_designs"] = designs
@@ -1125,6 +1143,7 @@ def match_pid(pid_pages: list[list[dict]], traced: dict[str, Any], pid_path: str
                         )
             for base in anchors:
                 pid_equipment.append({"base": base, "page": page_i})
+        add_drawing_marks(valves, instruments, dict(enumerate(pid_pages, start=1)))
         _mark_bypass_pairs(valves)
         node_symbols = [s for s in symbols if s.get("equipment") in base_set and is_complete_loop_tag(s.get("tag"))]
         node["pid"] = {

@@ -15,7 +15,8 @@ from .excel_out import write_workbook
 from .inventory import load_json, pfd_from_graph, pfd_from_pdf, pid_from_graph, pid_from_pdf
 from .matrix import load_risk_matrix
 from .color_nodes import color_designs, paths_from_color_nodes, read_color_nodes, write_node_images
-from .paths import _base, _pid_design_headers, match_pid, trace_pfd_nodes
+from .drawing_marks import add_drawing_marks
+from .paths import _base, _pid_design_headers, header_designs, match_pid, merge_designs, trace_pfd_nodes
 from .pdf_text import extract_pdf_items
 from .spec import load_piping_spec
 
@@ -209,8 +210,11 @@ def run_job(
         note("Reading the valves, equipment, instruments and lines inside each coloured node and joining its sheets.")
         items = extract_pdf_items(scan.clean_pdf, cache_dir=work)
         known = {_base(str(e.get("tag") or "")) for e in pfd.get("equipment") or []}
-        color = read_color_nodes(scan, {s.page: items[s.index] for s in scan.sheets}, known)
-        designs = _pid_design_headers(scan.clean_pdf, work)
+        marked_pages = {s.page: items[s.index] for s in scan.sheets}
+        color = read_color_nodes(scan, marked_pages, known)
+        for found in color.get("nodes") or []:
+            add_drawing_marks(found.get("valves") or [], found.get("instruments") or [], marked_pages)
+        designs = merge_designs(_pid_design_headers(scan.clean_pdf, work), header_designs(items))
         for path in pfd["paths"].get("nodes") or []:
             path["pid"] = {"designs": {b: designs.get(b, {}) for b in path.get("equipment_bases") or []}}
 

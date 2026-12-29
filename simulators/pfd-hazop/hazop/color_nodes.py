@@ -585,6 +585,7 @@ def paths_from_color_nodes(color: dict[str, Any], traced: dict[str, Any], design
                     **item, "tag": tag, "prefix": prefix, "equipment": owner["base"], "side": side, "role": role,
                     "near": str(item.get("near") or ""), "fail": item.get("fail") or "",
                     "normally_closed": bool(item.get("normally_closed")), "control": prefix in CONTROL_PREFIXES,
+                    "alarms": re.findall(r"HH|LL|H|L", str(item.get("alarms") or "").upper()),
                 })
         _mark_bypass_pairs(valves)
         pages_for = {b: sorted({int(e.get("page") or 0) for e in node["equipment"] if e["base"] == b}) for b in bases}

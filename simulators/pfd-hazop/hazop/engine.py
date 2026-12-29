@@ -7,6 +7,8 @@ from typing import Any
 
 from .flow_rules import order_causes, order_valves
 from .matrix import action_for_risk, lookup_risk, risk_band_label
+from .reference import scenarios as reference_scenarios
+from .reference import train_tags as _train_tags
 from .spec import lookup_spec
 from .tags import (
     area_codes,
@@ -202,15 +204,6 @@ def _tags_with_prefix(items: list[str], prefixes: tuple[str, ...]) -> list[str]:
 
 def _join_tags(tags: list[str], limit: int = 3) -> str:
     return ", ".join(tags[:limit])
-
-
-def _train_tags(tags: list[str]) -> list[str]:
-    """Write the trains of one loop together: FIC-20117A, FIC-20117B becomes FIC-20117A/B."""
-    trains: dict[str, set[str]] = {}
-    for tag in tags:
-        m = re.match(r"^(.*\d)([A-Z])$", tag)
-        trains.setdefault(m.group(1) if m else tag, set()).update({m.group(2)} if m else set())
-    return [stem + "/".join(sorted(letters)) for stem, letters in trains.items()]
 
 
 # Instruments that show each deviation. Used for coloured nodes, where every marked item is studied.
@@ -480,6 +473,77 @@ def _clean_text(value: object) -> str:
     return " ".join(str(value or "").split())
 
 
+def _place_after(label: str) -> str:
+    """Where a path ends, as a place: REFORMATE TO ENGINE/VENT GAS HEADER gives the engine/vent gas header."""
+    m = re.search(r"\bTO\s+(.+)$", _clean_text(label), re.I)
+    if not label:
+        return "the downstream system"
+    return f"the {_place_words(m.group(1))}" if m else _end_place(label)
+
+
+def _flow_visits(path: dict[str, Any], base: str, streams: dict[str, Any]) -> list[dict[str, Any]]:
+    """Each pass of the path through one equipment item: fluid, conditions, and what comes before and after."""
+    seq = path.get("sequence") or []
+    out = []
+    for idx, ev in enumerate(seq):
+        if ev.get("type") != "equipment" or (ev.get("base") or "") != base:
+            continue
+        before, after = seq[:idx], seq[idx + 1 :]
+        inlet_id = next((str(s.get("id")) for s in reversed(before) if s.get("type") == "stream"), "")
+        outlet_id = next((str(s.get("id")) for s in after if s.get("type") == "stream"), "")
+        near = lambda events: next((str(s.get("base")) for s in events if s.get("type") == "equipment" and s.get("base") != base), "")  # noqa: E731
+        visit = _stream_visit(inlet_id, outlet_id, streams)
+        upstream = [streams.get(str(s.get("id"))) or {} for s in before if s.get("type") == "stream"]
+        highest = lambda key: max((float(s[key]) for s in upstream if isinstance(s.get(key), (int, float))), default=None)  # noqa: E731
+        out.append(
+            {
+                **visit,
+                "p_source": highest("pressure_barg"),
+                "t_source": highest("temperature_C"),
+                "next_base": near(after),
+                "prev_base": near(reversed(before)),
+                "next": _place_after(_clean_label((path.get("outlet") or {}).get("label"))),
+                "prev": _start_place(_clean_label((path.get("feed") or {}).get("label"))),
+            }
+        )
+    return out
+
+
+def _stream_visit(inlet_id: str, outlet_id: str, streams: dict[str, Any]) -> dict[str, Any]:
+    inlet, outlet = streams.get(inlet_id) or {}, streams.get(outlet_id) or {}
+    return {
+        "streams": [inlet_id, outlet_id],
+        "fluid": _stream_fluid(inlet) or _stream_fluid(outlet),
+        "fluid_out": _stream_fluid(outlet),
+        "vapour": inlet.get("vapour_fraction"),
+        "t_in": inlet.get("temperature_C"),
+        "t_out": outlet.get("temperature_C"),
+        "p_in": inlet.get("pressure_barg"),
+        "p_out": outlet.get("pressure_barg"),
+    }
+
+
+def _add_visits(item: dict[str, Any], path: dict[str, Any], paths: list[dict[str, Any]], streams: dict[str, Any], feed: str) -> None:
+    """Give an equipment item its passes on this node and the streams on its other side."""
+    base = str(item.get("base") or "")
+    item["visits"] = _flow_visits(path, base, streams)
+    for visit in item["visits"]:
+        visit["fluid"] = visit["fluid"] or _duty_fluid(item, feed)
+    known = {tuple(v["streams"]) for v in item["visits"]}
+    elsewhere = {tuple(v["streams"]): v for other in paths if other is not path for v in _flow_visits(other, base, streams)}
+    pairs = re.findall(r"(?<!\d)(\d{3,4})\s*(?:→|->)\s*(\d{3,4})(?!\d)", str(item.get("purpose") or ""))
+    others: dict[tuple[str, ...], dict[str, Any]] = {}
+    for pair in [*pairs, *elsewhere]:
+        if pair in known or pair in others:
+            continue
+        visit = elsewhere.get(pair) or _stream_visit(*pair, streams)
+        if visit["fluid"] == "cooling water" and not visit.get("next_base"):
+            visit = {**visit, "next": "the cooling-water return header"}
+        if visit["fluid"]:
+            others[pair] = visit
+    item["other_visits"] = list(others.values())
+
+
 def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, Any]) -> list[dict[str, Any]]:
     paths = (pfd.get("paths") or {}).get("nodes") or []
     elist = pfd.get("equipment_list") or {}
@@ -517,10 +581,13 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
                 "operating_pressure": op_p,
                 "operating_temperature": op_t,
                 "design_pressure": de_p,
+                # The equipment list works out a design pressure from the operating pressure when no drawing states it.
+                "design_estimated": bool(de_p) and not hdr.get("design_pressure"),
                 "design_temperature": de_t,
                 "header_design": hdr,
                 "pid_pages": ((path.get("pid") or {}).get("equipment_pages") or {}).get(base) or [],
             }
+            _add_visits(item, path, paths, pfd.get("streams") or {}, feed)
             if base not in seen_bases:
                 seen_bases.append(base)
             equip_items.append(item)
@@ -1351,9 +1418,16 @@ def _scenarios(node: dict[str, Any], deviation: str, flags: dict[str, bool]) -> 
         from .flow_rules import high_flow
         return high_flow(node, flags)
     if node.get("kind") == "path":
-        # Other deviations keep the existing rules, applied to each equipment on the path.
         rows: list[dict[str, Any]] = []
+        level = deviation in {"More Level", "Less Level"}
         for eq in node.get("equipment_items") or []:
+            if level and str(eq.get("kind") or "").lower() not in VESSEL_KINDS:
+                continue
+            known = reference_scenarios(node, eq, deviation)
+            if known is not None:
+                rows.extend(known)
+                continue
+            # Equipment that is not in the reference workbook keeps the general rules.
             local = {
                 **node,
                 "name": eq.get("name"),
@@ -1364,10 +1438,28 @@ def _scenarios(node: dict[str, Any], deviation: str, flags: dict[str, bool]) -> 
                 "operating_temperature_F": eq.get("operating_temperature_F"),
                 "design_temp_f": eq.get("design_temp_f"),
             }
-            for cause in _equipment_scenarios(local, deviation, flags):
-                rows.append(cause)
+            rows.extend(_equipment_scenarios(local, deviation, flags))
         return rows
-    return _equipment_scenarios(node, deviation, flags)
+    return reference_scenarios(node, _node_item(node), deviation) or _equipment_scenarios(node, deviation, flags)
+
+
+def _node_item(node: dict[str, Any]) -> dict[str, Any]:
+    """A one-equipment node in the form the reference rules read."""
+    return {
+        "tag": node.get("tag"),
+        "base": node.get("tag"),
+        "name": node.get("name"),
+        "kind": node.get("kind"),
+        "fluid": node.get("fluid"),
+        "next": _join_names(node.get("downstream"), "the downstream system"),
+        "prev": _join_names(node.get("upstream"), "the upstream system"),
+        "operating_pressure": node.get("operating_pressure_psig"),
+        "design_pressure": node.get("design_pressure_psig"),
+        "operating_temperature": node.get("operating_temperature_F"),
+        "design_temperature": node.get("design_temp_f"),
+        "unit_p": "psig",
+        "unit_t": "°F",
+    }
 
 
 def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, bool]) -> list[dict[str, Any]]:
@@ -1754,7 +1846,8 @@ def draft_worksheet(
         )
         order_valves(node)
         deviations = list(STANDARD_DEVIATIONS)
-        if str(node.get("kind") or "").lower() in VESSEL_KINDS or "KO" in str(node.get("name") or "").upper():
+        kinds = {str(k or "").lower() for k in (node.get("kind"), *(e.get("kind") for e in node.get("equipment_items") or []))}
+        if kinds & VESSEL_KINDS or "KO" in str(node.get("name") or "").upper():
             deviations.extend([("More", "Level", "More Level"), ("Less", "Level", "Less Level")])
         for guide, parameter, deviation in deviations:
             sg_text, sg_tags, credits = _safeguards_for(
@@ -1796,9 +1889,10 @@ def draft_worksheet(
                     final_l = min(6, base_l + credits)
                     risk = lookup_risk(matrix, c_idx, final_l)
                     rec = ""
+                    advice = list(cons.get("recommend") or [])
                     if isinstance(risk, int) and risk <= 5:
                         rec = action_for_risk(matrix, risk) or "Review safeguards and reduce risk."
-                    elif sg_tags == "-":
+                    elif sg_tags == "-" and not advice:
                         rec = f"Confirm whether {_equipment_label(node)} has an independent safeguard for {deviation}."
                     rows.append(
                         {
@@ -1820,11 +1914,32 @@ def draft_worksheet(
                             "risk": risk,
                             "risk_display": f"{risk} {risk_band_label(risk)}".strip() if risk is not None else "",
                             "recommendation": rec,
+                            "advice": advice,
                             "cause_valve": cause.get("valve_tag") or "",
                         }
                     )
     _number_rows(rows)
+    _write_advice(rows)
     return {"nodes": nodes, "rows": rows}
+
+
+def _write_advice(rows: list[dict[str, Any]]) -> None:
+    """Add the reference recommendations. One that repeats in a node points to the row that states it."""
+    stated: dict[tuple[str, str], str] = {}
+    for row in rows:
+        number = str(row["consequences"]).split(" ", 1)[0].rstrip(".")
+        parts = [row["recommendation"]] if row["recommendation"] else []
+        earlier: list[str] = []
+        for text in row.pop("advice"):
+            key = (str(row["node_id"]), text)
+            if key not in stated:
+                stated[key] = number
+                parts.append(text)
+            elif stated[key] not in earlier:
+                earlier.append(stated[key])
+        if earlier:
+            parts.append(f"See the recommendation in {' and '.join(earlier)}.")
+        row["recommendation"] = " ".join(parts)
 
 
 def _strip_serial(text: object) -> str:
