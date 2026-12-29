@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from hazop.color_nodes import _clean_tags, paths_from_color_nodes, read_color_nodes  # noqa: E402
 from hazop.color_sheets import scan_color_nodes  # noqa: E402
 from hazop.engine import _safeguards_for  # noqa: E402
+from hazop.flow_rules import order_causes  # noqa: E402
 
 RED = (1, 0, 0)
 BLUE = (0, 0, 1)
@@ -130,6 +131,49 @@ class NodeTagTest(unittest.TestCase):
         _clean_tags(node)
         self.assertEqual(len(node["review"]), 1)
         self.assertTrue(node["review"][0].startswith("FV-20117F not read"))
+
+    def test_causes_follow_the_flow_order(self):
+        node = {
+            "sequence": [
+                {"type": "equipment", "tag": "E-20101", "base": "E-20101"},
+                {"type": "equipment", "tag": "E-20401", "base": "E-20401"},
+            ],
+            "equipment_items": [
+                {"tag": "E-20101", "base": "E-20101"},
+                {"tag": "E-20401", "base": "E-20401"},
+            ],
+            "valves": [
+                {"tag": "CK-20104", "equipment": "E-20101", "side": "inlet", "page": 1, "x": 240, "y": 400},
+                {"tag": "XV-20101", "equipment": "E-20101", "side": "inlet", "page": 1, "x": 160, "y": 400},
+                {"tag": "FV-20117B", "equipment": "E-20101", "side": "inlet", "page": 1, "x": 546, "y": 291},
+                {"tag": "FV-20117A", "equipment": "E-20101", "side": "inlet", "page": 1, "x": 545.6, "y": 214},
+                {"tag": "XV-20405", "equipment": "E-20401", "side": "outlet", "page": 4, "x": 820, "y": 260},
+            ],
+        }
+        causes = [
+            {"cause": "CK-20104 sticks closed.", "valve_tag": "CK-20104"},
+            {"cause": "Inadvertent closure of XV-20101.", "valve_tag": "XV-20101"},
+            {"cause": "XV-20101 fails to open.", "valve_tag": "XV-20101"},
+            {"cause": "FV-20117B fails closed.", "valve_tag": "FV-20117B"},
+            {"cause": "FV-20117A fails closed.", "valve_tag": "FV-20117A"},
+            {"cause": "E-20101 plugs.", "valve_tag": "E-20101"},
+            {"cause": "Inadvertent closure of XV-20405.", "valve_tag": "XV-20405"},
+            {"cause": "Loss of NH3 FEED supply from the header.", "valve_tag": ""},
+        ]
+        ordered = [c["cause"] for c in order_causes(node, causes)]
+        self.assertEqual(
+            ordered,
+            [
+                "Loss of NH3 FEED supply from the header.",
+                "Inadvertent closure of XV-20101.",
+                "XV-20101 fails to open.",
+                "CK-20104 sticks closed.",
+                "FV-20117A fails closed.",
+                "FV-20117B fails closed.",
+                "E-20101 plugs.",
+                "Inadvertent closure of XV-20405.",
+            ],
+        )
 
     def test_coloured_node_names_every_instrument_without_extra_credit(self):
         instruments = [{"tag": f"TIC-20203{c}"} for c in "ABCDE"] + [{"tag": "TI-20110"}]

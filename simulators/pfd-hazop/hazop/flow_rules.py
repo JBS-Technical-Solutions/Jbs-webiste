@@ -248,6 +248,142 @@ def pfd_seen_valve(seq: list[dict[str, Any]]) -> bool:
     return any(ev.get("type") == "valve" for ev in seq)
 
 
+_CAUSE_TAG = re.compile(r"\b([A-Z]{1,5}-\d{3,5}[A-Z]?)\b")
+
+
+def _base_of(tag: object) -> str:
+    m = re.match(r"^([A-Z]{1,4}-\d{3,5})", str(tag or "").upper().replace(" ", ""))
+    return m.group(1) if m else ""
+
+
+def _flow_ranks(node: dict[str, Any]) -> dict[str, int]:
+    """Place of each valve and equipment along the node, from the feed to the outlet."""
+    ranks: dict[str, int] = {}
+    step = 1
+    valves = [v for v in list(node.get("valves") or []) + list(node.get("pid_symbols") or []) if v.get("tag")]
+
+    def place(tag: object, rank: int) -> None:
+        text = str(tag or "").upper().replace(" ", "")
+        if text and text not in ranks:
+            ranks[text] = rank
+        base = _base_of(text)
+        if base and base not in ranks:
+            ranks[base] = rank
+
+    occurrences = [ev for ev in node.get("sequence") or [] if ev.get("type") == "equipment"]
+    if not occurrences:
+        occurrences = [{"base": e.get("base"), "tag": e.get("tag")} for e in node.get("equipment_items") or []]
+    last_at = {str(ev.get("base") or ""): i for i, ev in enumerate(occurrences)}
+    placed: set[str] = set()
+
+    def along(valve: dict[str, Any]) -> tuple:
+        return (int(valve.get("page") or 0), float(valve.get("x") or 0), float(valve.get("y") or 0), str(valve.get("tag") or ""))
+
+    def in_drawing_order(group: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Left to right, or top to bottom when the valves sit in a vertical bank."""
+        if len(group) < 2:
+            return list(group)
+        xs = [float(v.get("x") or 0) for v in group]
+        ys = [float(v.get("y") or 0) for v in group]
+        # A parallel bank shares one place on the line. A long run of valves does not.
+        vertical = (max(xs) - min(xs)) <= 40 and (max(ys) - min(ys)) > (max(xs) - min(xs))
+
+        def key(valve: dict[str, Any]) -> tuple:
+            axis = float(valve.get("y") or 0) if vertical else float(valve.get("x") or 0)
+            other = float(valve.get("x") or 0) if vertical else float(valve.get("y") or 0)
+            return (int(valve.get("page") or 0), axis, other, str(valve.get("tag") or ""))
+
+        ordered = sorted(group, key=key)
+        # Parallel trains of one loop stay together, A then B then C.
+        out: list[dict[str, Any]] = []
+        used: set[str] = set()
+        for valve in ordered:
+            tag = str(valve.get("tag") or "")
+            if tag in used:
+                continue
+            train = re.match(r"^(.+\d)([A-Z])$", tag)
+            mates = [
+                other for other in ordered
+                if train and re.match(r"^" + re.escape(train.group(1)) + r"[A-Z]$", str(other.get("tag") or ""))
+            ]
+            if train and len(mates) > 1:
+                for mate in sorted(mates, key=lambda m: str(m.get("tag") or "")):
+                    out.append(mate)
+                    used.add(str(mate.get("tag") or ""))
+            else:
+                out.append(valve)
+                used.add(tag)
+        return out
+
+    seen_in: set[str] = set()
+    for i, ev in enumerate(occurrences):
+        base = str(ev.get("base") or "")
+        if base and base not in seen_in:
+            inlet = [v for v in valves if _base_of(v.get("equipment")) == base and str(v.get("side") or "inlet") != "outlet"]
+            for valve in in_drawing_order(inlet):
+                tag = str(valve.get("tag") or "")
+                if tag in placed:
+                    continue
+                place(tag, step)
+                placed.add(tag)
+                step += 1
+            seen_in.add(base)
+        place(ev.get("tag") or base, step)
+        place(base, step)
+        step += 1
+        if base and last_at.get(base) == i:
+            outlet = [v for v in valves if _base_of(v.get("equipment")) == base and str(v.get("side") or "") == "outlet"]
+            for valve in in_drawing_order(outlet):
+                tag = str(valve.get("tag") or "")
+                if tag in placed:
+                    continue
+                place(tag, step)
+                placed.add(tag)
+                step += 1
+    for valve in in_drawing_order(valves):
+        tag = str(valve.get("tag") or "")
+        if tag not in placed:
+            place(tag, step)
+            placed.add(tag)
+            step += 1
+    return ranks
+
+
+def order_valves(node: dict[str, Any]) -> None:
+    """Put node valves in flow order so the first causes use the valves the flow meets first."""
+    ranks = _flow_ranks(node)
+    valves = list(node.get("valves") or [])
+    valves.sort(key=lambda v: ranks.get(str(v.get("tag") or "").upper().replace(" ", ""), 10_000))
+    node["valves"] = valves
+
+
+def order_causes(node: dict[str, Any], causes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Causes in the order the flow meets each valve or equipment. Same item keeps its own cause order."""
+    ranks = _flow_ranks(node)
+    end = (max(ranks.values()) if ranks else 0) + 1
+
+    def rank_of(cause: dict[str, Any]) -> int:
+        tag = str(cause.get("valve_tag") or "").upper().replace(" ", "")
+        if tag in ranks:
+            return ranks[tag]
+        base = _base_of(tag)
+        if base in ranks:
+            return ranks[base]
+        text = str(cause.get("cause") or "")
+        found = [_CAUSE_TAG.search(text.upper())]
+        hit = found[0].group(1) if found[0] else ""
+        if hit in ranks:
+            return ranks[hit]
+        if _base_of(hit) in ranks:
+            return ranks[_base_of(hit)]
+        low = text.lower()
+        if low.startswith("loss of") or " ahead of " in low or low.startswith("inlet "):
+            return 0
+        return end
+
+    return [cause for _i, cause in sorted(enumerate(causes), key=lambda pair: (rank_of(pair[1]), pair[0]))]
+
+
 def _unique_causes(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     out = []
     seen = set()

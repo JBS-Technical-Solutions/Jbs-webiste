@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .flow_rules import order_causes, order_valves
 from .matrix import action_for_risk, lookup_risk, risk_band_label
 from .spec import lookup_spec
 from .tags import (
@@ -1751,6 +1752,7 @@ def draft_worksheet(
             {"name": node.get("name"), "kind": node.get("kind"), "operating": {"fluids": []}},
             pid,
         )
+        order_valves(node)
         deviations = list(STANDARD_DEVIATIONS)
         if str(node.get("kind") or "").lower() in VESSEL_KINDS or "KO" in str(node.get("name") or "").upper():
             deviations.extend([("More", "Level", "More Level"), ("Less", "Level", "Less Level")])
@@ -1765,7 +1767,7 @@ def draft_worksheet(
             )
             grouped: list[dict[str, Any]] = []
             by_cause: dict[str, dict[str, Any]] = {}
-            for cause in _scenarios(node, deviation, flags):
+            for cause in order_causes(node, _scenarios(node, deviation, flags)):
                 key = " ".join(str(cause.get("cause") or "").split())
                 if key in by_cause:
                     existing = by_cause[key]
