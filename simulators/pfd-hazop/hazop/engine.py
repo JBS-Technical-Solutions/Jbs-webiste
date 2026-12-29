@@ -203,13 +203,41 @@ def _join_tags(tags: list[str], limit: int = 3) -> str:
     return ", ".join(tags[:limit])
 
 
+def _train_tags(tags: list[str]) -> list[str]:
+    """Write the trains of one loop together: FIC-20117A, FIC-20117B becomes FIC-20117A/B."""
+    trains: dict[str, set[str]] = {}
+    for tag in tags:
+        m = re.match(r"^(.*\d)([A-Z])$", tag)
+        trains.setdefault(m.group(1) if m else tag, set()).update({m.group(2)} if m else set())
+    return [stem + "/".join(sorted(letters)) for stem, letters in trains.items()]
+
+
+# Instruments that show each deviation. Used for coloured nodes, where every marked item is studied.
+_FLOW_MONITORS = ("FI", "FT", "FIT", "XS", "HS")
+_PRESSURE_MONITORS = ("PI", "PT", "PIT", "PDI", "PDT", "DPI", "DPT")
+_TEMPERATURE_MONITORS = ("TI", "TT", "TIT", "TE", "TW", "TY")
+_LEVEL_MONITORS = ("LI", "LT", "LIT", "LG")
+_MONITORS = {
+    "No / Low Flow": _FLOW_MONITORS,
+    "High Flow": _FLOW_MONITORS,
+    "More Pressure": _PRESSURE_MONITORS,
+    "Less Pressure": _PRESSURE_MONITORS,
+    "More Temperature": _TEMPERATURE_MONITORS,
+    "Less Temperature": _TEMPERATURE_MONITORS,
+    "More Level": _LEVEL_MONITORS,
+    "Less Level": _LEVEL_MONITORS,
+}
+
+
 def _safeguards_for(
     deviation: str,
     instruments: list[dict[str, Any]],
     valves: list[dict[str, Any]],
     vessel: bool,
     equipment_name: str,
+    every: bool = False,
 ) -> tuple[str, str, int]:
+    """Safeguard text, tags and credits. every=True names all matching tags instead of the first three."""
     inst_tags = [norm_tag(i.get("tag")) for i in instruments if i.get("tag")]
     valve_tags = [norm_tag(v.get("tag")) for v in valves if v.get("tag")]
     all_tags = inst_tags + [t for t in valve_tags if t not in inst_tags]
@@ -223,8 +251,9 @@ def _safeguards_for(
         nonlocal credits
         if not found:
             return
-        tags.extend(found[:3])
-        notes.append(sentence.format(tags=_join_tags(found), name=equipment_name))
+        shown = found if every else found[:3]
+        tags.extend(shown)
+        notes.append(sentence.format(tags=", ".join(_train_tags(shown)) if every else _join_tags(found), name=equipment_name))
         credits += credit
 
     p_alarm = _tags_with_prefix(all_tags, ("PAHH", "PAH", "PALL", "PAL", "PSHH", "PSH", "PSLL", "PSL"))
@@ -316,11 +345,17 @@ def _safeguards_for(
 
     if vessel and deviation in {"More Level", "Less Level"} and not tags:
         add(l_ind, "Level in {name} is indicated by {tags}.", 0)
+    if every:
+        # Indication alone is not a barrier, so it is listed without credit.
+        seen = _tags_with_prefix(inst_tags, _MONITORS.get(deviation, ()))
+        add([t for t in seen if t not in tags], "Related instruments on the P&ID: {tags}.", 0)
 
     uniq: list[str] = []
     for t in tags:
         if t not in uniq:
             uniq.append(t)
+    if every:
+        uniq = _train_tags(uniq)
     text = " ".join(notes)
     return text, ", ".join(uniq) if uniq else "-", min(credits, 3)
 
@@ -577,6 +612,8 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
                 "pid_lines": pid_info.get("lines") or [],
                 "pid_connectors": pid_info.get("connectors") or [],
                 "side_branches": path.get("side_branches") or [],
+                "color": path.get("color") or "",
+                "color_node": path.get("color_node") or {},
                 "matched_pid": bool(pid_info.get("equipment_pages") and any((pid_info.get("equipment_pages") or {}).values())),
                 "system": system,
                 "utility": _is_utility(feed, path),
@@ -959,7 +996,7 @@ def _purpose_duty(eq: dict[str, Any], feed: str, visits: int) -> str:
 
     if role and not re.search(r"\b\d{3}\b", role):
         return role[0].lower() + role[1:]
-    return f"handles the {node_fluid}"
+    return f"handles the {fluid}"
 
 
 def _node_description(feed: str, outlet: str, equip_items: list[dict], bases: list[str], system: dict[str, Any], path: dict[str, Any]) -> str:
@@ -1724,6 +1761,7 @@ def draft_worksheet(
                 node.get("valves") or [],
                 str(node.get("kind") or "").lower() in VESSEL_KINDS,
                 _equipment_label(node),
+                every=bool(node.get("color_node")),
             )
             grouped: list[dict[str, Any]] = []
             by_cause: dict[str, dict[str, Any]] = {}

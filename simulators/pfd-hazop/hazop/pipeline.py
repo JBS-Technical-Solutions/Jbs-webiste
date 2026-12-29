@@ -14,7 +14,8 @@ from .equipment_list import load_equipment_list
 from .excel_out import write_workbook
 from .inventory import load_json, pfd_from_graph, pfd_from_pdf, pid_from_graph, pid_from_pdf
 from .matrix import load_risk_matrix
-from .paths import match_pid, trace_pfd_nodes
+from .color_nodes import color_designs, paths_from_color_nodes, read_color_nodes, write_node_images
+from .paths import _base, _pid_design_headers, match_pid, trace_pfd_nodes
 from .pdf_text import extract_pdf_items
 from .spec import load_piping_spec
 
@@ -106,6 +107,35 @@ def _finish_pfd_graph(pdf_path: Path, work: Path, progress: Progress, pfd: dict[
     return pfd
 
 
+def _scan_colors(pid_path: Path, work: Path, note: Progress):
+    from .color_sheets import scan_color_nodes
+
+    note("Looking for colour-coded nodes on the P&ID.")
+    try:
+        scan = scan_color_nodes(pid_path, work / "pid_nodes")
+    except Exception as exc:  # noqa: BLE001
+        note(f"Colour check of the P&ID failed ({type(exc).__name__}: {exc}).")
+        return None
+    if not scan.found:
+        note("No colour-coded nodes on the P&ID. The program will build the nodes.")
+        return None
+    pages = ", ".join(str(s.page) for s in scan.sheets)
+    note(f"Found {len(scan.colors)} colour-coded node(s) ({', '.join(scan.colors)}) on P&ID page(s) {pages}. Reading those sheets.")
+    return scan
+
+
+def _marked_inventory(scan, work: Path) -> dict[str, Any]:
+    """P&ID inventory of the marked sheets, with the page numbers of the uploaded file."""
+    pid = pid_from_pdf(scan.clean_pdf, cache_dir=work)
+    page_of = {s.index + 1: s.page for s in scan.sheets}
+    for group in ("equipment", "valves", "instruments"):
+        for item in pid.get(group) or []:
+            item["pages"] = [page_of.get(n, n) for n in item.get("pages") or []]
+    for line in pid.get("lines") or []:
+        line["page"] = page_of.get(line.get("page"), line.get("page"))
+    return pid
+
+
 def run_job(
     *,
     work: Path,
@@ -131,6 +161,7 @@ def run_job(
         and (SAMPLES / "pfd_graph.json").exists()
         and (SAMPLES / "pid_graph.json").exists()
     )
+    scan = None
 
     if use_sample_graphs:
         note("Loading the sample PFD knowledge graph.")
@@ -142,8 +173,9 @@ def run_job(
         if not pfd or not pfd.get("equipment"):
             note("PFD graph was incomplete — reading equipment tags from the drawing text.")
             pfd = pfd_from_pdf(pfd_path)
+        scan = _scan_colors(pid_path, work, note)
         note("Reading P&ID tags, lines, valves, and instruments.")
-        pid = pid_from_pdf(pid_path, cache_dir=work)
+        pid = _marked_inventory(scan, work) if scan else pid_from_pdf(pid_path, cache_dir=work)
 
     note("Reading the piping specification.")
     spec = load_piping_spec(spec_path)
@@ -158,18 +190,29 @@ def run_job(
     elist: dict[str, Any] = {"equipment": {}, "streams": {}, "system": {}}
     elist_path = work / "pfd" / "Equipment_List.xlsx"
 
+    color: dict[str, Any] = {"detected": False, "nodes": []}
+    designs: dict[str, dict[str, str]] = {}
     note("Tracing PFD inlet-to-outlet paths and matching them on the P&ID.")
     try:
         traced = trace_pfd_nodes(pfd_path)
-        try:
-            pid_items = extract_pdf_items(pid_path, cache_dir=work)
-        except Exception:
-            pid_items = []
-        match_pid(pid_items, traced, pid_path, cache_dir=work)
+        if scan is None:
+            try:
+                pid_items = extract_pdf_items(pid_path, cache_dir=work)
+            except Exception:
+                pid_items = []
+            match_pid(pid_items, traced, pid_path, cache_dir=work)
         pfd["paths"] = traced
     except Exception as exc:  # noqa: BLE001
         note(f"PFD path tracing was incomplete ({type(exc).__name__}: {exc}).")
         pfd["paths"] = {"nodes": [], "skipped": []}
+    if scan is not None:
+        note("Reading the valves, equipment, instruments and lines inside each coloured node and joining its sheets.")
+        items = extract_pdf_items(scan.clean_pdf, cache_dir=work)
+        known = {_base(str(e.get("tag") or "")) for e in pfd.get("equipment") or []}
+        color = read_color_nodes(scan, {s.page: items[s.index] for s in scan.sheets}, known)
+        designs = _pid_design_headers(scan.clean_pdf, work)
+        for path in pfd["paths"].get("nodes") or []:
+            path["pid"] = {"designs": {b: designs.get(b, {}) for b in path.get("equipment_bases") or []}}
 
     sources_kg = {"pfd": pfd_path.name, "pid": pid_path.name, "spec": spec_path.name, "matrix": matrix_path.name}
     extract_path = work / "extract" / "hazop_extract.json"
@@ -181,6 +224,7 @@ def run_job(
         "spec": spec,
         "matrix": matrix,
         "paths": pfd.get("paths") or {},
+        "color_nodes": color,
     }
     write_kg(extract_path, extract)
 
@@ -191,8 +235,13 @@ def run_job(
 
         note("Rendering the uploaded documents.")
         rendered = render_documents(work, {"pfd": pfd_path, "pid": pid_path, "spec": spec_path, "matrix": matrix_path})
+        if scan is not None:
+            rendered["pid_nodes"] = write_node_images(scan, work / "documents" / "pid_nodes")
         run_agent(work, rendered, note)
         extract = read_kg(extract_path)
+        read = extract.get("color_nodes")
+        if isinstance(read, dict) and isinstance(read.get("nodes"), list) and read["nodes"]:
+            color = read
         pfd = extract.get("pfd") or pfd
         pid = extract.get("pid") or pid
         spec = extract.get("spec") or spec
@@ -200,6 +249,20 @@ def run_job(
         pfd["paths"] = extract.get("paths") or pfd.get("paths") or {}
         if (work / "pfd").exists():
             pfd = _finish_pfd_graph(pfd_path, work, note, pfd)
+
+    node_source = "program"
+    if color.get("nodes"):
+        paths = pfd.get("paths") or {}
+        traced_nodes = paths.get("nodes") or []
+        marked = paths_from_color_nodes(color, paths, color_designs(traced_nodes, designs))
+        if marked:
+            node_source = "color"
+            covered = {b for path in marked for b in path["equipment_bases"]}
+            outside = sorted({b for path in traced_nodes for b in path.get("equipment_bases") or []} - covered)
+            pfd["paths"] = {**paths, "nodes": marked, "skipped": [], "outside": outside}
+            note(f"Using {len(marked)} colour-coded node(s) from the P&ID as the HAZOP nodes.")
+        else:
+            note("Colour-coded nodes were found but no tags could be read inside them. The program will build the nodes.")
 
     if mode == "ocr" and (work / "pfd").exists():
         pfd = _finish_pfd_graph(pfd_path, work, note, pfd)
@@ -267,6 +330,11 @@ def run_job(
         "equipment_list": elist_path.name if elist_path.exists() else None,
         "skipped_inlets": [s.get("feed") for s in (pfd.get("paths") or {}).get("skipped") or []],
         "interpreter": mode,
+        "node_source": node_source,
+        "node_colors": [str(p.get("color")) for p in (paths.get("nodes") or []) if p.get("color")],
+        "node_review": [str(r) for p in (paths.get("nodes") or []) for r in (p.get("color_node") or {}).get("review") or []],
+        "outside_nodes": paths.get("outside") or [],
+        "color_unread": bool(color.get("nodes")) and node_source != "color",
         "knowledge_graph": "kg/hazop_kg.json",
         "kg_nodes": len(kg.get("nodes") or []),
         "kg_edges": len(kg.get("edges") or []),

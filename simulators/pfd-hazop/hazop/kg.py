@@ -344,6 +344,20 @@ def build_kg(
         for c, risk in (row or {}).items():
             add(_node(f"matrix:{c}:{l}", "RiskCell", "matrix", f"C{c}-L{l}", "", "risk", consequence=c, likelihood=l, risk=risk))
 
+    for i, path in enumerate(paths.get("nodes") or [], start=1):
+        if not path.get("color"):
+            continue
+        hid = f"hazop:node:{i}"
+        mark = path.get("color_node") or {}
+        add(_node(hid, "HazopNode", "pid", f"NODE-{i}", str(path.get("color")), "colour", sheets=mark.get("sheets") or [], connections=mark.get("connections") or []))
+        info = path.get("pid") or {}
+        members = [f"pid:{b}" for b in path.get("equipment_bases") or []]
+        members += [f"pid:valve:{v.get('tag')}" for v in info.get("valves") or []]
+        members += [f"pid:inst:{v.get('tag')}" for v in info.get("instruments") or []]
+        members += [f"pid:line:{v.get('line_number')}" for v in info.get("lines") or []]
+        members += [f"pfd:stream:{s}" for s in path.get("streams") or []]
+        edges.extend({"source": hid, "target": m, "type": "CONTAINS"} for m in members)
+
     return {
         "schema_version": "1.0",
         "interpreter": interpreter,
@@ -445,6 +459,7 @@ def apply_kg(kg: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[s
     elist["equipment"] = el_eq
     for path in paths.get("nodes") or []:
         pid_info = path.setdefault("pid", {})
+        marked = bool(path.get("color"))
         merged = dict(pid_info.get("designs") or {})
         for base, design in designs.items():
             if base in (path.get("equipment_bases") or []):
@@ -456,7 +471,8 @@ def apply_kg(kg: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[s
         bases = set(path.get("equipment_bases") or [])
         for v in pid_valves:
             owner = _base(str(v.get("equipment") or ""))
-            if owner in bases:
+            # A coloured node holds only what its marking covers.
+            if owner in bases and not marked:
                 kg_valves.append(v)
         if kg_valves:
             existing = {str(v.get("tag")) for v in pid_info.get("valves") or []}

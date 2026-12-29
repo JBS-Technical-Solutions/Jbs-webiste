@@ -42,11 +42,13 @@ type NodeRow = {
   design_conditions_text?: string;
 };
 
+type Summary = Record<string, number | string | boolean | string[] | null | undefined>;
+
 type ResultState = {
   job: string;
   rows: HazopRow[];
   nodes: NodeRow[];
-  summary: Record<string, number | string | string[] | null | undefined>;
+  summary: Summary;
   excelHref: string;
   excelName: string;
   sources: string;
@@ -60,7 +62,7 @@ type ApiResponse = {
   detail?: string | { msg?: string }[];
   rows?: HazopRow[];
   nodes?: NodeRow[];
-  summary?: Record<string, number | string | null | undefined>;
+  summary?: Summary;
   excel_filename?: string;
   excel_base64?: string;
   warning?: string | null;
@@ -120,6 +122,42 @@ function excelHrefFromBase64(b64: string) {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
   return URL.createObjectURL(blob);
+}
+
+function textList(v: Summary[string]): string[] {
+  return Array.isArray(v) ? v : [];
+}
+
+function NodeSourceNote({ summary }: { summary: Summary }) {
+  if (!summary.node_source) return null;
+  const fromColor = summary.node_source === "color";
+  const colors = textList(summary.node_colors);
+  const review = textList(summary.node_review);
+  const outside = textList(summary.outside_nodes);
+  return (
+    <div className="space-y-3 rounded-2xl border border-line bg-paper px-4 py-4 text-sm leading-6 text-ink">
+      <p>
+        {fromColor
+          ? `Nodes were taken from the colour-coded markings on the P&ID${colors.length ? ` (${colors.join(", ")})` : ""}. The valves, equipment, instruments and lines in each node are in the Excel sheet "Node Contents".`
+          : summary.color_unread
+            ? "Colour markings were found on the P&ID, but no tags could be read inside them. The program built these nodes instead, so check them against the drawing."
+            : "No colour-coded nodes were found on the P&ID, so the program built the nodes."}
+      </p>
+      {fromColor && outside.length ? (
+        <p>Equipment on the PFD that is outside the marked nodes and not studied: {outside.join(", ")}.</p>
+      ) : null}
+      {review.length ? (
+        <details>
+          <summary className="cursor-pointer font-medium">Points to check on the drawing ({review.length})</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
+            {review.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
 }
 
 function fmt(v: string | number | null | undefined) {
@@ -539,6 +577,8 @@ export default function HazopApp({ className = "" }: { className?: string }) {
                   </div>
                 ))}
               </div>
+
+              <NodeSourceNote summary={result.summary} />
 
               {result.summary.equipment_list ? (
                 <p className="text-sm leading-6 text-muted">

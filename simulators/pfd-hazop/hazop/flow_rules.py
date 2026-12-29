@@ -282,6 +282,8 @@ def _placed_valves(node: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _off_node_service(node: dict[str, Any], valve: dict[str, Any]) -> bool:
+    if node.get("color"):
+        return False  # The marking on the P&ID already decided what is in the node.
     near = str(valve.get("near") or "").upper()
     service = f"{node.get('feed') or ''} {node.get('outlet') or ''}".upper()
     nitrogen_node = "NITROGEN" in service or bool(re.search(r"\bN2\b", service))

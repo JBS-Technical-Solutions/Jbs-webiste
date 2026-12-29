@@ -43,13 +43,23 @@ A draft of extract/hazop_extract.json is already there. Keep the same JSON struc
 Read:
 - PFD: equipment tags and names, streams, inlet and outlet connectors, valves.
 - P&ID: equipment, valves, instruments, lines, and the design pressure and design temperature printed under each equipment name.
+- Colour-coded nodes on the P&ID: see below.
 - Piping specification: each piping class with service, rating, material, design temperature and design pressure.
 - Risk matrix: the numeric risk for each consequence and likelihood.
+
+Colour-coded nodes (section color_nodes):
+- An engineer may mark HAZOP nodes by drawing over P&ID lines with a colour. One colour is one node. Only use markings that are on the drawing. Never make up a node.
+- If pid_nodes images are listed, the program found markings and color_nodes.nodes holds a draft for each colour. Check every draft against those images and correct it.
+- If there are no pid_nodes images, look at the pid images. If a sheet does carry node markings, add a node for each colour with the same fields. If there is no marking, leave color_nodes.nodes empty. The server then builds the nodes itself.
+- For each node list everything the marking runs through, on every sheet: equipment, valves (manual, check, control, shutdown and PSV), instruments and lines. Remove items that sit only on unmarked lines, such as an unmarked bypass or utility line. Add items the draft missed.
+- Follow the marking across sheets. Where it reaches an off-page connector, find the same stream number on the sheet named in the connector and record it in connections as {{"from_page", "to_page", "number", "service"}}. If the marking stops there or the partner sheet is not marked, say so in review.
+- Item fields: tag, page (page number in the uploaded P&ID), and x, y if already given. For a valve also set equipment (tag of the equipment it serves), side (inlet or outlet of that equipment), role (isolation, control, check, psv, bypass, drain or vent), fail (open or closed) and normally_closed when the drawing shows them.
+- Keep color, hex, sheets and connectors. Put anything you could not read in review as a short sentence, and delete review sentences you have resolved.
 
 Rules:
 - Do not invent tags or values. Leave a value empty if you cannot read it.
 - Keep interpreter "agent".
-- Keep the pfd, pid, spec, matrix and paths sections.
+- Keep the pfd, pid, spec, matrix, paths and color_nodes sections. Do not copy coloured nodes into paths.nodes; the server does that.
 - In paths.nodes, keep the inlet-to-outlet paths. Put P&ID design conditions in each path's pid.designs.
 - Do not build the knowledge graph. The server builds kg/hazop_kg.json after you finish.
 - Do not create or edit any .xlsx file.

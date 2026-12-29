@@ -23,6 +23,56 @@ HEADERS = [
 ]
 
 
+CONTENT_GROUPS = (("equipment", "Equipment"), ("valves", "Valve"), ("instruments", "Instrument"), ("lines", "Line"))
+
+
+def _contents_text(node: dict[str, Any]) -> str:
+    """What the coloured marking covers. Empty for nodes the program built itself."""
+    mark = node.get("color_node") or {}
+    if not node.get("color") or not mark:
+        return ""
+    sheets = ", ".join(str(s.get("drawing") or f"page {s.get('page')}") for s in mark.get("sheets") or [])
+    lines = [f"{node['color']} marking on: {sheets}"]
+    for key, label in CONTENT_GROUPS:
+        tags = [str(v.get("tag") or v.get("line_number")) for v in mark.get(key) or []]
+        if tags:
+            lines.append(f"{label}: {', '.join(sorted(dict.fromkeys(tags)))}")
+    if node.get("streams"):
+        lines.append(f"PFD streams: {', '.join(str(s) for s in node['streams'])}")
+    return "\n".join(lines)
+
+
+def _contents_sheet(wb: Workbook, nodes: list[dict[str, Any]], fill: PatternFill, font: Font) -> None:
+    """One row per item in each coloured node, then its sheet connections and points to check."""
+    if not any(n.get("color") for n in nodes):
+        return
+    ws = wb.create_sheet("Node Contents")
+    ws.append(["Node", "Colour", "Type", "Tag", "P&ID page", "Drawing", "Status"])
+    for node in nodes:
+        mark = node.get("color_node") or {}
+        if not node.get("color"):
+            continue
+        head = [node.get("node_id"), node.get("color")]
+        drawing = {s.get("page"): s.get("drawing") for s in mark.get("sheets") or []}
+        for key, label in CONTENT_GROUPS:
+            for v in mark.get(key) or []:
+                status = "Near the marking - check" if v.get("sure") is False else "In node"
+                ws.append([*head, label, v.get("tag") or v.get("line_number"), v.get("page"), drawing.get(v.get("page")), status])
+        for stream in node.get("streams") or []:
+            ws.append([*head, "PFD stream", stream, None, None, "In node"])
+        for j in mark.get("connections") or []:
+            via = f"through drawing {j['through']}, not marked" if j.get("through") else f"connector {j.get('number') or 'number not read'}"
+            ws.append([*head, "Sheet connection", f"page {j.get('from_page')} to page {j.get('to_page')}", None, None, f"{j.get('service') or ''} {via}".strip()])
+        for text in mark.get("review") or []:
+            ws.append([*head, "Check", None, None, None, text])
+    for cell in ws[1]:
+        cell.fill = fill
+        cell.font = font
+    for col, width in zip("ABCDEFG", (12, 12, 18, 30, 11, 28, 90)):
+        ws.column_dimensions[col].width = width
+    ws.freeze_panes = "A2"
+
+
 def write_workbook(
     path: Path,
     *,
@@ -92,6 +142,17 @@ def write_workbook(
         cell = ws.cell(r, 2, paragraph)
         cell.alignment = Alignment(wrap_text=True, vertical="top")
         ws.row_dimensions[r].height = 72
+        contents = _contents_text(node)
+        if contents:
+            r += 1
+            lab = ws.cell(r, 1, "Node Contents (P&ID)")
+            lab.font = Font(bold=True, color="1D1612")
+            lab.fill = label_fill
+            lab.alignment = Alignment(wrap_text=True, vertical="top")
+            ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=10)
+            cell = ws.cell(r, 2, contents)
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
+            ws.row_dimensions[r].height = min(400, 16 * sum(len(line) // 150 + 1 for line in contents.split("\n")) + 8)
         r += 2
         for col, header in enumerate(HEADERS, start=1):
             cell = ws.cell(r, col, header)
@@ -161,6 +222,8 @@ def write_workbook(
                 "yes" if node.get("matched_pid") else "review",
             ]
         )
+
+    _contents_sheet(wb, nodes, accent, head_font)
 
     rm = wb.create_sheet("Risk Matrix")
     rm["A1"] = f"Source: {matrix.get('source')}"
