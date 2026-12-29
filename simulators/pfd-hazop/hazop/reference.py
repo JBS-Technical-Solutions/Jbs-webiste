@@ -152,6 +152,12 @@ _NAMED_FLUID = re.compile(
 )
 
 
+def named_fluid(text: object) -> str:
+    """The fluid named in an equipment name or a place, such as fuel gas in HP FUEL GAS KO DRUM."""
+    m = _NAMED_FLUID.search(str(text or ""))
+    return m.group(1).lower() if m else ""
+
+
 def _phase(fluid: str, vapour: object) -> str:
     if isinstance(vapour, (int, float)):
         return "gas" if vapour >= 0.5 else "liquid"
@@ -218,8 +224,7 @@ class Context:
         train = re.search(r"\d([A-Z])$", valve)
         self.train = train.group(1) if train and train.group(1) in self.letters else ""
 
-        named = _NAMED_FLUID.search(str(eq.get("name") or ""))
-        self.fluid = str(self.visit.get("fluid") or eq.get("fluid") or (named.group(1).lower() if named else "process fluid"))
+        self.fluid = str(self.visit.get("fluid") or eq.get("fluid") or named_fluid(eq.get("name")) or "process fluid")
         self.phase = _phase(self.fluid, self.visit.get("vapour"))
         self._other_side()
         # Air and fuel go to the burner side of a fired unit, not through its tubes.

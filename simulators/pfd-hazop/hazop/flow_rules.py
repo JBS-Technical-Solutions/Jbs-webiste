@@ -26,7 +26,7 @@ def _label(eq: dict[str, Any]) -> str:
     name = " ".join(str(eq.get("name") or "").split())
     if name and name.upper() != tag.upper():
         if name.isupper():
-            name = name.title()
+            name = re.sub(r"\b(Hp|Lp|Mp|Ko|Nh3|N2|H2|Co2)\b", lambda m: m.group().upper(), name.title())
         return f"{tag} ({name})"
     return tag
 
@@ -187,7 +187,7 @@ def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, 
     # Equipment-specific causes that do not depend on a valve tag.
     feed = " ".join(str(node.get("feed") or "feed").split()) or "feed"
     rows.append(_cause(
-        f"Loss of {feed} supply from the header.",
+        f"Loss of {node.get('supply') or f'{feed} supply from the header'}.",
         _starved(node, next(iter(equipment.values())), slow=True)
         if equipment
         else [_cons("Feed to the node stops, so the equipment on this path is starved.", 4, "Asset")],

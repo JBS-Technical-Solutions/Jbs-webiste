@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from hazop import reference_rules as ref  # noqa: E402
 from hazop.drawing_marks import add_drawing_marks  # noqa: E402
+from hazop.engine import _clean_label, _end_place, _feed_label, _fluid_name, _start_place, _supply_text  # noqa: E402
 from hazop.flow_rules import high_flow, no_low_flow  # noqa: E402
 from hazop.paths import header_designs  # noqa: E402
 from hazop.reference import Context, consequences, library, match_type, scenarios  # noqa: E402
@@ -153,6 +154,25 @@ class Recommendations(unittest.TestCase):
         self.assertIn("Confirm that PI-40137 provides a high-high pressure trip", self._advice([{"tag": "PI-40137", "equipment": "E-401"}]))
         self.assertNotIn("high-high pressure trip", self._advice([{"tag": "PI-40137", "equipment": "E-401", "alarms": ["HH"]}]))
         self.assertNotIn("(PSV)", self._advice([{"tag": "PSV-40110", "equipment": "E-401"}]))
+
+
+class FeedLabels(unittest.TestCase):
+    def test_place_only_label_takes_the_fluid_from_the_equipment(self):
+        feed = _feed_label("PFD-01 FROM GAS TRAIN", ["FUEL GAS EXCHANGER", "HP FUEL GAS KO DRUM"])
+        self.assertEqual(feed, "FUEL GAS FROM GAS TRAIN")
+        self.assertEqual((_fluid_name(feed), _start_place(feed), _supply_text(feed)), ("Fuel gas", "the gas train", "fuel gas supply from the gas train"))
+        self.assertEqual(_feed_label("FROM GAS EXPORT", [None, "BUYBACK GAS PREHEATER", "HP FUEL GAS KO DRUM"]), "BUYBACK GAS FROM GAS EXPORT")
+        self.assertEqual(_feed_label("FROM NITROGEN HEADER", ["FUEL GAS HEATER"]), "NITROGEN FROM NITROGEN HEADER")
+        self.assertEqual(_feed_label("FROM UNIT 5", ["STEAM HEATER"]), "PROCESS FLUID FROM UNIT 5")
+
+    def test_label_with_a_fluid_is_kept(self):
+        self.assertEqual(_feed_label("NH3 FEED OSBL", ["REFORMATE FILTER"]), "NH3 FEED")
+        self.assertEqual(_supply_text("NH3 FEED"), "NH3 FEED supply from the header")
+        self.assertEqual(_supply_text("HP CWS PF-501 FROM CWS HEADER"), "cooling water supply from the CWS header")
+
+    def test_outlet_label(self):
+        self.assertEqual(_end_place(_clean_label("PFD-05 TO OIL SEP")), "the oil separator")
+        self.assertEqual(_clean_label("PFD-05"), "PFD-05")
 
 
 class Drawing(unittest.TestCase):

@@ -7,6 +7,7 @@ from typing import Any
 
 from .flow_rules import order_causes, order_valves
 from .matrix import action_for_risk, lookup_risk, risk_band_label
+from .reference import named_fluid
 from .reference import scenarios as reference_scenarios
 from .reference import train_tags as _train_tags
 from .spec import lookup_spec
@@ -95,7 +96,7 @@ def _usable_name(name: object, tag: object) -> str | None:
     return text
 
 
-_KEEP_UPPER = {"NH3", "N2", "H2", "CO", "CO2", "HP", "LP", "CWS", "CWR", "OSBL", "SCR", "PFD", "PSV"}
+_KEEP_UPPER = {"NH3", "N2", "H2", "CO", "CO2", "HP", "LP", "CWS", "CWR", "OSBL", "SCR", "PFD", "PSV", "KO", "LPG"}
 
 
 def _pretty_name(name: str) -> str:
@@ -115,7 +116,7 @@ def _pretty_name(name: str) -> str:
 def _equipment_label(node: dict[str, Any]) -> str:
     name = _usable_name(node.get("name"), node.get("tag"))
     if name:
-        return _pretty_name(name)
+        return re.sub(r"\s+From\s+(?=\S)", " from the ", _pretty_name(name), count=1)
     kind = KIND_LABEL.get(str(node.get("kind") or "").lower())
     if kind:
         return kind
@@ -447,13 +448,41 @@ def _elist_eq(elist: dict[str, Any], tag: str) -> dict[str, Any]:
     return lookup_equipment(elist, tag)
 
 
+# A connector can start with the drawing it continues on, such as PFD-01 FROM GAS TRAIN.
+_DRAWING_REF = re.compile(r"^\s*(?:PFD|P&?ID|DWG|SHEET|SHT)[-\s.]*\d+[A-Z]?\b[\s:.-]*(?=\S)", re.I)
+
+
 def _clean_label(label: str) -> str:
     text = " ".join(str(label or "").split())
-    text = text.replace(">", " ").replace("<", " ")
+    text = " ".join(text.replace(">", " ").replace("<", " ").split())
+    text = _DRAWING_REF.sub("", text)
     text = re.sub(r"\b(FROM|TO)(CWS|CWR)\b", r"\1 \2", text, flags=re.I)
     text = re.sub(r"\bOSBL\b", "", text, flags=re.I)
     text = re.sub(r"(?<![-\w])\d{3}(?![-\w])", "", text)
     return " ".join(text.split()).strip(" -")
+
+
+def _feed_label(label: str, names: list[Any]) -> str:
+    """The feed label with its fluid. FROM GAS TRAIN names only a place, so the fluid comes from the place or the equipment names."""
+    text = _clean_label(label)
+    m = re.match(r"FROM\s+(.+)$", text, re.I)
+    if not m:
+        return text
+    # The first equipment on the path is closest to the feed. A heating or cooling medium in its name is not the feed.
+    found = [f for f in map(named_fluid, names) if f and f not in {"steam", "cooling water", "glycol", "lube oil"}]
+    generic = re.search(r"\b(gas|oil|water|air)\b", m.group(1), re.I)
+    fluid = named_fluid(m.group(1)) or (found[0] if found else "") or (generic.group(1) if generic else "process fluid")
+    return f"{fluid.upper()} FROM {m.group(1)}"
+
+
+def _supply_text(feed: str) -> str:
+    """Fluid and source of a feed label: FUEL GAS FROM GAS TRAIN gives fuel gas supply from the gas train."""
+    if not re.search(r"\sFROM\s+\S", feed, re.I):
+        return f"{feed or 'feed'} supply from the header"
+    fluid = _fluid_name(feed)
+    fluid = fluid if fluid.split()[0].upper() in _KEEP_UPPER else fluid[0].lower() + fluid[1:]
+    source = re.split(r"\sFROM\s+", feed, maxsplit=1, flags=re.I)[1]
+    return f"{fluid} supply from the {_place_words(source)}"
 
 
 def _fmt_cond(value: object, unit: str) -> str:
@@ -552,7 +581,13 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
     pid_eq = {norm_tag(e.get("tag")): e for e in pid.get("equipment") or []}
     nodes = []
     for i, path in enumerate(paths, start=1):
-        feed = _clean_label((path.get("feed") or {}).get("label"))
+        names = []
+        for ev in path.get("sequence") or []:
+            if ev.get("type") == "equipment":
+                base = ev.get("base") or str(ev.get("tag"))
+                names += [_legend_name(pfd, base), _elist_eq(elist, base).get("name")]
+                names += [e.get("name") for e in pfd.get("equipment") or [] if _base_tag(e.get("tag")) == base]
+        feed = _feed_label((path.get("feed") or {}).get("label"), names)
         outlet = _clean_label((path.get("outlet") or {}).get("label"))
         equip_items = []
         seen_bases = []
@@ -662,6 +697,7 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
                 "name": feed or node_id,
                 "kind": "path",
                 "feed": feed,
+                "supply": _supply_text(feed),
                 "outlet": outlet,
                 "side": (path.get("feed") or {}).get("side"),
                 "path_text": route,
@@ -785,7 +821,7 @@ def _is_flammable(feed: str, path: dict[str, Any], elist: dict[str, Any]) -> boo
     streams = elist.get("streams") or {}
     for sid in path.get("streams") or []:
         blob += " " + str((streams.get(str(sid)) or {}).get("composition") or "").upper()
-    if any(w in blob for w in ("AMMONIA", "NH3", "HYDROGEN", "REFORMATE", "FUEL", "METHANE", "HYDROCARBON", "LPG")):
+    if any(w in blob for w in ("AMMONIA", "NH3", "HYDROGEN", "REFORMATE", "FUEL", "METHANE", "HYDROCARBON", "LPG", "NATURAL GAS", "BUYBACK", "PROCESS GAS", "SOUR GAS", "SYNGAS")):
         return True
     return False
 
@@ -916,7 +952,7 @@ def _fluid_name(feed: str) -> str:
     if "NITROGEN" in up or re.search(r"\bN2\b", up):
         return "Nitrogen"
     words = []
-    for word in feed.split():
+    for word in re.split(r"\s+FROM\s+", feed, maxsplit=1, flags=re.I)[0].split():
         words.append(word if word.upper() in _KEEP_UPPER else word.lower())
     text = " ".join(words).strip()
     return text[:1].upper() + text[1:] if text else "The process fluid"
@@ -928,6 +964,8 @@ def _place_words(text: str) -> str:
         bare = word.strip(".,;:()")
         if bare.upper() in _KEEP_UPPER or bare == "/":
             words.append(bare.upper() if bare != "/" else "/")
+        elif bare.upper() == "SEP":
+            words.append("separator")
         else:
             words.append(word.lower())
     return " ".join(words).replace(" / ", "/")
@@ -947,7 +985,8 @@ def _start_place(feed: str) -> str:
         return "the air inlet"
     if "NITROGEN" in up or re.search(r"\bN2\b", up):
         return f"the {_place_words(text)}"
-    label = _place_words(text)
+    source = re.search(r"(?:^|\s)FROM\s+(.+)$", text, re.I)
+    label = _place_words(source.group(1) if source else text)
     return f"the {label}" if label else "the node inlet"
 
 
