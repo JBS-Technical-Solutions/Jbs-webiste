@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from . import reference_rules as ref
-from .reference import Context, causes, consequences, join, opened
+from .reference import CONTROL_PREFIXES, Context, causes, consequences, join, opened, train_tags
 from .tags import is_complete_loop_tag, is_control_valve, is_psv, tag_prefix
 
 
@@ -99,7 +99,7 @@ def _pid_valves_for(node: dict[str, Any], base: str) -> list[dict[str, Any]]:
     return out
 
 
-def _elsewhere(node: dict[str, Any], eq: dict[str, Any], valve: str, *, below: str, above: str, deviation: str = ref.NO) -> list[dict[str, Any]]:
+def _elsewhere(node: dict[str, Any], eq: dict[str, Any], valve: str, *, below: str, above: str, deviation: str = ref.NO, trains: list[str] | None = None) -> list[dict[str, Any]]:
     """The worst effect of the same cause on each heater, reactor and machine further along or back on the path.
 
     below and above name what happens to a machine after and before the valve. Heaters and reactors lose or gain flow in both cases.
@@ -108,7 +108,7 @@ def _elsewhere(node: dict[str, Any], eq: dict[str, Any], valve: str, *, below: s
     here = next((i for i, item in enumerate(items) if item.get("base") == eq.get("base")), 0)
     out = []
     for i, item in enumerate(items):
-        ctx = Context(node, item, valve=valve)
+        ctx = Context(node, item, valve=valve, trains=trains)
         if i == here or ctx.family not in {"heater", "reactor", "pump", "compressor"}:
             continue
         happened = above if i < here and ctx.family in {"pump", "compressor"} else below
@@ -118,10 +118,10 @@ def _elsewhere(node: dict[str, Any], eq: dict[str, Any], valve: str, *, below: s
     return out
 
 
-def _starved(node: dict[str, Any], eq: dict[str, Any], valve: str = "", *, slow: bool = False) -> list[dict[str, Any]]:
+def _starved(node: dict[str, Any], eq: dict[str, Any], valve: str = "", *, slow: bool = False, trains: list[str] | None = None) -> list[dict[str, Any]]:
     """Flow into the equipment stops. slow=True when a low flow is also possible, not only a full stop."""
-    known = consequences(Context(node, eq, valve=valve), ref.NO, "starve lowflow" if slow else "starve")
-    further = _elsewhere(node, eq, valve, below="starve", above="blocked")
+    known = consequences(Context(node, eq, valve=valve, trains=trains), ref.NO, "starve lowflow" if slow else "starve")
+    further = _elsewhere(node, eq, valve, below="starve", above="blocked", trains=trains)
     if known:
         return join(further, known)
     cons = [_cons(_purpose_effect(eq), 4, "Asset")]
@@ -130,11 +130,11 @@ def _starved(node: dict[str, Any], eq: dict[str, Any], valve: str = "", *, slow:
     return join(further, cons)
 
 
-def _blocked(node: dict[str, Any], eq: dict[str, Any], flammable: bool, fluid: str, valve: str = "") -> list[dict[str, Any]]:
+def _blocked(node: dict[str, Any], eq: dict[str, Any], flammable: bool, fluid: str, valve: str = "", trains: list[str] | None = None) -> list[dict[str, Any]]:
     """The outlet of the equipment is closed."""
-    ctx = Context(node, eq, side="outlet", valve=valve)
+    ctx = Context(node, eq, side="outlet", valve=valve, trains=trains)
     own = join(consequences(ctx, ref.NO, "blocked"), consequences(ctx, ref.MORE_P, "blocked"))
-    return join(own, _elsewhere(node, eq, valve, below="starve", above="blocked")) or _outlet_consequences(eq, flammable, fluid)
+    return join(own, _elsewhere(node, eq, valve, below="starve", above="blocked", trains=trains)) or _outlet_consequences(eq, flammable, fluid)
 
 
 def _opened(node: dict[str, Any], eq: dict[str, Any], valve: str, side: str) -> list[dict[str, Any]]:
@@ -146,6 +146,42 @@ def _opened(node: dict[str, Any], eq: dict[str, Any], valve: str, side: str) -> 
     return join(cons, _elsewhere(node, eq, valve, below="open", above="", deviation=ref.HIGH)) if cons else []
 
 
+def _all_trains(node: dict[str, Any], eq: dict[str, Any], bank: list[dict[str, Any]], side: str, flammable: bool, fluid: str) -> dict[str, Any] | None:
+    """Every valve of a parallel bank closes at the same time. None when the bank does not serve parallel trains."""
+    tags = sorted(str(v.get("tag")) for v in bank)
+    trains = [tag[-1] for tag in tags]
+    ctx = Context(node, eq, side=side, trains=trains)
+    if len(tags) < 2 or ctx.trains != trains:
+        return None
+    names = train_tags(tags)[0]
+    whole = ctx.trains == ctx.letters
+    cons = _blocked(node, eq, flammable, fluid, names, trains) if side == "outlet" else _starved(node, eq, names, trains=trains)
+    worst = min((c for c in cons if c["cc"] == "Safety" and c["c"] <= 3), key=lambda c: c["c"], default=None)
+    if worst:
+        # Three or more units fail together, so the event is one rank more severe than in one train.
+        hit = "Both trains" if len(tags) == 2 else f"All {len(tags)} trains" if whole else f"These {len(tags)} trains"
+        more = {**worst, "c": max(1, worst["c"] - int(len(tags) > 2)), "text": f"{worst['text']} {hit} are hit at the same time, so the event can be larger than in one train."}
+        cons = [more if c is worst else c for c in cons]
+    last = Context(node, (node.get("equipment_items") or [eq])[-1], side="outlet").words()
+    product, place = last["product"], last["next"]
+    if ctx.fire_side or node.get("utility"):
+        stop = "so no train is left to carry the load and the unit shuts down." if whole else "so the remaining trains cannot carry the full load."
+    else:
+        stop = f"so no {product} reaches {place} and the unit shuts down." if whole else f"so the {product} flow to {place} falls sharply."
+    cons = join(cons, [{
+        **_cons(f"{'All parallel trains' if whole else 'Trains ' + '/'.join(trains)} stop together, {stop}", 3, "Asset"),
+        "recommend": [f"Confirm which single faults, such as instrument-air loss or a shared trip signal, can close {names} together."],
+    }])
+    if whole and side == "inlet":
+        cons = join(cons, [{
+            **_cons(f"{ctx.words()['Fluid']} has no open path. Pressure ahead of {names} rises to the shut-in pressure of the source and can overload the supply line or lift a relief device.", 4, "Asset"),
+            "recommend": [f"Confirm that the line ahead of {names} is rated for the shut-in pressure of the source."],
+        }])
+    air = all(v.get("fail") == "closed" for v in bank)
+    example = "loss of instrument air or a shared trip signal" if air else "a shared trip signal or control-system fault"
+    return _cause(f"All of {names} close at the same time, for example on {example}.", cons, tags[-1])
+
+
 def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     equipment = {e["base"]: e for e in node.get("equipment_items") or []}
@@ -153,6 +189,7 @@ def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, 
     fluid = "flammable" if flammable else "process"
     placed = _placed_valves(node)
     written: set[str] = set()
+    banks: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
 
     for valve in placed:
         role = valve.get("role") or "process"
@@ -174,6 +211,8 @@ def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, 
                 tag,
             ))
             continue
+        if re.search(r"\d[A-Z]$", tag) and prefix in CONTROL_PREFIXES | {"XV", "SDV", "AV", "MOV"}:
+            banks.setdefault((tag[:-1], str(eq.get("base") or ""), side), []).append(valve)
         if side == "outlet":
             rows.append(_cause(
                 _closure_cause(tag, valve, node, eq, side="outlet"),
@@ -183,6 +222,11 @@ def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, 
             continue
         cause = _closure_cause(tag, valve, node, eq, side="inlet")
         rows.append(_cause(cause, _starved(node, eq, tag, slow=is_control_valve(tag)), tag))
+
+    for (_stem, base, side), bank in banks.items():
+        together = _all_trains(node, equipment[base], bank, side, flammable, fluid) if base in equipment else None
+        if together:
+            rows.append(together)
 
     # Equipment-specific causes that do not depend on a valve tag.
     feed = " ".join(str(node.get("feed") or "feed").split()) or "feed"

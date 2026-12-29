@@ -207,13 +207,24 @@ def _range(base: str, letters: list[str]) -> str:
     if len(letters) < 2:
         return base + "".join(letters)
     run = [chr(ord(letters[0]) + i) for i in range(len(letters))]
-    return f"{base}{letters[0]}–{letters[-1]}" if letters == run else base + "/".join(letters)
+    return f"{base}{letters[0]}–{letters[-1]}" if letters == run and len(run) > 2 else base + "/".join(letters)
+
+
+def _valve_train(node: dict[str, Any], letters: list[str], valve: str) -> list[str]:
+    """The train a valve serves. XV-20408A on a cooler that all trains share does not belong to train A."""
+    m = re.search(r"\d([A-Z])$", valve)
+    if not m or m.group(1) not in letters:
+        return []
+    placed = [*(node.get("valves") or []), *(node.get("pid_symbols") or [])]
+    owner = next((str(v.get("equipment") or "") for v in placed if v.get("tag") == valve), "")
+    item = next((e for e in node.get("equipment_items") or [] if owner and owner.startswith(str(e.get("base") or "-"))), None)
+    return [m.group(1)] if item is None or m.group(1) in _letters(node, item) else []
 
 
 class Context:
     """What the reference lines need to know about one equipment item, at one pass of the flow."""
 
-    def __init__(self, node: dict[str, Any], eq: dict[str, Any], *, side: str = "inlet", valve: str = "") -> None:
+    def __init__(self, node: dict[str, Any], eq: dict[str, Any], *, side: str = "inlet", valve: str = "", trains: list[str] | None = None) -> None:
         self.node, self.eq, self.side, self.valve = node, eq, side, valve
         self.type = match_type(eq)
         self.family = library()["equipment"].get(self.type, {}).get("family", "")
@@ -221,8 +232,7 @@ class Context:
         visits = eq.get("visits") or []
         self.visit = (visits[-1] if side == "outlet" else visits[0]) if visits else {}
         self.letters = _letters(node, eq)
-        train = re.search(r"\d([A-Z])$", valve)
-        self.train = train.group(1) if train and train.group(1) in self.letters else ""
+        self.trains = [t for t in trains if t in self.letters] if trains else _valve_train(node, self.letters, valve)
 
         self.fluid = str(self.visit.get("fluid") or eq.get("fluid") or named_fluid(eq.get("name")) or "process fluid")
         self.phase = _phase(self.fluid, self.visit.get("vapour"))
@@ -283,7 +293,7 @@ class Context:
 
     @property
     def tag(self) -> str:
-        return self.base + self.train if self.train else self.range_tag
+        return _range(self.base, self.trains) if self.trains else self.range_tag
 
     @property
     def range_tag(self) -> str:
@@ -294,7 +304,7 @@ class Context:
         if base:
             item = next((e for e in self.node.get("equipment_items") or [] if e.get("base") == base), {"base": base})
             letters = _letters(self.node, item)
-            return base + self.train if self.train in letters and self.train else _range(base, letters)
+            return _range(base, [t for t in self.trains if t in letters] or letters)
         return str(self.visit.get(key) or self.eq.get(key) or ("the downstream system" if key == "next" else "the upstream system"))
 
     def _beyond(self, visit: dict[str, Any], fluid: str) -> str:

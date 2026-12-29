@@ -13,6 +13,7 @@ from hazop.drawing_marks import add_drawing_marks  # noqa: E402
 from hazop.engine import _clean_label, _end_place, _feed_label, _fluid_name, _start_place, _supply_text  # noqa: E402
 from hazop.flow_rules import high_flow, no_low_flow  # noqa: E402
 from hazop.paths import header_designs  # noqa: E402
+from hazop.repeats import merge_repeats  # noqa: E402
 from hazop.reference import Context, consequences, library, match_type, scenarios  # noqa: E402
 
 DEVIATIONS = [
@@ -142,6 +143,55 @@ class FlowPath(unittest.TestCase):
     def test_unknown_fluid_is_not_treated_as_harmless(self):
         eq = {"tag": "V-1", "base": "V-1", "name": "Knock-out Drum", "kind": "vessel"}
         self.assertEqual(consequences(Context({}, eq), ref.LEVEL, "high")[0]["c"], 2)
+
+
+class SameValves(unittest.TestCase):
+    def _bank(self, letters="ABC", fail="closed", equipment="E-101", stem="FV-10117"):
+        node = _node()
+        node["valves"] = [{"tag": f"{stem}{t}", "equipment": equipment, "side": "inlet", "role": "control", "fail": fail} for t in letters]
+        return node
+
+    def _merged(self, node, rule=no_low_flow):
+        return merge_repeats(node, rule(node, {}))
+
+    def test_same_cause_and_consequence_share_one_row(self):
+        rows = self._merged(self._bank())
+        text, _ = _texts(rows, "Any one of FV-10117A/B/C fails closed. Of the parallel trains, only the one with the same letter is affected.")
+        self.assertIn("R-201A/B/C", text)
+        self.assertFalse([r for r in rows if r["cause"].startswith("FV-10117")])
+        opens = [r["cause"] for r in self._merged(self._bank(), high_flow)]
+        self.assertTrue([c for c in opens if c.startswith("Any one of control valves FV-10117A/B/C opens fully")])
+
+    def test_all_valves_closed_is_a_separate_cause(self):
+        rows = self._merged(self._bank())
+        causes = [r["cause"] for r in rows]
+        one = next(i for i, c in enumerate(causes) if c.startswith("Any one of FV-10117A/B/C fails"))
+        text, cons = _texts(rows, "All of FV-10117A/B/C close at the same time, for example on loss of instrument air")
+        self.assertIn("All 3 trains are hit", text)
+        self.assertIn("All parallel trains stop together", text)
+        self.assertIn("Pressure ahead of FV-10117A/B/C rises", text)
+        self.assertEqual((min(c["c"] for c in rows[one]["consequences"]), min(c["c"] for c in cons)), (2, 1))
+
+    def test_two_of_three_trains_do_not_stop_the_unit(self):
+        text, cons = _texts(self._merged(self._bank("AB")), "All of FV-10117A/B close")
+        self.assertIn("Both trains are hit", text)
+        self.assertNotIn("unit shuts down", text)
+        self.assertEqual(min(c["c"] for c in cons), 2)
+
+    def test_different_consequences_stay_apart(self):
+        node = self._bank()
+        node["valves"][1]["fail"] = "open"
+        air = [r["cause"] for r in self._merged(node, high_flow) if "air failure" in r["cause"]]
+        self.assertEqual(air, ["Instrument air failure opens fail-open control valve FV-10117B."])
+        rows = self._merged(_node())
+        self.assertTrue([r for r in rows if r["cause"].startswith("Inadvertent closure of XV-10101.")])
+        self.assertTrue([r for r in rows if r["cause"].startswith("Inadvertent closure of XV-40104 on")])
+
+    def test_letters_on_a_shared_cooler_are_not_trains(self):
+        rows = self._merged(self._bank("AB", equipment="E-401", stem="XV-40108"))
+        text, _ = _texts(rows, "Any one of XV-40108A/B fails closed.")
+        self.assertIn("R-201A–C", text)
+        self.assertFalse([r for r in rows if r["cause"].startswith("All of")])
 
 
 class Recommendations(unittest.TestCase):

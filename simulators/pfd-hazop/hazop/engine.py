@@ -10,6 +10,7 @@ from .matrix import action_for_risk, lookup_risk, risk_band_label
 from .reference import named_fluid
 from .reference import scenarios as reference_scenarios
 from .reference import train_tags as _train_tags
+from .repeats import merge_repeats
 from .spec import lookup_spec
 from .tags import (
     area_codes,
@@ -1913,7 +1914,7 @@ def draft_worksheet(
                 item = {**cause, "consequences": list(cause.get("consequences") or [])}
                 by_cause[key] = item
                 grouped.append(item)
-            for cause in grouped:
+            for cause in merge_repeats(node, grouped):
                 consequences = [c for c in (cause.get("consequences") or []) if str(c.get("text") or "").strip()]
                 if not consequences:
                     continue
