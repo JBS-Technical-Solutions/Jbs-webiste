@@ -15,7 +15,7 @@ from .excel_out import write_workbook
 from .inventory import load_json, pfd_from_graph, pfd_from_pdf, pid_from_graph, pid_from_pdf
 from .matrix import load_risk_matrix
 from .color_nodes import color_designs, paths_from_color_nodes, read_color_nodes, write_node_images
-from .drawing_marks import add_drawing_marks
+from .drawing_marks import add_drawing_marks, check_normally_closed
 from .paths import _base, _pid_design_headers, header_designs, match_pid, merge_designs, trace_pfd_nodes
 from .pdf_text import extract_pdf_items
 from .spec import load_piping_spec
@@ -265,6 +265,15 @@ def run_job(
             sections = [] if scan is not None else [pid, *(p["pid"] for p in pfd["paths"].get("nodes") or [] if isinstance(p.get("pid"), dict))]
             for section in sections:
                 tag_review += drop_unread_tags(section, drafted_tags, on_drawing)
+        sheets = marked_pages if scan is not None else dict(enumerate(pid_text, start=1))
+        for found in color.get("nodes") or []:
+            notes = check_normally_closed(found.get("valves") or [], sheets)
+            if notes:
+                found["review"] = [*(found.get("review") or []), *notes]
+        for path in pfd["paths"].get("nodes") or []:
+            if isinstance(path.get("pid"), dict):
+                for group in ("valves", "symbols"):
+                    tag_review += check_normally_closed(path["pid"].get(group) or [], sheets)
         if (work / "pfd").exists():
             pfd = _finish_pfd_graph(pfd_path, work, note, pfd)
 

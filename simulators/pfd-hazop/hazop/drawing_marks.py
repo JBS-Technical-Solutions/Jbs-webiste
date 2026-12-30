@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
+from .tags import VALVE_PREFIXES, find_complete_tags, norm_tag, tag_prefix
+
 FAIL_WORDS = {"FC": "closed", "FO": "open"}
 ALARM_WORDS = {"HH", "H", "L", "LL"}
+CLOSED_WORDS = {"NC", "NNF", "CSC", "LC", "NORMALLYCLOSED", "NORMALCLOSED", "LOCKCLOSED", "LOCKEDCLOSED", "CARSEALCLOSED", "CARSEALEDCLOSED"}
+# Valves on these branches are shut in normal operation by their purpose.
+BRANCH_ROLES = {"bypass", "drain", "vent", "psv"}
+BRANCH_PREFIXES = {"BDV", "PSV", "PRV"}
+# A control or check valve on the flow path is never shut in normal operation. A closed mark beside it belongs to a neighbour.
+ALWAYS_OPEN = {"FV", "PV", "TV", "LV", "FCV", "PCV", "TCV", "LCV", "CK", "NRV"}
 
 
 def _center(item: dict[str, Any]) -> tuple[float, float]:
@@ -59,3 +68,75 @@ def add_drawing_marks(valves: list[dict[str, Any]], instruments: list[dict[str, 
             dx, dy = x - float(near["x"]), y - float(near["y"])
             if 4 <= dx <= 28 and abs(dy) <= 18:
                 near["alarms"] = sorted({*(near.get("alarms") or []), word})
+
+
+def _closed_marks(items: list[dict[str, Any]]) -> list[tuple[float, float]]:
+    found = []
+    for item in items:
+        text = re.sub(r"[^A-Z0-9]", "", str(item.get("t") or "").upper())
+        if text in CLOSED_WORDS:
+            found.append(_center(item))
+    return found
+
+
+def _spot(valve: dict[str, Any], items: list[dict[str, Any]]) -> tuple[float, float] | None:
+    """Where a valve sits on its sheet. A valve added without coordinates is looked up by its tag."""
+    try:
+        return float(valve["x"]), float(valve["y"])
+    except (KeyError, TypeError, ValueError):
+        tag = norm_tag(valve.get("tag"))
+        return next((_center(i) for i in items if tag in {norm_tag(t) for t in find_complete_tags(str(i.get("t") or ""))}), None)
+
+
+def _shut_on_drawing(valve: dict[str, Any], pages: dict[int, list[dict[str, Any]]]) -> bool:
+    """True when a closed mark is printed beside this valve and no other valve is closer to it."""
+    try:
+        items = pages.get(int(valve.get("page"))) or []
+    except (TypeError, ValueError):
+        return False
+    marks = _closed_marks(items)
+    here = _spot(valve, items) if marks else None
+    if here is None:
+        return False
+    tag = norm_tag(valve.get("tag"))
+    others = []
+    for item in items:
+        text = str(item.get("t") or "")
+        tags = {norm_tag(t) for t in find_complete_tags(text)}
+        prefix = re.sub(r"[^A-Z]", "", text.upper())
+        if any(t != tag and tag_prefix(t) in VALVE_PREFIXES - ALWAYS_OPEN for t in tags) or (
+            not tags and len(text.strip()) <= 4 and prefix in VALVE_PREFIXES - ALWAYS_OPEN - {tag_prefix(tag)}
+        ):
+            others.append(_center(item))
+    for mark in marks:
+        gap = math.dist(here, mark)
+        if gap <= 50 and all(math.dist(other, mark) >= gap for other in others):
+            return True
+    return False
+
+
+def check_normally_closed(valves: list[dict[str, Any]], pages: dict[int, list[dict[str, Any]]]) -> list[str]:
+    """Drop normally_closed from valves on the flow path when the drawing does not show it.
+
+    Such a valve gets no closure cause, so a fail-closed mark taken for normally closed would hide real causes.
+    Returns a review sentence for the valves where a real mark may have been missed.
+    """
+    unsure = []
+    for valve in valves:
+        if not isinstance(valve, dict) or not valve.get("normally_closed"):
+            continue
+        role, prefix = str(valve.get("role") or "").lower(), tag_prefix(valve.get("tag"))
+        if role in BRANCH_ROLES or prefix in BRANCH_PREFIXES:
+            continue
+        if str(valve["normally_closed"]).strip().lower() in {"false", "no", "0"}:
+            valve["normally_closed"] = False
+            continue
+        always_open = prefix in ALWAYS_OPEN or role in {"control", "check"}
+        if not always_open and _shut_on_drawing(valve, pages):
+            continue
+        valve["normally_closed"] = False
+        if not always_open and not valve.get("fail"):
+            unsure.append(str(valve.get("tag") or ""))
+    if not unsure:
+        return []
+    return [f"{', '.join(dict.fromkeys(unsure))} was read as normally closed, but no NC, NNF, CSC or LC mark was found beside it on the P&ID. It is treated as normally open. Check the drawing."]

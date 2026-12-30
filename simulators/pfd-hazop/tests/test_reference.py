@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from hazop import reference_rules as ref  # noqa: E402
 from hazop.detail import has_quantity, purpose_lost  # noqa: E402
-from hazop.drawing_marks import add_drawing_marks  # noqa: E402
+from hazop.drawing_marks import add_drawing_marks, check_normally_closed  # noqa: E402
 from hazop.engine import _clean_label, _end_place, _feed_label, _fluid_name, _refer_repeats, _start_place, _supply_text  # noqa: E402
 from hazop.flow_rules import high_flow, no_low_flow, review_notes  # noqa: E402
 from hazop.paths import header_designs  # noqa: E402
@@ -379,6 +379,20 @@ class Drawing(unittest.TestCase):
         valves = [{"tag": t, "page": 1, "x": x, "y": 100.0, "fail": "closed"} for t, x in (("XV-1", 100.0), ("XV-2", 140.0), ("CK-3", 98.0))]
         add_drawing_marks(valves, [], {1: [mark]})
         self.assertEqual([v["fail"] for v in valves], ["closed", "", ""])
+
+    def test_fail_closed_is_not_normally_closed(self):
+        mark = lambda t, x, y: {"t": t, "x0": x - 4, "x1": x + 4, "y0": y - 3, "y1": y + 3}  # noqa: E731
+        valve = lambda tag, x, role="isolation", **more: {"tag": tag, "page": 1, "x": x, "y": 100.0, "role": role, "normally_closed": True, **more}  # noqa: E731
+        pages = {1: [mark("FC", 100, 125), mark("N.C.", 310, 110), mark("CSC", 480, 80), mark("HV-10439", 478, 90), mark("CSC", 690, 110), mark("HV-10440", 688, 115)]}
+        valves = [
+            valve("XV-10101", 100, fail="closed"), valve("FV-10117", 200, "control", fail="closed"), valve("HV-10120", 300),
+            valve("PV-10403", 500, "control"), valve("HV-10130", 600, "drain"), valve("XV-10404", 720, fail="closed"), valve("HV-10140", 900),
+        ]
+        notes = check_normally_closed(valves, pages)
+        self.assertEqual([v["tag"] for v in valves if v["normally_closed"]], ["HV-10120", "HV-10130"])
+        self.assertEqual(valves[0]["fail"], "closed")
+        self.assertEqual(len(notes), 1)
+        self.assertIn("HV-10140", notes[0])
 
     def test_design_header(self):
         text = lambda t, x, y: {"t": t, "x0": x - 60, "x1": x + 60, "y0": y, "y1": y + 6}  # noqa: E731
