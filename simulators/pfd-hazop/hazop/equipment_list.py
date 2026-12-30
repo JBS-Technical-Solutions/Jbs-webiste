@@ -79,7 +79,6 @@ def load_equipment_list(path: Path) -> dict[str, Any]:
                     "name": _clean(cells[9]),
                     "type": _clean(cells[10]),
                     "area": _clean(cells[11]) if len(cells) > 11 else "",
-                    "duty": _num(cells[13]) if len(cells) > 13 else None,
                     "operating_pressure": cells[15] if len(cells) > 15 else None,
                     "operating_temperature": cells[16] if len(cells) > 16 else None,
                     "design_pressure": cells[17] if len(cells) > 17 else None,

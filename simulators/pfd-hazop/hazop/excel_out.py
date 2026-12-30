@@ -43,14 +43,16 @@ def _contents_text(node: dict[str, Any]) -> str:
 
 
 def _contents_sheet(wb: Workbook, nodes: list[dict[str, Any]], fill: PatternFill, font: Font) -> None:
-    """One row per item in each coloured node, then its sheet connections and points to check."""
-    if not any(n.get("color") for n in nodes):
+    """One row per item in each coloured node, then its sheet connections and points to check. Other nodes list only their points to check."""
+    if not any(n.get("color") or n.get("review") for n in nodes):
         return
     ws = wb.create_sheet("Node Contents")
     ws.append(["Node", "Colour", "Type", "Tag", "P&ID page", "Drawing", "Status"])
     for node in nodes:
         mark = node.get("color_node") or {}
         if not node.get("color"):
+            for text in node.get("review") or []:
+                ws.append([node.get("node_id"), None, "Check", None, None, None, text])
             continue
         head = [node.get("node_id"), node.get("color")]
         drawing = {s.get("page"): s.get("drawing") for s in mark.get("sheets") or []}
@@ -63,7 +65,7 @@ def _contents_sheet(wb: Workbook, nodes: list[dict[str, Any]], fill: PatternFill
         for j in mark.get("connections") or []:
             via = f"through drawing {j['through']}, not marked" if j.get("through") else f"connector {j.get('number') or 'number not read'}"
             ws.append([*head, "Sheet connection", f"page {j.get('from_page')} to page {j.get('to_page')}", None, None, f"{j.get('service') or ''} {via}".strip()])
-        for text in mark.get("review") or []:
+        for text in [*(mark.get("review") or []), *(node.get("review") or [])]:
             ws.append([*head, "Check", None, None, None, text])
     for cell in ws[1]:
         cell.fill = fill

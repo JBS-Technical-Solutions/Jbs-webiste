@@ -350,7 +350,7 @@ def run_job(
         "interpreter": mode,
         "node_source": node_source,
         "node_colors": [str(p.get("color")) for p in (paths.get("nodes") or []) if p.get("color")],
-        "node_review": list(dict.fromkeys([*(str(r) for p in (paths.get("nodes") or []) for r in (p.get("color_node") or {}).get("review") or []), *tag_review])),
+        "node_review": list(dict.fromkeys([*(str(r) for p in (paths.get("nodes") or []) for r in (p.get("color_node") or {}).get("review") or []), *tag_review, *(f"{n['node_id']}: {r}" for n in drafted["nodes"] for r in n.get("review") or [])])),
         "outside_nodes": paths.get("outside") or [],
         "color_unread": bool(color.get("nodes")) and node_source != "color",
         "knowledge_graph": "kg/hazop_kg.json",

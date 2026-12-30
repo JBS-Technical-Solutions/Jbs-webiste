@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .flow_rules import order_causes, order_valves
+from .flow_rules import order_causes, order_valves, review_notes
 from .matrix import action_for_risk, lookup_risk, risk_band_label
 from .reference import named_fluid
 from .reference import scenarios as reference_scenarios
@@ -371,37 +371,12 @@ def _consequence_symbols(cons: dict[str, Any]) -> set[str]:
     elif cc in {"safety", "health", "s"}:
         found.add("S")
 
-    if any(word in text for word in ("flare", "to atmosphere", "environment", "emission", "spill", "vent header", "external leak", "external leakage")):
-        found.add("€")
-    if any(word in text for word in ("fatalit", "fire", "ignition", "exposure", "personnel", "toxic", "injury", "loss of containment", "operator")):
-        found.add("S")
-    if any(
-        word in text
-        for word in (
-            "asset damage",
-            "mechanical damage",
-            "erosion",
-            "cavitation",
-            "foul",
-            "off-spec",
-            "production",
-            "duty is not",
-            "starve",
-            "damaged",
-            "damage the",
-            "seal damage",
-            "embrittle",
-            "freeze",
-            "hydrate",
-            "surge",
-            "overheat",
-        )
-    ):
-        found.add("A")
-    if ("leak" in text or "release" in text) and "€" not in found:
-        found.add("S")
-        if "external" in text or text.startswith("release") or " release " in f" {text} ":
+    if "S" in found:
+        # Only a release to the surroundings also touches the environment.
+        if any(word in text.replace("release of trapped pressure", "") for word in ("loss of containment", "release of", "spill", "emission")):
             found.add("€")
+        if any(word in text for word in ("rupture", "equipment damage", "damage to", "collapse", "overheating")):
+            found.add("A")
     if not found:
         found.add("S")
     return found
@@ -426,18 +401,6 @@ def _fluid_flags(eq: dict[str, Any], pid: dict[str, Any]) -> dict[str, bool]:
     ).lower()
     flammable = any(w in blob for w in ("fuel", "gas", "fg", "hydrocarbon", "lpg", "methanol", "oil"))
     return {"flammable": flammable, "hazardous": flammable or "acid" in blob or "toxic" in blob}
-
-
-def _fmt_p(value: object) -> str:
-    if isinstance(value, (int, float)):
-        return f"{value:.0f} psig" if float(value) >= 20 else f"{value:g} psig"
-    return "NOT AVAILABLE – verify"
-
-
-def _fmt_t(value: object) -> str:
-    if isinstance(value, (int, float)):
-        return f"{value:.0f} °F"
-    return "NOT AVAILABLE – verify"
 
 
 UTILITY_WORDS = ("CWS", "CWR", "COOLING WATER", "STEAM", "UTILITY", "AIR", "NITROGEN", "N2")
@@ -528,7 +491,6 @@ def _flow_visits(path: dict[str, Any], base: str, streams: dict[str, Any]) -> li
         out.append(
             {
                 **visit,
-                "flow_source": highest("mass_flow_kg_hr") if visit["flow_unit"] == "kg/h" else highest("mass_flow_lb_hr"),
                 "p_source": highest("pressure_barg"),
                 "t_source": highest("temperature_C"),
                 "next_base": near(after),
@@ -542,9 +504,6 @@ def _flow_visits(path: dict[str, Any], base: str, streams: dict[str, Any]) -> li
 
 def _stream_visit(inlet_id: str, outlet_id: str, streams: dict[str, Any]) -> dict[str, Any]:
     inlet, outlet = streams.get(inlet_id) or {}, streams.get(outlet_id) or {}
-    metric = bool(inlet.get("mass_flow_kg_hr"))
-    h_in, h_out = inlet.get("enthalpy_kW"), outlet.get("enthalpy_kW")
-    known = isinstance(h_in, (int, float)) and isinstance(h_out, (int, float))
     return {
         "streams": [inlet_id, outlet_id],
         "fluid": _stream_fluid(inlet) or _stream_fluid(outlet),
@@ -554,9 +513,6 @@ def _stream_visit(inlet_id: str, outlet_id: str, streams: dict[str, Any]) -> dic
         "t_out": outlet.get("temperature_C"),
         "p_in": inlet.get("pressure_barg"),
         "p_out": outlet.get("pressure_barg"),
-        "flow": inlet.get("mass_flow_kg_hr") if metric else inlet.get("mass_flow_lb_hr"),
-        "flow_unit": "kg/h" if metric else "lb/h",
-        "heat": h_out - h_in if known else None,
         "mix_in": inlet.get("mole_fractions") or {},
         "mix_out": outlet.get("mole_fractions") or {},
     }
@@ -624,7 +580,6 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
                 "process_role": meta.get("process_role") or "",
                 "working_principle": meta.get("working_principle") or "",
                 "area": meta.get("area") or "",
-                "duty": meta.get("duty"),
                 "operating_pressure": op_p,
                 "operating_temperature": op_t,
                 "design_pressure": de_p,
@@ -732,7 +687,6 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
                 "color_node": path.get("color_node") or {},
                 "matched_pid": bool(pid_info.get("equipment_pages") and any((pid_info.get("equipment_pages") or {}).values())),
                 "system": system,
-                "stream_data": pfd.get("streams") or {},
                 "utility": _is_utility(feed, path),
                 "flammable": _is_flammable(feed, path, elist),
             }
@@ -1525,14 +1479,16 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
     op_t = node.get("operating_temperature_F")
     des_t = node.get("design_temp_f")
     fluid = "flammable fluid" if flags.get("flammable") else "process fluid"
+    harm = "fire and personnel injury" if flags.get("flammable") else "personnel injury"
+    loc = f"Loss of containment of {fluid}, with potential for {harm}."
     over_p = isinstance(op_p, (int, float)) and isinstance(des_p, (int, float)) and op_p >= des_p
     over_t = isinstance(op_t, (int, float)) and isinstance(des_t, (int, float)) and op_t >= des_t
     rows: list[dict[str, Any]] = []
 
     if deviation == "No / Low Flow":
         starve = [
-            _cons(f"{downstream} is starved of feed and can trip, go off-spec, or lose production.", 4),
-            _cons(f"{name} loses design flow, so heating, cooling, reaction, or filtration duty is not achieved.", 4),
+            _cons(f"Loss of feed to {downstream}, leading to upset of downstream operation, with potential for {harm}.", 4),
+            _cons(f"Loss of design flow through {name}, leading to loss of its process duty and upset of dependent equipment, with potential for personnel injury.", 4),
         ]
         for v in process_valves[:4]:
             tag = str(v.get("tag"))
@@ -1540,10 +1496,9 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                 _cause(
                     f"Inadvertent closure of valve {tag} on the {name} path.",
                     [
-                        _cons(f"Flow through {name} stops or falls. {downstream} is starved.", 4),
+                        _cons(f"Loss of flow through {name}, leading to upset of {downstream}, with potential for personnel injury.", 4),
                         _cons(
-                            f"If {tag} blocks the outlet, {name} can see upstream pressure "
-                            f"(operating {_fmt_p(op_p)}; design {_fmt_p(des_p)}).",
+                            f"Pressure build-up in {name} with no outlet, leading to potential overpressure. {loc}",
                             3 if flags.get("flammable") else 4,
                         ),
                     ],
@@ -1555,7 +1510,7 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                 f"Loss of feed from {upstream} to {name} after an upstream trip or interruption.",
                 starve
                 + (
-                    [_cons(f"Low flow through {name} can cause surge, overheating, or mechanical damage.", 3)]
+                    [_cons(f"Low flow through {name}, leading to surge or overheating and potential seal failure. {loc}", 3)]
                     if kind in {"compressor", "pump"}
                     else []
                 ),
@@ -1566,8 +1521,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                 _cause(
                     f"Blockage or high differential pressure across {name}.",
                     [
-                        _cons(f"{name} plugs and flow to {downstream} falls.", 4),
-                        _cons(f"High dP across {name} can damage the element or force a bypass of unfiltered {fluid}.", 3),
+                        _cons(f"Plugging of {name}, leading to reduced flow and upset of {downstream}, with potential for personnel injury.", 4),
+                        _cons(f"High differential pressure across {name}, leading to element failure and carryover of unfiltered {fluid}, with potential for {harm}.", 3),
                     ],
                 )
             )
@@ -1579,8 +1534,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                 _cause(
                     f"Control valve {tag} fails closed on the {name} path.",
                     [
-                        _cons(f"Controlled flow to / from {name} is lost. {downstream} is starved.", 4),
-                        _cons(f"A closed control valve can block in {name} and raise pressure toward the upstream source.", 3),
+                        _cons(f"Loss of controlled flow at {name}, leading to upset of {downstream}, with potential for personnel injury.", 4),
+                        _cons(f"Pressure build-up in {name} toward the upstream source pressure, leading to potential overpressure. {loc}", 3),
                     ],
                     tag,
                 )
@@ -1590,8 +1545,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                 _cause(
                     f"Inlet or outlet of {name} is blocked by a closed isolation valve, blind, or plugged line.",
                     [
-                        _cons(f"Flow through {name} stops. {downstream} is starved.", 4),
-                        _cons(f"A blocked-in {name} can see upstream pressure from {upstream}.", 3),
+                        _cons(f"Loss of flow through {name}, leading to upset of {downstream}, with potential for personnel injury.", 4),
+                        _cons(f"Exposure of blocked-in {name} to the pressure of {upstream}, leading to potential overpressure. {loc}", 3),
                     ],
                 )
             )
@@ -1600,8 +1555,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                 _cause(
                     f"{name} trips or loses driver power.",
                     [
-                        _cons(f"Flow from {name} to {downstream} stops.", 4),
-                        _cons(f"A trip of {name} can reverse flow or depress the downstream header.", 3),
+                        _cons(f"Loss of flow from {name}, leading to upset of {downstream}, with potential for personnel injury.", 4),
+                        _cons(f"Sudden loss of {name}, leading to reverse flow or depressurisation of the downstream header, with potential for {harm}.", 3),
                     ],
                 )
             )
@@ -1609,8 +1564,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
 
     if deviation == "High Flow":
         high_cons = [
-            _cons(f"High flow through {name} reduces residence time, so heating, cooling, reaction, or separation is incomplete.", 4),
-            _cons(f"Excess {fluid} is sent to {downstream}, which can overload the next equipment.", 3 if flags.get("flammable") else 4),
+            _cons(f"Reduced residence time in {name}, leading to incomplete processing and upset of downstream equipment, with potential for personnel injury.", 4),
+            _cons(f"Excess {fluid} flow to {downstream}, leading to overloading of downstream equipment, with potential for {harm}.", 3 if flags.get("flammable") else 4),
         ]
         for v in (control_valves or process_valves)[:4]:
             tag = str(v.get("tag"))
@@ -1625,7 +1580,7 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
             _cause(
                 f"Upstream pressure from {upstream} is higher than intended, so flow through {name} increases.",
                 high_cons
-                + [_cons(f"High velocity through {name} can cause erosion or mechanical damage.", 4, "Asset")],
+                + [_cons(f"High velocity through {name}, leading to erosion, with potential for equipment damage.", 4, "Asset")],
             )
         )
         if not (control_valves or process_valves):
@@ -1640,8 +1595,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                 _cause(
                     f"{name} element fails or a bypass is left open.",
                     [
-                        _cons(f"Unfiltered {fluid} reaches {downstream} and can foul or damage that equipment.", 3),
-                        _cons(f"High flow through a damaged {name} can carry solids downstream.", 4),
+                        _cons(f"Carryover of unfiltered {fluid} to {downstream}, leading to fouling or damage of downstream equipment, with potential for {harm}.", 3),
+                        _cons(f"Carryover of solids through damaged {name}, leading to erosion of downstream piping, with potential for loss of containment and personnel injury.", 4),
                     ],
                 )
             )
@@ -1649,8 +1604,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
 
     if deviation == "Reverse Flow":
         rev_cons = [
-            _cons(f"Reverse flow contaminates {upstream} with {fluid} from {name} / {downstream}.", 3 if flags.get("flammable") else 4),
-            _cons(f"{fluid[0].upper() + fluid[1:]} travels the wrong way and can reach equipment or a header not designed for that service.", 3),
+            _cons(f"Reverse flow of {fluid} from {name} or {downstream}, leading to contamination of {upstream}, with potential for {harm}.", 3 if flags.get("flammable") else 4),
+            _cons(f"Backflow of {fluid} into equipment or a header not designed for that service, leading to potential overpressure. {loc}", 3),
         ]
         for v in checks[:3]:
             tag = str(v.get("tag"))
@@ -1659,7 +1614,7 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                     f"Check valve {tag} sticks open or fails to seat, allowing reverse flow through {name}.",
                     rev_cons
                     + (
-                        [_cons(f"Reverse flow can spin {name} backwards and damage the machine.", 3)]
+                        [_cons(f"Reverse rotation of {name}, leading to potential seal failure. {loc}", 3)]
                         if kind in {"compressor", "pump"}
                         else []
                     ),
@@ -1683,12 +1638,10 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
     if deviation == "More Pressure":
         p_cons = [
             _cons(
-                f"Pressure at {name} rises above operating {_fmt_p(op_p)} toward design {_fmt_p(des_p)}. "
-                f"If design is exceeded, loss of containment of {fluid} is possible."
-                + (" Operating pressure is already at/above design." if over_p else ""),
+                f"Pressure build-up at {name}, leading to {'pressure above the design pressure and' if over_p else 'potential overpressure and'} rupture. {loc}",
                 2 if flags.get("flammable") else 3,
             ),
-            _cons(f"High pressure at {name} can damage flanges, instruments, or {downstream}.", 3),
+            _cons(f"High pressure at {name}, leading to failure of flanges, instruments or {downstream}. {loc}", 3),
         ]
         for v in process_valves[:3]:
             tag = str(v.get("tag"))
@@ -1704,8 +1657,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
             _cause(
                 f"Thermal expansion of blocked-in liquid at {name}.",
                 [
-                    _cons(f"Trapped liquid at {name} expands and can exceed design pressure {_fmt_p(des_p)}.", 2 if flags.get("flammable") else 3),
-                    _cons(f"A blocked-in {name} can lift relief devices or leak at the weakest joint.", 3),
+                    _cons(f"Thermal expansion of trapped liquid at {name}, leading to overpressure and potential rupture. {loc}", 2 if flags.get("flammable") else 3),
+                    _cons(f"Overpressure of blocked-in {name}, leading to failure of the weakest joint. {loc}", 3),
                 ],
             )
         )
@@ -1714,8 +1667,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                 _cause(
                     f"External fire around {name}.",
                     [
-                        _cons(f"Fire heats {name} and raises pressure until relief or loss of containment of {fluid}.", 2),
-                        _cons(f"A fire case at {name} can escalate to nearby equipment.", 2),
+                        _cons(f"External heating of {name}, leading to pressure build-up and potential rupture. {loc}", 2),
+                        _cons(f"Escalation of the fire at {name} to nearby equipment, with potential for personnel injury.", 2),
                     ],
                 )
             )
@@ -1723,15 +1676,15 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
 
     if deviation == "Less Pressure":
         low_p = [
-            _cons(f"Low pressure at {name} can stall flow and starve {downstream}.", 4),
-            _cons(f"Low pressure at {name} can pull air into the system or collapse vapour handling.", 4),
+            _cons(f"Low pressure at {name}, leading to loss of flow and upset of {downstream}, with potential for personnel injury.", 4),
+            _cons(f"Low pressure at {name}, leading to air ingress or collapse of vapour handling, with potential for {harm}.", 4),
         ]
         rows.append(_cause(f"Loss of upstream feed from {upstream} reduces pressure at {name}.", low_p))
         rows.append(
             _cause(
                 f"Inadvertent opening of a vent, drain, or depressuring path on {name}.",
                 low_p
-                + [_cons(f"Release of {fluid} from {name} creates a local leak or exposure hazard.", 3 if flags.get("flammable") else 4)],
+                + [_cons(f"Release of {fluid} from {name}, with potential for {harm}.", 3 if flags.get("flammable") else 4)],
             )
         )
         if kind in {"exchanger", "heat_exchanger"}:
@@ -1739,8 +1692,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                 _cause(
                     f"Tube leak or rupture in {name} lets the high-pressure side depress into the low-pressure side.",
                     [
-                        _cons(f"The low-pressure side of {name} is overpressured by the leak.", 2 if flags.get("flammable") else 3),
-                        _cons(f"Process fluids mix across {name} and contaminate {downstream}.", 3),
+                        _cons(f"Ingress of high-pressure fluid into the low-pressure side of {name}, leading to potential overpressure. {loc}", 2 if flags.get("flammable") else 3),
+                        _cons(f"Cross-contamination in {name}, leading to contaminated fluid supplied to {downstream}, with potential for {harm}.", 3),
                     ],
                 )
             )
@@ -1758,12 +1711,10 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
     if deviation == "More Temperature":
         hot = [
             _cons(
-                f"High temperature at {name}: operating {_fmt_t(op_t)} vs design {_fmt_t(des_t)}. "
-                f"Hot {fluid} can damage equipment or lines."
-                + (" Operating temperature is already at/above design." if over_t else ""),
+                f"High temperature at {name}, leading to {'temperature above the design temperature and' if over_t else 'potential'} failure of equipment or piping. {loc}",
                 3,
             ),
-            _cons(f"High temperature from {name} is sent to {downstream} and can damage that equipment or make off-spec product.", 3),
+            _cons(f"Hot {fluid} from {name} supplied to {downstream}, leading to overheating of downstream equipment, with potential for burns and personnel injury.", 3),
         ]
         rows.append(_cause(f"Loss of cooling at {name}.", hot))
         rows.append(_cause(f"Excess heat input to {name}.", hot))
@@ -1779,8 +1730,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                 _cause(
                     f"Reaction runaway or loss of temperature control at {name}.",
                     [
-                        _cons(f"Temperature at {name} rises rapidly and can exceed design {_fmt_t(des_t)}.", 2),
-                        _cons(f"A runaway at {name} can overpressure the reactor and send hot {fluid} to {downstream}.", 2),
+                        _cons(f"Rapid temperature rise in {name}, leading to temperature above the design temperature and potential vessel rupture. {loc}", 2),
+                        _cons(f"Runaway reaction in {name}, leading to overpressure and carryover of hot {fluid} to {downstream}, with potential for {harm}.", 2),
                     ],
                 )
             )
@@ -1791,8 +1742,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
 
     if deviation == "Less Temperature":
         cold = [
-            _cons(f"Low temperature at {name} can cause hydrate, freeze, or high viscosity.", 4, "Asset"),
-            _cons(f"Cold fluid from {name} can embrittle piping or send off-spec product to {downstream}.", 4),
+            _cons(f"Low temperature at {name}, leading to freezing, hydrate formation or high viscosity, with potential for production loss.", 4, "Asset"),
+            _cons(f"Cold fluid from {name} supplied to {downstream}, leading to potential brittle fracture of piping. {loc}", 4),
         ]
         rows.append(_cause(f"Loss of heat input to {name}.", cold))
         rows.append(_cause(f"Excess cooling at {name}.", cold))
@@ -1801,15 +1752,15 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
         rows.append(
             _cause(
                 f"Low ambient temperature or loss of tracing around {name}.",
-                cold + [_cons(f"A frozen line at {name} can block flow and then create a blocked-in pressure case.", 3)],
+                cold + [_cons(f"Freezing of the line at {name}, leading to blockage and potential overpressure. {loc}", 3)],
             )
         )
         return rows
 
     if deviation.startswith("Composition"):
         mix = [
-            _cons(f"Unexpected composition at {name} can create {fluid} hazards or a reactive mixture.", 3 if flags.get("hazardous") else 4),
-            _cons(f"Off-spec material from {name} reaches {downstream} and spoils product or damages equipment.", 4),
+            _cons(f"Unexpected composition at {name}, leading to formation of a hazardous or reactive mixture, with potential for {harm}.", 3 if flags.get("hazardous") else 4),
+            _cons(f"Off-spec material from {name} supplied to {downstream}, leading to upset of downstream equipment, with potential for personnel injury.", 4),
         ]
         if "As Well As" in deviation:
             rows.append(_cause(f"Unexpected component enters {name} from {upstream}.", mix))
@@ -1819,8 +1770,8 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
                     _cause(
                         f"Tube leak in {name} mixes the two process sides.",
                         [
-                            _cons(f"Cross-contamination inside {name} sends the wrong fluid to {downstream}.", 3),
-                            _cons(f"The low-pressure side of {name} can be overpressured by the leaking fluid.", 2 if flags.get("flammable") else 3),
+                            _cons(f"Cross-contamination in {name}, leading to contaminated fluid supplied to {downstream}, with potential for {harm}.", 3),
+                            _cons(f"Ingress of high-pressure fluid into the low-pressure side of {name}, leading to potential overpressure. {loc}", 2 if flags.get("flammable") else 3),
                         ],
                     )
                 )
@@ -1835,15 +1786,15 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
             _cause(
                 f"Inlet flow to {name} is higher than outlet flow.",
                 [
-                    _cons(f"High level in {name} can carry liquid into a vapour outlet.", 3),
-                    _cons(f"High level in {name} can overfill the vessel and send liquid to {downstream}.", 3),
+                    _cons(f"High level in {name}, leading to liquid carryover into the vapour outlet, with potential for damage to downstream equipment and personnel injury.", 3),
+                    _cons(f"Overfilling of {name}, leading to liquid overflow to {downstream}. {loc}", 3),
                 ],
             ),
             _cause(
                 f"Outlet valve on {name} is closed or restricted.",
                 [
-                    _cons(f"{name} fills and can overpressure or overflow.", 3),
-                    _cons(f"Liquid carryover from {name} reaches {downstream}.", 3),
+                    _cons(f"Overfilling of {name}, leading to overpressure or overflow. {loc}", 3),
+                    _cons(f"Liquid carryover from {name} to {downstream}, leading to damage to downstream equipment, with potential for personnel injury.", 3),
                 ],
             ),
         ]
@@ -1853,15 +1804,15 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
             _cause(
                 f"Outlet flow from {name} is higher than inlet flow.",
                 [
-                    _cons(f"Low level in {name} can uncover heaters or lose pump suction.", 3),
-                    _cons(f"Gas can blow through {name} to {downstream}.", 3),
+                    _cons(f"Low level in {name}, leading to exposure of heaters or loss of pump suction, with potential for equipment damage and personnel injury.", 3),
+                    _cons(f"Gas blow-by from {name}, leading to overpressure of {downstream}. {loc}", 3),
                 ],
             ),
             _cause(
                 f"Loss of feed from {upstream} lowers the level in {name}.",
                 [
-                    _cons(f"Low level in {name} can cause pump cavitation or heater damage.", 3),
-                    _cons(f"{downstream} is starved after {name} runs dry.", 4),
+                    _cons(f"Low level in {name}, leading to pump cavitation or heater overheating, with potential for equipment damage and personnel injury.", 3),
+                    _cons(f"Emptying of {name}, leading to loss of feed and upset of {downstream}, with potential for personnel injury.", 4),
                 ],
             ),
         ]
@@ -1869,7 +1820,7 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
     return [
         _cause(
             f"{deviation} at {name}.",
-            [_cons(f"{deviation} at {name} can upset {downstream}.", 5)],
+            [_cons(f"{deviation} at {name}, leading to upset of {downstream}, with potential for personnel injury.", 5)],
         )
     ]
 
@@ -1897,6 +1848,7 @@ def draft_worksheet(
             pid,
         )
         order_valves(node)
+        node["review"] = review_notes(node)
         deviations = list(STANDARD_DEVIATIONS)
         kinds = {str(k or "").lower() for k in (node.get("kind"), *(e.get("kind") for e in node.get("equipment_items") or []))}
         if kinds & VESSEL_KINDS or "KO" in str(node.get("name") or "").upper():

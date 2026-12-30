@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -9,13 +10,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from hazop import reference_rules as ref  # noqa: E402
-from hazop.detail import purpose_lost  # noqa: E402
+from hazop.detail import has_quantity, purpose_lost  # noqa: E402
 from hazop.drawing_marks import add_drawing_marks  # noqa: E402
 from hazop.engine import _clean_label, _end_place, _feed_label, _fluid_name, _refer_repeats, _start_place, _supply_text  # noqa: E402
-from hazop.flow_rules import high_flow, no_low_flow  # noqa: E402
+from hazop.flow_rules import high_flow, no_low_flow, review_notes  # noqa: E402
 from hazop.paths import header_designs  # noqa: E402
 from hazop.repeats import merge_repeats  # noqa: E402
-from hazop.reference import Context, consequences, library, match_type, scenarios  # noqa: E402
+from hazop.reference import Context, causes, consequences, library, match_type, scenarios  # noqa: E402
 from hazop.tag_check import drop_unread_tags, tags_on_drawing  # noqa: E402
 
 DEVIATIONS = [
@@ -77,7 +78,11 @@ class Workbook(unittest.TestCase):
                     for cons in consequences(ctx, rule_dev, modes):
                         said = " ".join([cons["text"], *cons["recommend"]])
                         self.assertNotRegex(said, r"[{}]|None|side side|the the ", f"{name} / {rule_dev}")
+                        self.assertFalse(has_quantity(cons["text"]), cons["text"])
                         self.assertIn(cons["c"], range(1, 7))
+                        self.assertIn("potential", cons["text"])
+                        if cons["cc"] == "Asset":
+                            self.assertNotRegex(cons["text"], r"injury|toxic exposure|Loss of containment")
 
     def test_types(self):
         node = _node()
@@ -99,9 +104,9 @@ class FlowPath(unittest.TestCase):
     def test_inlet_and_outlet_valves_differ(self):
         inlet, _ = _texts(self.low, "Inadvertent closure of XV-10101")
         outlet, _ = _texts(self.low, "Inadvertent closure of XV-40104")
-        self.assertIn("removes the cooling from the tubes of R-201A–C", inlet)
-        self.assertIn("Upstream pressure stays on E-401 with no outlet", outlet)
-        self.assertNotIn("Upstream pressure stays", inlet)
+        self.assertIn("Loss of ammonia flow through R-201A–C with continued burner firing", inlet)
+        self.assertIn("Pressure build-up in E-401 with no outlet", outlet)
+        self.assertNotIn("Pressure build-up", inlet)
 
     def test_train_valve_names_its_own_train(self):
         text, _ = _texts(self.low, "FV-10117B fails closed")
@@ -110,21 +115,22 @@ class FlowPath(unittest.TestCase):
 
     def test_feed_product_exchanger_stops_on_both_sides(self):
         text, _ = _texts(self.low, "Inadvertent closure of XV-10101")
-        self.assertNotIn("no longer cooled", text)
+        self.assertNotIn("loss of cooling", text)
 
     def test_source_below_design_is_not_called_above_it(self):
         text, cons = _texts(self.low, "Inadvertent closure of XV-40104")
-        self.assertIn("If the shut-in pressure of the source exceeds the design pressure (24.5 barg)", text)
+        self.assertIn("if shut-in pressure exceeds design", text)
         self.assertEqual(cons[0]["c"], 4)
         self.node["equipment_items"][2].update(design_pressure="17 barg")
         text, cons = _texts(no_low_flow(self.node, {}), "Inadvertent closure of XV-40104")
-        self.assertIn("is at or above the design pressure (17 barg)", text)
+        self.assertIn("leading to pressure above the design pressure", text)
         self.assertEqual(cons[0]["c"], 3)
 
-    def test_estimated_design_is_labelled(self):
+    def test_estimated_design_decides_nothing(self):
         self.node["equipment_items"][2].update(design_pressure=17.699, design_estimated=True)
-        text, _ = _texts(no_low_flow(self.node, {}), "Inadvertent closure of XV-40104")
-        self.assertIn("not read on the P&ID, estimated 17.699 barg", text)
+        text, cons = _texts(no_low_flow(self.node, {}), "Inadvertent closure of XV-40104")
+        self.assertIn("leading to potential overpressure", text)
+        self.assertEqual(cons[0]["c"], 3)
 
     def test_air_failure_follows_the_fail_position(self):
         causes = [r["cause"] for r in self.high]
@@ -134,13 +140,36 @@ class FlowPath(unittest.TestCase):
     def test_internal_leak_reaches_the_low_pressure_system(self):
         rows = scenarios(self.node, self.node["equipment_items"][2], ref.MORE_P)
         text, _ = _texts(rows, "Plate or gasket failure")
-        self.assertIn("Reformate at 16.1 barg enters the cooling water side", text)
+        self.assertIn("Ingress of high-pressure reformate into the cooling water side of E-401, leading to potential overpressure of the cooling water system.", text)
 
     def test_air_side_of_a_fired_reactor(self):
         reactor = {**self.node["equipment_items"][1], "visits": [_visit("air", 200, 700, 1.2)], "other_visits": [_visit("ammonia", 546, 596, 17.5)]}
         text = " ".join(c["text"] for c in consequences(Context(self.node, reactor), ref.NO, "starve"))
-        self.assertIn("combustion air", text)
-        self.assertNotIn("Unconverted air", " ".join(c["text"] for c in consequences(Context(self.node, reactor), ref.HIGH, "open")))
+        self.assertIn("Fuel-rich conditions in the combustion jacket", text)
+        self.assertNotIn("air slip", " ".join(c["text"] for c in consequences(Context(self.node, reactor), ref.HIGH, "open")))
+
+    def _burner_causes(self, node, reactor):
+        ctx = Context(node, reactor)
+        keys = [ref.NO, ref.HIGH, ref.REV, ref.MORE_P, ref.LESS_P, ref.MORE_T, ref.LESS_T, "As Well As", "Other Than"]
+        return {mode for key in keys for mode, _ in causes(ctx, key)} & {"airloss", "fuelloss", "fuelhigh", "fuellow", "firebox", "fuelliquid"}
+
+    def test_burner_causes_stay_out_of_a_process_node(self):
+        reactor = {**self.node["equipment_items"][1], "other_visits": [_visit("air", 200, 700, 1.2, out="exhaust")]}
+        self.node["pid_connectors"] = [{"text": "COMBUSTION AIR FROM C-501"}]
+        self.node["color_node"] = {"connectors": [{"service": "NH3 VAPOR", "place": "NH3 HEADER"}]}
+        self.assertEqual(self._burner_causes(self.node, reactor), set())
+        self.assertFalse([r for r in self.low if "air" in r["cause"].lower() or "fuel" in r["cause"].lower()])
+        self.assertIn("heatloss", [mode for mode, _ in causes(Context(self.node, reactor), ref.LESS_T)])
+
+    def test_burner_causes_in_a_node_with_air_or_fuel(self):
+        reactor = self.node["equipment_items"][1]
+        air = {**reactor, "visits": [_visit("air", 200, 700, 1.2, out="exhaust")], "other_visits": reactor["visits"]}
+        self.assertIn("fuelloss", self._burner_causes(self.node, air))
+        fuel = {**reactor, "purpose": reactor["purpose"] + " Heat comes from fuel on stream 225.", "visits": [_visit("reformate", 55, 700, 1.0, out="exhaust", streams=["225", "215"])]}
+        self.assertEqual(Context(self.node, fuel).fire_side, "fuel")
+        self.assertIn("airloss", self._burner_causes(self.node, fuel))
+        self.node["color_node"] = {"connectors": [{"service": "FUEL GAS", "place": "FUEL MANIFOLD"}]}
+        self.assertIn("airloss", self._burner_causes(self.node, reactor))
 
     def test_unknown_fluid_is_not_treated_as_harmless(self):
         eq = {"tag": "V-1", "base": "V-1", "name": "Knock-out Drum", "kind": "vessel"}
@@ -169,15 +198,15 @@ class SameValves(unittest.TestCase):
         causes = [r["cause"] for r in rows]
         one = next(i for i, c in enumerate(causes) if c.startswith("Any one of FV-10117A/B/C fails"))
         text, cons = _texts(rows, "All of FV-10117A/B/C close at the same time, for example on loss of instrument air")
-        self.assertIn("All 3 trains are hit", text)
-        self.assertIn("All parallel trains stop together", text)
-        self.assertIn("Pressure ahead of FV-10117A/B/C rises", text)
+        self.assertIn("Simultaneous occurrence in all trains", text)
+        self.assertIn("Simultaneous loss of all parallel trains", text)
+        self.assertIn("pressure build-up upstream of FV-10117A/B/C", text)
         self.assertEqual((min(c["c"] for c in rows[one]["consequences"]), min(c["c"] for c in cons)), (2, 1))
 
     def test_two_of_three_trains_do_not_stop_the_unit(self):
         text, cons = _texts(self._merged(self._bank("AB")), "All of FV-10117A/B close")
-        self.assertIn("Both trains are hit", text)
-        self.assertNotIn("unit shuts down", text)
+        self.assertIn("Simultaneous occurrence in both trains", text)
+        self.assertNotIn("shutdown of the unit", text)
         self.assertEqual(min(c["c"] for c in cons), 2)
 
     def test_different_consequences_stay_apart(self):
@@ -206,17 +235,14 @@ class RepeatedConsequences(unittest.TestCase):
 
 
 def _study():
-    """The node with the flow, duty and purposes that the equipment list gives."""
+    """The node with the compositions and purposes that the PFD and equipment list give."""
     node = _node()
     exchanger, reactor, cooler = node["equipment_items"]
-    exchanger["duty"], cooler["duty"] = 8.95, 23.18
-    flow = {"flow": 25.0, "flow_unit": "kg/h", "flow_source": 75.0}
     nh3, h2 = {"AMMONIA": 0.995, "WATER": 0.005}, {"HYDROGEN": 0.721, "NITROGEN": 0.24, "AMMONIA": 0.036}
-    exchanger["visits"][0].update(flow, mix_in=nh3, mix_out=nh3)
-    reactor["visits"][0].update(flow, heat=21.57, mix_in=nh3, mix_out=h2)
+    exchanger["visits"][0].update(mix_in=nh3, mix_out=nh3)
+    reactor["visits"][0].update(mix_in=nh3, mix_out=h2)
     reactor["purpose"] += " Jacket heat is generated by combusting fuel on stream 225 with air on stream 221; hot exhaust leaves on stream 215."
-    cooler["visits"][0].update(flow=74.9, flow_unit="kg/h", flow_source=75.0, mix_in=h2, mix_out=h2)
-    node["stream_data"] = {"225": {"mass_flow_kg_hr": 7.5, "pressure_barg": 1.01}, "221": {"mass_flow_kg_hr": 115.8}, "215": {"temperature_C": 700.0, "pressure_barg": 0.6}}
+    cooler["visits"][0].update(mix_in=h2, mix_out=h2)
     node["system"] = {
         "title": "Reformer System (PFD_201)", "overall": "The Reformer System reacts the feed to produce reformate. Feed is preheated.",
         "areas": {"Area 200": "Area 200 converts ammonia into reformate as the main product. On PFD_201, more."},
@@ -226,43 +252,47 @@ def _study():
 
 
 class Specific(unittest.TestCase):
-    """Consequences carry the job and normal conditions of the equipment, and only values that were read."""
+    """Consequences say what the upset does to this equipment and the next one, without numbers."""
 
     def _said(self, node, item, deviation, mode, **more):
         return " ".join(c["text"] for c in consequences(Context(node, node["equipment_items"][item], **more), deviation, mode))
 
-    def test_reactor_and_cooler_say_what_they_normally_do(self):
+    def test_reactor_and_exchanger_effects(self):
         node = _study()
-        reactor = self._said(node, 1, ref.NO, "starve")
-        self.assertIn("Normally 25 kg/h of ammonia in each unit is cracked between 546 °C and 596 °C and takes up 21.6 kW from the combustion jacket", reactor)
-        self.assertIn("only 54 °C below the design temperature (650 °C)", reactor)
-        self.assertIn("burns 7.5 kg/h of fuel with 115.8 kg/h of air", self._said(node, 1, ref.NO, "airloss"))
-        cooler = self._said(node, 2, ref.MORE_T, "cooling")
-        self.assertIn("Normally it enters at 220 °C and leaves at 55 °C (23.2 kW). When the cooling is lost it can leave at up to 220 °C.", cooler)
+        self.assertIn("Loss of ammonia flow through R-201A–C with continued burner firing, leading to tube overheating and potential tube rupture. Release of ammonia into the combustion jacket, with potential for fire and personnel injury.", self._said(node, 1, ref.NO, "starve"))
+        self.assertIn("Loss of cracking in R-201A–C, leading to loss of hydrogen-rich reformate feed to E-101A–C", self._said(node, 1, ref.NO, "starve"))
+        self.assertIn("with potential for reduced cracking in R-201A–C and high ammonia slip.", self._said(node, 0, ref.HIGH, "open"))
+        self.assertIn("overloading of E-401", self._said(node, 0, ref.MORE_T, "cooling"))
+        self.assertIn("Reduced ammonia conversion in R-201A–C, leading to high ammonia slip in the reformate. Off-spec reformate supplied to the vent header, with potential production loss.", self._said(node, 1, ref.LESS_T, "heatloss"))
+        self.assertIn("Loss of containment of hydrogen-rich gas, with potential for fire and personnel injury.", self._said(node, 2, ref.MORE_P, "blocked"))
 
-    def test_temperature_of_another_equipment_is_not_given_as_its_own(self):
+    def test_no_numbers_in_any_consequence(self):
         node = _study()
         node["equipment_items"][2]["visits"][0]["t_source"] = 596
-        said = self._said(node, 2, ref.MORE_T, "cooling")
-        self.assertIn("E-401 normally sees up to 220 °C, and the hottest stream upstream of it is at 596 °C.", said)
+        rows = no_low_flow(node, {}) + high_flow(node, {})
+        rows += [r for item in node["equipment_items"] for d in DEVIATIONS for r in scenarios(node, item, d) or []]
+        for row in rows:
+            for cons in row["consequences"]:
+                self.assertTrue(cons["text"].endswith("."), cons["text"])
+                self.assertNotRegex(re.sub(r"[A-Z]+-\d+[A-Z/–-]*|H2S|CO2|NH3", "", cons["text"]), r"\d|[{}]")
 
-    def test_nothing_is_written_for_values_that_were_not_read(self):
+    def test_nothing_is_added_that_the_documents_do_not_show(self):
         node = _node()
         for item in range(3):
-            for deviation, modes in ((ref.NO, "starve airloss fuelloss"), (ref.HIGH, "open fuelhigh"), (ref.MORE_T, "cooling heat")):
-                self.assertNotRegex(self._said(node, item, deviation, modes), r"kg/h|kW|hydrogen|None|[{}]")
+            for deviation, modes in ((ref.NO, "starve"), (ref.HIGH, "open"), (ref.MORE_P, "blocked internal"), (ref.MORE_T, "cooling heat")):
+                self.assertNotRegex(self._said(node, item, deviation, modes), r"hydrogen|None|[{}]")
 
     def test_loss_of_feed_names_the_area_and_facility_purpose(self):
         text, _ = _texts(no_low_flow(_study(), {}), "Loss of")
-        self.assertIn("No reformate reaches the vent header and the Reformer System shuts down.", text)
-        self.assertIn("The job of this area stops: it converts ammonia into reformate as the main product.", text)
-        self.assertIn("The facility loses this output too: it converts ammonia into hydrogen as its main product.", text)
+        self.assertIn("Loss of reformate supply to the vent header, leading to shutdown of the Reformer System.", text)
+        self.assertIn("loss of the function of this area, which converts ammonia into reformate as the main product", text)
+        self.assertIn("and of the output of the facility, which converts ammonia into hydrogen as its main product.", text)
 
     def test_purposes_that_are_missing_or_not_about_the_node_are_left_out(self):
         node = _study()
         self.assertEqual(purpose_lost(node, ["nitrogen"]), "")
         node["system"].update(areas={}, facility="Facility purpose is not available yet")
-        self.assertEqual(purpose_lost(node, ["ammonia", "reformate"]), "The purpose of this PFD is then lost: the Reformer System reacts the feed to produce reformate.")
+        self.assertEqual(purpose_lost(node, ["ammonia", "reformate"]), "Interruption of production, with loss of the function of the Reformer System, which reacts the feed to produce reformate.")
         node["system"] = {}
         self.assertEqual(purpose_lost(node, ["ammonia"]), "")
 
@@ -270,7 +300,27 @@ class Specific(unittest.TestCase):
         node = _study()
         node["valves"] = [{"tag": f"FV-10117{t}", "equipment": "E-101", "side": "inlet", "role": "control", "fail": "closed" if t != "C" else ""} for t in "ABC"]
         text, _ = _texts(scenarios(node, node["equipment_items"][0], ref.LESS_P), "Instrument air")
-        self.assertIn("The P&ID marks FV-10117A/B fail closed, so the ammonia flow through them stops. The fail position of FV-10117C was not read.", text)
+        self.assertIn("Closure of FV-10117A/B, leading to loss of ammonia flow to E-101A–C", text)
+        self.assertNotIn("not read", text)
+        self.assertTrue([n for n in review_notes(node) if n.startswith("Fail position of FV-10117C")])
+
+    def test_hazard_follows_the_fluid(self):
+        node = _study()
+        self.assertIn("toxic exposure and personnel injury", self._said(node, 0, ref.MORE_P, "blocked"))
+        steam = {"tag": "V-1", "base": "V-1", "name": "Steam Drum", "kind": "vessel", "visits": [_visit("steam", 180, 180, 10)]}
+        self.assertIn("burns and personnel injury", consequences(Context({}, steam), ref.MORE_P, "blocked")[0]["text"])
+
+    def test_scenarios_that_do_not_fit_are_left_out(self):
+        node = _study()
+        rows = no_low_flow(node, {}) + high_flow(node, {})
+        rows += [r for item in node["equipment_items"] for d in DEVIATIONS for r in scenarios(node, item, d) or []]
+        text = " ".join(r["cause"] + " " + c["text"] for r in rows for c in r["consequences"])
+        self.assertNotRegex(text, r"H2S|wax|coke|relief device|not read|needs review")
+        # Hydrogen-rich gas does not chill, and reverse flow is not mixed with an internal leak.
+        self.assertFalse([r for r in rows if r["cause"] == "E-401 is depressured quickly."])
+        self.assertTrue([r for r in rows if r["cause"] == "E-101A–C is depressured quickly."])
+        self.assertNotIn("cooling water", self._said(node, 2, ref.REV, "back"))
+        self.assertTrue([n for n in review_notes(node) if "bypass, vent or drain" in n])
 
 
 class AgentTags(unittest.TestCase):

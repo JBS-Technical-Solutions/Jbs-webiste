@@ -1,9 +1,9 @@
 """What makes a consequence specific to one equipment item.
 
-The reference workbook says what can happen to a type of equipment. This module adds what the uploaded
-documents say about this item: its job, flow, duty and normal conditions (equipment list and equipment
-purpose), the step it does in the process (PFD purpose), and what is lost when the node stops (area and
-facility purpose). A sentence is written only when every value in it was read. Nothing is assumed.
+The reference workbook says what can happen to a type of equipment. This module ties that to the item at hand:
+its job (equipment list and equipment purpose), what the upset does to the equipment after it, and what is lost
+when the node stops (PFD, area and facility purpose). Flows, pressures, temperatures and compositions decide
+which wording fits, but the numbers themselves stay out of the text. They belong to the design conditions.
 """
 
 from __future__ import annotations
@@ -16,352 +16,230 @@ from . import reference_rules as ref
 if TYPE_CHECKING:
     from .reference import Context
 
-NO, HIGH, REV = ref.NO, ref.HIGH, ref.REV
-MORE_P, LESS_P, MORE_T, LESS_T, LEVEL = ref.MORE_P, ref.LESS_P, ref.MORE_T, ref.LESS_T, ref.LEVEL
-
-_HOLDS = "It normally holds {fluid} at {t_in} and {p_in}."
-_DROP = "The normal pressure drop is {dp}."
-_INLET_P = "The normal inlet pressure is {p_in}."
-
-# (family, deviation, workbook line) to (modes, conditions, sentence). The first one that fits and has all its values is used.
-DETAILS: dict[tuple[str, str, int], list[tuple[str, str, str]]] = {
-    ("exchanger", NO, 1): [
-        ("", "cold !series", "Normally the {other} is cooled from {o_t_in} to {o_t_out}{duty_note}. Without {fluid} it can leave at up to {o_t_in}."),
-        ("", "", "{job}"),
-    ],
-    ("exchanger", NO, 0): [("", "", "{job}")],
-    ("exchanger", NO, 3): [
-        ("", "cold series", "As the duty falls, the {fluid} leaves below its normal {t_out}."),
-        ("", "cold", "As the duty falls, the {other} leaves above its normal {o_t_out}."),
-        ("", "hot", "As the duty falls, the {fluid} leaves above its normal {t_out}."),
-    ],
-    ("exchanger", HIGH, 2): [("", "", "The normal pressure drop is {dp} at {flow}{each}, and it rises with about the square of the flow.")],
-    ("exchanger", HIGH, 3): [
-        ("", "cold series", "The normal outlet is {t_out}, and more flow over the same surface lowers it."),
-        ("", "cold", "The {other} normally leaves at {o_t_out}."),
-        ("", "hot", "The normal outlet is {t_out}. With too much flow it moves towards the inlet temperature ({t_in})."),
-    ],
-    ("exchanger", REV, 1): [("", "sides", "The normal pressures are {hp_p} on the {hp_fluid} side and {lp_p} on the {lp_fluid} side.")],
-    ("exchanger", REV, 2): [("", "", "The duty that is lost is {duty}{each}.")],
-    ("exchanger", MORE_P, 1): [
-        ("internal", "sides mixed", "The {hp_fluid} side normally runs {dp_sides} higher, which drives the leak."),
-        ("internal", "", "The {hp_fluid} holds {hp_mix}, which ignites easily."),
-    ],
-    ("exchanger", MORE_P, 2): [("", "", "The {fluid} holds {mix}, which ignites easily.")],
-    ("exchanger", MORE_P, 0): [("", "", "The {other} enters at {o_t_in}, and the {fluid} normally enters at {t_in}.")],
-    ("exchanger", LESS_P, 0): [("", "", "{job} " + _INLET_P), ("", "", "{job}")],
-    ("exchanger", MORE_T, 2): [("", "", "The metal works between {t_low} and {t_high}.")],
-    ("exchanger", MORE_T, 3): [("", "", "Normally it enters at {hot_t_in} and leaves at {hot_t_out}{duty_note}. When the cooling is lost it can leave at up to {hot_t_in}.")],
-    ("exchanger", LESS_T, 0): [("", "", "The normal outlet is {t_out}.")],
-    ("exchanger", LESS_T, 1): [("ambient overcool", "", "The cooling water normally enters at {water_t}.")],
-    ("exchanger", LESS_T, 2): [("", "", _HOLDS)],
-    ("exchanger", LEVEL, 1): [("leak", "sides", "The {hp_fluid} side normally runs {dp_sides} higher, so the leak goes into the {lp_fluid}.")],
-    ("exchanger", LEVEL, 2): [("", "", _DROP)],
-
-    ("heater", NO, 1): [("", "", "{job} {margin}"), ("", "", "{job}")],
-    ("heater", NO, 0): [("", "", "{job}")],
-    ("heater", NO, 2): [("", "", "Each unit normally burns {fuel_flow} of fuel with {air_flow} of air, so unburned fuel collects as soon as the air stops.")],
-    ("heater", NO, 3): [("", "", "The burner also supplies the {duty} that {conversion} needs{each}, so {next} receives unconverted {tube_fluid}.")],
-    ("heater", HIGH, 1): [
-        ("", "", "The normal fuel flow is {fuel_flow}{each}. The exhaust already leaves at {exhaust_t}, above the tube design temperature ({tube_des_t})."),
-        ("", "", "The normal fuel flow is {fuel_flow}{each}, with exhaust at {exhaust_t}."),
-    ],
-    ("heater", HIGH, 2): [("", "", "Normally {flow}{each} is converted and the outlet still holds {slip}.")],
-    ("heater", HIGH, 0): [("", "", "The normal air flow is {air_flow}{each}.")],
-    ("heater", REV, 1): [
-        ("", "", "The {product} there is at {t_out} and {p_out} and holds {mix_out}."),
-        ("", "", "The {product} there is at {t_out} and {p_out}."),
-    ],
-    ("heater", REV, 0): [("", "", "The exhaust normally leaves at {exhaust_t}.")],
-    ("heater", REV, 2): [("", "", "The normal fuel pressure is {fuel_p}.")],
-    ("heater", MORE_P, 2): [("", "", "The fire side normally runs at {exhaust_p}, with exhaust at {exhaust_t}.")],
-    ("heater", LESS_P, 1): [("", "", "The normal fuel pressure is {fuel_p}.")],
-    ("heater", LESS_P, 0): [
-        ("airlow", "", "The normal air pressure is {air_p}."),
-        ("loss vent", "", "{job} " + _INLET_P),
-        ("loss vent", "", "{job}"),
-    ],
-    ("heater", MORE_T, 1): [("", "", "{margin}")],
-    ("heater", LESS_T, 2): [
-        ("", "", "This step normally needs {duty}{each}. With less heat, more than the normal {slip} stays in the {product}."),
-        ("", "", "This step normally needs {duty}{each}."),
-    ],
-    ("heater", LEVEL, 1): [("", "", "The normal fuel flow is {fuel_flow}{each}.")],
-
-    ("reactor", NO, 0): [("", "", "{job}")],
-    ("reactor", NO, 1): [("", "", "{job}")],
-    ("reactor", HIGH, 1): [("", "", "{job}")],
-    ("reactor", MORE_T, 1): [("", "", "{margin}")],
-    ("reactor", LESS_T, 1): [("", "", "The normal outlet is {t_out}.")],
-    ("reactor", LESS_P, 1): [("", "", _INLET_P)],
-
-    ("separator", NO, 0): [("plug", "", "{job} " + _DROP), ("", "", "{job}")],
-    ("separator", NO, 1): [("", "", "{job}")],
-    ("separator", HIGH, 1): [("", "", "{job}")],
-    ("separator", HIGH, 2): [("", "", "The normal pressure drop is {dp} at {flow}{each}.")],
-    ("separator", REV, 2): [("", "", _HOLDS)],
-    ("separator", MORE_P, 2): [("", "", _HOLDS)],
-    ("separator", LESS_P, 0): [("", "", _INLET_P)],
-    ("separator", LESS_P, 1): [("", "", _INLET_P)],
-    ("separator", MORE_T, 1): [("", "", "{margin}")],
-    ("separator", LESS_T, 0): [("", "", "The normal temperature is {t_in}.")],
-    ("separator", LESS_T, 1): [("", "", "The normal temperature is {t_in}.")],
-    ("separator", LESS_T, 2): [("", "", _HOLDS)],
-    ("separator", LEVEL, 0): [("fouling wrong", "", _DROP)],
-
-    ("pump", NO, 0): [("", "", "{job}")],
-    ("pump", NO, 1): [("", "", "{job}")],
-    ("pump", NO, 2): [("", "", "{job}")],
-    ("pump", HIGH, 2): [("", "", "{job}")],
-    ("pump", MORE_P, 1): [("", "", "The normal discharge pressure is {p_out}.")],
-    ("pump", LESS_P, 1): [("", "", "The normal suction pressure is {p_in}.")],
-    ("pump", MORE_T, 1): [("", "", "The normal suction temperature is {t_in}.")],
-    ("compressor", NO, 0): [("", "", "{job}")],
-    ("compressor", NO, 1): [("", "", "{job}")],
-    ("compressor", REV, 1): [("", "", "The discharge normally runs at {p_out} and the suction at {p_in}.")],
-    ("compressor", MORE_P, 1): [("", "", "The normal discharge pressure is {p_out}.")],
-    ("compressor", LESS_P, 1): [("loss valve", "", "The normal suction pressure is {p_in}.")],
-    ("compressor", MORE_T, 1): [("", "", "The normal discharge temperature is {t_out}.")],
-    ("compressor", LESS_T, 1): [("", "", "The normal suction temperature is {t_in}.")],
-    ("column", NO, 1): [("", "", "{job}")],
-    ("column", HIGH, 1): [("", "", "{job}")],
-    ("column", LESS_P, 2): [("", "", _INLET_P)],
-    ("storage", NO, 0): [("", "", "{job}")],
-    ("storage", HIGH, 1): [("", "", "{job}")],
-    ("storage", LESS_P, 0): [("", "", _INLET_P)],
-    ("solids", NO, 0): [("", "", "{job}")],
-    ("valve", LESS_P, 1): [("", "", "{fail}")],
-}
-
-
-def _fmt(value: float, unit: str) -> str:
-    digits = 0 if unit.startswith("°") or abs(value) >= 1000 else 1 if abs(value) >= 1 else 2
-    text = f"{value:.{digits}f}"
-    text = text.rstrip("0").rstrip(".") if "." in text else text
-    return f"{'0' if text in {'-0', ''} else text} {unit}"
-
-
-def _number(value: object) -> float | None:
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+_HYDROCARBON = re.compile(r"hydrocarbon|crude|\boil\b|natural gas|fuel gas|buyback|process gas|methane|ethane|propane|butane|lpg|naphtha|condensate|sour|diesel|gasoline", re.I)
+_CLEAN_GAS = re.compile(r"ammonia|\bnh3\b|reformate|hydrogen|\bh2\b|syngas|nitrogen|\bn2\b|\bair\b", re.I)
 
 
 def _share(mix: dict[str, Any], name: str) -> float:
     return float((mix or {}).get(name) or 0)
 
 
-def _percent(share: float, name: str) -> str:
-    return f"{share * 100:.0f}% {name}" if share >= 0.1 else f"{share * 100:.1f}% {name}"
+def rich(mix: dict[str, Any], fluid: str) -> bool:
+    """Hydrogen-rich, and not already called hydrogen."""
+    return _share(mix, "HYDROGEN") >= 0.4 and "hydrogen" not in fluid.lower()
 
 
-def _burner(ctx: Context) -> dict[str, dict[str, Any]]:
-    """Fuel, air and exhaust streams of a fired unit, from the stream numbers in its equipment purpose."""
-    purpose = str(ctx.eq.get("purpose") or "")
-    streams = ctx.node.get("stream_data") or {}
-    found = {}
-    for name, pattern in (("fuel", r"fuel on stream (\d+)"), ("air", r"\bair on stream (\d+)"), ("exhaust", r"exhaust leaves on stream (\d+)")):
-        m = re.search(pattern, purpose, re.I)
-        if m and streams.get(m.group(1)):
-            found[name] = streams[m.group(1)]
-    return found
+def clean_gas(fluid: str, mix: dict[str, Any] | None = None) -> bool:
+    """A light gas without hydrocarbons, so wax, coke, H2S and hydrates do not apply to it."""
+    if any(re.search(r"METHANE|ETHANE|PROPANE|BUTANE|SULFIDE|SULPHIDE|H2S|CH4", k.upper()) and _share(mix or {}, k) > 0.01 for k in mix or {}):
+        return False
+    return bool(_CLEAN_GAS.search(fluid)) and not _HYDROCARBON.search(fluid)
 
 
-def _mass_flow(stream: dict[str, Any]) -> str:
-    kg, lb = _number(stream.get("mass_flow_kg_hr")), _number(stream.get("mass_flow_lb_hr"))
-    if kg:
-        return _fmt(kg, "kg/h")
-    return _fmt(lb, "lb/h") if lb else ""
+def _blob(eq: dict[str, Any]) -> str:
+    return " ".join(str(eq.get(k) or "") for k in ("name", "purpose", "process_role")).lower()
 
 
-def _verb(ctx: Context) -> str:
-    """The duty in the equipment purpose, as a passive: cracks ammonia gives is cracked."""
-    purpose = str(ctx.eq.get("purpose") or "")
-    for pattern, said in ((r"\bcrack", "is cracked"), (r"\breform(s|ing)\b", "is reformed"), (r"\bconver(t|s)", "is converted"), (r"\boxidi", "is oxidised")):
-        if re.search(pattern, purpose, re.I):
+def reaction(eq: dict[str, Any]) -> str:
+    """The reaction named in the equipment purpose."""
+    blob = _blob(eq)
+    for pattern, said in ((r"\bcrack", "cracking"), (r"\breform(s|ing|er)\b", "reforming"), (r"\boxidi", "oxidation"), (r"\bhydrogenat", "hydrogenation")):
+        if re.search(pattern, blob):
             return said
-    return "reacts" if ctx.family == "reactor" else "is heated"
+    return "conversion"
 
 
-def _process_step(ctx: Context) -> str:
-    """The sentence of the PFD process summary that names this equipment. Used when the PFD gives no stream values."""
-    name = " ".join(re.sub(r"[^a-z ]", " ", str(ctx.eq.get("name") or "").lower()).split())
-    if len(name.split()) < 2:
-        return ""
-    summary = str((ctx.node.get("system") or {}).get("process") or "")
-    hits = [s for s in re.split(r"(?<=[a-z]\.)\s+", summary) if name in " ".join(re.sub(r"[^a-z ]", " ", s.lower()).split())]
-    step = next((s for s in hits if s.startswith("Inside")), hits[0] if hits else "")
-    return "" if "PFD_" in step or len(step) > 260 else step
+def reacts(ctx: Context) -> bool:
+    return ctx.family == "reactor" or ctx.type == ref.FIRED_REACTOR
+
+
+def made(ctx: Context, product: str) -> str:
+    """The product of a reactor, with its main component when the PFD gives it."""
+    return f"hydrogen-rich {product}" if rich(ctx.visit.get("mix_out") or {}, product) else product
+
+
+def after(ctx: Context, visit: dict[str, Any]) -> Context | None:
+    """The equipment that the stream of this pass goes to next, seen from that stream."""
+    from .reference import Context
+
+    base = str(visit.get("next_base") or "")
+    item = next((e for e in ctx.node.get("equipment_items") or [] if base and e.get("base") == base and base != ctx.base), None)
+    if not item:
+        return None
+    fluid = visit.get("fluid_out") or visit.get("fluid")
+    visits = item.get("visits") or []
+    side = "outlet" if len(visits) > 1 and visits[-1].get("fluid") == fluid and visits[0].get("fluid") != fluid else "inlet"
+    return Context(ctx.node, item, side=side, trains=ctx.trains or None)
+
+
+def _before(ctx: Context) -> Context | None:
+    from .reference import Context
+
+    base = str(ctx.visit.get("prev_base") or "")
+    item = next((e for e in ctx.node.get("equipment_items") or [] if base and e.get("base") == base and base != ctx.base), None)
+    return Context(ctx.node, item) if item else None
+
+
+_DEFAULT_END = {"cold": "off-spec product and production loss", "hot": "damage to downstream equipment", "lost": "production loss", "dirty": "fouling of downstream equipment"}
+
+
+def _ends(nxt: Context | None) -> dict[str, str]:
+    """What an upset in its feed does to the equipment downstream, from that equipment's own job."""
+    if nxt is None:
+        return {}
+    tag, fluid = nxt.tag, nxt.fluid
+    product = made(nxt, str(nxt.visit.get("fluid_out") or fluid))
+    if nxt.fire_side:
+        return {"lost": f"loss of heat input to {tag} and production loss"}
+    if reacts(nxt):
+        job = reaction(nxt.eq)
+        return {
+            "cold": f"reduced {job} in {tag} and high {fluid} slip",
+            "hot": f"overheating of {tag}",
+            "lost": f"reduced {product} production in {tag}",
+            "dirty": f"plugging of the catalyst in {tag}",
+        }
+    if nxt.family == "heater" and not nxt.fire_side:
+        return {"cold": f"higher firing demand on {tag}", "hot": f"overheating of {tag}"}
+    if nxt.family == "exchanger":
+        out = {"dirty": f"plugging of the {'channels' if nxt.type == ref.PLATE else 'passages'} of {tag} and loss of heat transfer"}
+        if nxt.temp_side == "hot":
+            out["hot"] = f"overloading of {tag} and high downstream temperature"
+        elif nxt.temp_side == "cold":
+            out["cold"] = f"insufficient heating in {tag} and low downstream temperature"
+        return out
+    if nxt.family == "compressor":
+        return {"hot": f"reduced capacity and high discharge temperature of {tag}", "lost": f"starvation of {tag} and production loss", "dirty": f"erosion or fouling of {tag} internals"}
+    if nxt.family == "pump":
+        return {"hot": f"cavitation of {tag}", "lost": f"starvation of {tag} and production loss", "dirty": f"erosion of the impeller and seal of {tag}"}
+    if nxt.family == "column":
+        return {"lost": f"upset of separation in {tag} and production loss"}
+    if nxt.type == ref.FILTER:
+        return {"dirty": f"faster loading of {tag}"}
+    return {}
+
+
+def _slip_to(ctx: Context, default: str) -> str:
+    """Where unconverted feed ends up. Filters and exchangers pass it on, other equipment is where it stops."""
+    here, end = ctx, ""
+    for _ in range(8):
+        nxt = after(here, here.visit)
+        if nxt is None:
+            end = "" if here.visit.get("next_base") else str(here.visit.get("next") or "")
+            break
+        end = nxt.tag
+        if not (nxt.family == "exchanger" or nxt.type == ref.FILTER):
+            break
+        here = nxt
+    return end or default
 
 
 def _fail_text(ctx: Context) -> str:
     """What the fail position printed on the P&ID means when instrument air is lost."""
+    general = f"Movement of {ctx.valve} to the fail position, leading to upset of flow through {ctx.tag}"
     tags: list[str] = []
     for part in ctx.valve.split(", "):
         m = re.match(r"^(.*\d)([A-Z](?:/[A-Z])*)$", part)
         tags += [m.group(1) + letter for letter in m.group(2).split("/")] if m else [part]
     valves = {str(v.get("tag")): v for v in ctx.node.get("valves") or []}
     known = [valves[t] for t in tags if t in valves]
-    marks = {str(v.get("fail") or "") for v in known}
-    read = marks - {""}
+    read = {str(v.get("fail") or "") for v in known} - {""}
     if len(known) != len(tags) or len(read) != 1:
-        return ""
+        return general
     from .reference import train_tags
 
-    mark = read.pop()
     marked = " and ".join(train_tags([str(v["tag"]) for v in known if v.get("fail")]))
-    unread = " and ".join(train_tags([str(v["tag"]) for v in known if not v.get("fail")]))
     outlet = all(v.get("side") == "outlet" for v in known)
-    if mark == "closed":
-        through = "them" if "/" in marked or " and " in marked else "it"
-        effect = f"the outlet of {ctx.tag} is blocked" if outlet else f"the {ctx.fluid} flow through {through} stops"
+    if read.pop() == "closed":
+        effect = f"blockage of the outlet of {ctx.tag}" if outlet else f"loss of {ctx.fluid} flow to {ctx.tag}"
+        return f"Closure of {marked}, leading to {effect}"
+    return f"Full opening of {marked}, leading to excess {ctx.fluid} flow through {ctx.tag}"
+
+
+def _chemistry(ctx: Context) -> dict[str, str]:
+    """Contaminants and deposits that fit the fluid."""
+    fluid, mix = ctx.fluid, ctx.visit.get("mix_in") or {}
+    clean = clean_gas(fluid, mix)
+    prev = _before(ctx)
+    if prev is not None and reacts(prev):
+        solids = "catalyst fines"
+    elif clean:
+        solids = "particulates and scale"
+    elif re.search(r"water", fluid, re.I):
+        solids = "scale and suspended solids"
+    elif _HYDROCARBON.search(fluid):
+        solids = "solids or scale" if "gas" in fluid.lower() else "solids, wax or scale"
     else:
-        effect = f"the {ctx.fluid} flow through {ctx.tag} goes to its maximum"
-    note = f" The fail position of {unread} was not read." if unread else ""
-    return f"The P&ID marks {marked} fail {mark}, so {effect}.{note}"
+        solids = "solids or deposits"
+    if re.search(r"ammonia|\bnh3\b", fluid, re.I):
+        corrosive, corrosion, poison = "Oxygen contamination", "stress corrosion cracking", "Sulphur, chlorine or oil carryover"
+    elif clean:
+        corrosive, corrosion, poison = "Moisture or oxygen contamination", "corrosion", "Catalyst poisons"
+    elif re.search(r"water", fluid, re.I):
+        corrosive, corrosion, poison = "Chlorides or dissolved oxygen", "pitting and stress corrosion cracking", "Catalyst poisons"
+    elif fluid == "process fluid":
+        corrosive, corrosion, poison = "Corrosive contaminants", "corrosion", "Catalyst poisons"
+    else:
+        corrosive, corrosion, poison = "Chlorides, H2S, CO2 or oxygen", "pitting and stress corrosion cracking", "Sulphur, chlorides, water or oxygen"
+    if _HYDROCARBON.search(fluid):
+        deposit = "hydrates or ice" if "gas" in fluid.lower() else "hydrates, wax or ice"
+    elif re.search(r"water|steam", fluid, re.I):
+        deposit = "ice"
+    elif clean or re.search(r"\bair\b", fluid, re.I):
+        deposit = "ice or condensate"
+    else:
+        deposit = "ice, hydrates or solids"
+    foulant = "Catalyst poisoning or fouling" if clean and reacts(ctx) else "Fouling" if clean else "Fouling, coking or catalyst poisoning"
+    aging = "catalyst sintering" if clean else "catalyst coking or sintering"
+    return {"solids": solids, "corrosive": corrosive, "corrosion": corrosion, "poison": poison, "deposit": deposit, "foulant": foulant, "aging": aging, "debris": "Catalyst dust or debris" if clean else "Catalyst dust, coke or debris"}
 
 
-def facts(ctx: Context) -> dict[str, str]:
-    """Values for the sentences. A value that was not read is left out."""
-    visit, other = ctx.visit, ctx.other_visit
-    unit_t, unit_p = ctx.unit_t, ctx.unit_p
-    out: dict[str, str] = {}
-
-    def put(key: str, value: float | None, unit: str) -> None:
-        if value is not None:
-            out[key] = _fmt(value, unit)
-
-    t_in, t_out, p_in, p_out = (_number(visit.get(k)) for k in ("t_in", "t_out", "p_in", "p_out"))
-    o_in, o_out = _number(other.get("t_in")), _number(other.get("t_out"))
-    for key, value in (("t_in", t_in), ("t_out", t_out), ("o_t_in", o_in), ("o_t_out", o_out)):
-        put(key, value, unit_t)
-    put("p_in", p_in, unit_p)
-    put("p_out", p_out, unit_p)
-    bar = "bar" if unit_p.startswith("bar") else unit_p.rstrip("g")
-    if p_in is not None and p_out is not None and p_in - p_out >= 0.02:
-        put("dp", p_in - p_out, bar)
-    if ctx.p_here is not None and ctx.p_other is not None and ctx.p_here != ctx.p_other:
-        put("dp_sides", abs(ctx.p_here - ctx.p_other), bar)
-
-    # The flow is for one unit when the whole feed is that flow times the number of units.
-    flow, total, units = _number(visit.get("flow")), _number(visit.get("flow_source")), len(ctx.letters)
-    each = bool(flow and total and units > 1 and abs(total - units * flow) <= 0.05 * total)
-    out["each"] = " in each unit" if each else ""
-    if flow:
-        out["flow"] = f"{_fmt(flow, str(visit.get('flow_unit') or 'kg/h'))} of {ctx.fluid}"
-
-    duty = _number(ctx.eq.get("duty")) if ctx.family == "exchanger" else None
-    if duty is None:
-        duty = _number(visit.get("heat"))
-    if duty and abs(duty) >= 0.05:
-        put("duty", abs(duty), "kW")
-    out["duty_note"] = f" ({out['duty']}{out['each']})" if "duty" in out else ""
-
+def specifics(ctx: Context, words: dict[str, str]) -> dict[str, str]:
+    """Phrases that tie a workbook line to this equipment and to the equipment after it."""
+    product = words["product"]
+    here, there = _ends(after(ctx, ctx.visit)), _ends(after(ctx, ctx.other_visit))
+    # On the coolant side of an exchanger the upset reaches the process side.
+    coolant = ctx.family == "exchanger" and ctx.temp_side == "cold" and not ctx.series
+    main = there if coolant else here
+    out = {f"{key}_end": main.get(key, default) for key, default in _DEFAULT_END.items()}
     if ctx.family == "exchanger":
-        hot = (t_in, t_out) if ctx.temp_side == "hot" else (o_in, o_out) if ctx.temp_side == "cold" else (None, None)
-        if hot[0] is not None and hot[1] is not None and hot[0] > hot[1]:
-            put("hot_t_in", hot[0], unit_t)
-            put("hot_t_out", hot[1], unit_t)
-        temps = [t for t in (t_in, t_out, o_in, o_out) if t is not None]
-        if len(temps) == 4:
-            put("t_low", min(temps), unit_t)
-            put("t_high", max(temps), unit_t)
-        put("water_t", next((_number(v.get("t_in")) for v in (visit, other) if v.get("fluid") == "cooling water"), None), unit_t)
+        if ctx.temp_side == "cold":
+            out["hot_end"] = there.get("hot", _DEFAULT_END["hot"])
+        elif ctx.temp_side == "hot" and not ctx.series:
+            out["cold_end"] = there.get("cold", _DEFAULT_END["cold"])
+        if coolant and "hot" in there:
+            out["lost_end"] = there["hot"]
+    out["feed_end"] = (there if coolant else here).get("cold", _DEFAULT_END["cold"])
+    out["foul_end"] = out["cold_end"] if ctx.temp_side == "cold" and ctx.series else out["hot_end"] if ctx.temp_side else "reduced throughput"
+    out["hot_risk"] = f"{out['hot_end']}, loss of containment and personnel injury" if "hot" in there else "overheating of downstream equipment, loss of containment and personnel injury"
 
-    mix_in, mix_out = visit.get("mix_in") or {}, visit.get("mix_out") or {}
-    if _share(mix_in, "HYDROGEN") >= 0.1:
-        out["mix"] = _percent(_share(mix_in, "HYDROGEN"), "hydrogen")
-    if _share(mix_out, "HYDROGEN") >= 0.1:
-        out["mix_out"] = _percent(_share(mix_out, "HYDROGEN"), "hydrogen")
-    high = visit if (ctx.p_here or 0) >= (ctx.p_other or 0) else other
-    if _share(high.get("mix_in") or {}, "HYDROGEN") >= 0.1:
-        out["hp_mix"] = _percent(_share(high["mix_in"], "HYDROGEN"), "hydrogen")
-    feed = max(mix_in, key=lambda k: _share(mix_in, k), default="")
-    if feed and 0 < _share(mix_out, feed) < 0.5 * _share(mix_in, feed):
-        out["slip"] = _percent(_share(mix_out, feed), feed.lower())
-
-    # Distance of the hottest normal temperature from the design temperature.
-    hottest = max((t for t in (t_in, t_out, o_in if ctx.family == "exchanger" else None) if t is not None), default=None)
-    if hottest is not None and ctx.des_t is not None and not ctx.estimated and not ctx.fire_side and ctx.des_t > hottest:
-        gap = ctx.des_t - hottest
-        out["margin"] = f"{ctx.tag} normally runs at up to {_fmt(hottest, unit_t)}, {'only ' if gap < 100 else ''}{_fmt(gap, unit_t)} below the design temperature ({_fmt(ctx.des_t, unit_t)})."
-
-    if ctx.type in ref.FIRED:
-        burner = _burner(ctx)
-        for name in ("fuel", "air", "exhaust"):
-            stream = burner.get(name) or {}
-            if _mass_flow(stream):
-                out[f"{name}_flow"] = _mass_flow(stream)
-            put(f"{name}_p", _number(stream.get("pressure_barg")), "barg")
-            put(f"{name}_t", _number(stream.get("temperature_C")), "°C")
-        exhaust_t = _number((burner.get("exhaust") or {}).get("temperature_C"))
-        if exhaust_t and ctx.des_t and not ctx.estimated and unit_t == "°C" and exhaust_t > ctx.des_t:
-            put("tube_des_t", ctx.des_t, unit_t)
-        # On the air or fuel side the tube fluid is the other stream.
-        out["tube_fluid"] = ctx.other if ctx.fire_side and ctx.other else ctx.fluid
-
-    job = _job(ctx, out)
-    if job:
-        out["job"] = job
-    if ctx.valve:
-        fail = _fail_text(ctx)
-        if fail:
-            out["fail"] = fail
+    if reacts(ctx) and not ctx.fire_side:
+        out["reactant"] = f"{ctx.fluid} conversion"
+        out["slip_to"] = _slip_to(ctx, words["next"])
+        out["slip"] = f"high {ctx.fluid} slip in the {product}. Off-spec {product} supplied" if product != ctx.fluid else f"high {ctx.fluid} slip. Off-spec product supplied"
+        out["slip_end"] = f"high {ctx.fluid} slip and production loss"
+    elif reacts(ctx):
+        out.update(reactant=f"{ctx.other or 'feed'} conversion", slip_to=words["other_next"], slip="off-spec product supplied", slip_end="off-spec product and production loss")
+    else:
+        out.update(reactant=f"{ctx.fluid} heating", slip_to=words["next"], slip=f"low-temperature {product} supplied", slip_end=here.get("cold", _DEFAULT_END["cold"]))
+    out["air_fail"] = _fail_text(ctx) if ctx.valve else f"Movement of control valves to their fail position, leading to upset of flow through {ctx.tag}"
+    out.update(_chemistry(ctx))
     return out
-
-
-def _job(ctx: Context, known: dict[str, str]) -> str:
-    """The normal duty of the equipment with its flow and conditions, or its step in the PFD purpose."""
-    flow, each = known.get("flow"), known["each"]
-    if not flow or ctx.fire_side:
-        return _process_step(ctx)
-    start = f"Normally {flow}{each}"
-    t_in, t_out, p_in, p_out = (known.get(k) for k in ("t_in", "t_out", "p_in", "p_out"))
-    nxt = ctx._neighbour("next")
-    duty = known.get("duty")
-    if ctx.family == "exchanger" and ctx.temp_side and t_in and t_out:
-        verb = "heated" if ctx.temp_side == "cold" else "cooled"
-        return f"{start} is {verb} from {t_in} to {t_out}{f' ({duty})' if duty else ''} before it goes to {nxt}."
-    if ctx.family in {"heater", "reactor"} and t_in and t_out:
-        # Only a unit that heats its fluid takes heat from the burner or the elements.
-        heat = f" and takes up {duty} from {_heat_source(ctx)}" if duty and ctx.family == "heater" and _number(ctx.visit.get("heat")) and ctx.visit["heat"] > 0 else ""
-        return f"{start} {_verb(ctx)} between {t_in} and {t_out}{heat} before it goes to {nxt}."
-    if ctx.family in {"pump", "compressor"} and p_in and p_out:
-        return f"{start} is raised from {p_in} to {p_out} for {nxt}."
-    if ctx.family == "separator" and t_in and p_in:
-        done = "is filtered" if ctx.type == ref.FILTER else "is separated"
-        return f"{start} {done} at {t_in} and {p_in} before it goes to {nxt}."
-    if t_in and p_in:
-        return f"{start} passes at {t_in} and {p_in} to {nxt}."
-    return _process_step(ctx)
-
-
-def _heat_source(ctx: Context) -> str:
-    if ctx.type == ref.ELECTRIC:
-        return "the heating elements"
-    return "the combustion jacket" if "jacket" in f"{ctx.eq.get('name')} {ctx.eq.get('purpose')}".lower() else "the burners"
-
-
-def specifics(ctx: Context, family: str, deviation: str, rule: ref.Rule, happened: set[str], words: dict[str, str]) -> str:
-    """The sentence that ties one workbook line to this equipment, or nothing when its values were not read."""
-    options = DETAILS.get((family, deviation, rule.line))
-    if not options:
-        return ""
-    values = {**words, **facts(ctx)}
-    active = happened & set(rule.modes)
-    for modes, when, text in options:
-        if modes and not active & set(modes.split()) or not all(ctx.has(word) for word in when.split()):
-            continue
-        try:
-            said = text.format(**values).strip()
-        except KeyError:
-            continue
-        return said[:1].upper() + said[1:]
-    return ""
 
 
 # --- What the node is for ------------------------------------------------------------------------
 
+# A measured value: a number with a unit, a percentage or a fraction.
+_QUANTITY = re.compile(r"\d\s*(?:%|°|deg\b|bar|psi|kpa|mpa|kw|mw|kj|kg|lb|t/|tpd|tph|m3|m³|nm3|gpm|bpd|mmscf|scfm|mol)|\b\d*\.\d+\b", re.I)
+
+
+def has_quantity(text: str) -> bool:
+    return bool(_QUANTITY.search(text or ""))
+
+
 def _first_sentence(text: str) -> str:
-    return re.split(r"(?<=[a-z)])\.\s+", " ".join(str(text or "").split()), maxsplit=1)[0].rstrip(".")
+    said = re.split(r"(?<=[a-z)])\.\s+", " ".join(str(text or "").split()), maxsplit=1)[0].rstrip(".")
+    return "" if has_quantity(said) else said
 
 
 def _area_purpose(node: dict[str, Any]) -> str:
@@ -403,9 +281,9 @@ def purpose_lost(node: dict[str, Any], fluids: list[str]) -> str:
     area, facility, pfd = _area_purpose(node), _facility_purpose(node), _pfd_purpose(node)
     said = []
     if serves(area):
-        said.append(f"The job of this area stops: it {area}.")
+        said.append(f"loss of the function of this area, which {area}")
     elif serves(pfd):
-        said.append(f"The purpose of this PFD is then lost: {pfd[:1].lower() + pfd[1:]}.")
+        said.append("loss of the function of " + re.sub(r" (System|Unit|Section) ", r" \1, which ", pfd[:1].lower() + pfd[1:], count=1))
     if serves(facility):
-        said.append(f"The facility loses this output too: it {facility}.")
-    return " ".join(said)
+        said.append(f"{'and of' if said else 'loss of'} the output of the facility, which {facility}")
+    return "Interruption of production, with " + ", ".join(said) + "." if said else ""

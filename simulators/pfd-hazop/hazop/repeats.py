@@ -34,7 +34,7 @@ def _filled_cause(text: str, tags: list[str], by_train: bool) -> str:
     if len(train_tags(tags)) == 1:
         # One valve of the bank fails. Only instrument air reaches all of them at once.
         if text.startswith("Instrument air failure"):
-            text = text.replace("control valve #", "control valves #").replace("it is a fail-open valve. Its fail", "they are fail-open valves. Their fail")
+            text = text.replace("control valve #", "control valves #").replace("it is a fail-open valve", "they are fail-open valves")
         elif re.search(r"control valve #", text, re.I):
             text = re.sub(r"control valve #", "any one of control valves #", text, flags=re.I)
         else:

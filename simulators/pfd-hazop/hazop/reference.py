@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import reference_rules as ref
-from .detail import specifics
+from .detail import clean_gas, made, reaction, reacts, rich, specifics
 from .tags import norm_tag, tag_prefix
 
 DATA = Path(__file__).resolve().parent / "reference" / "equipment_reference.json"
@@ -167,9 +167,41 @@ def _phase(fluid: str, vapour: object) -> str:
     return "gas" if _GAS_WORDS.search(fluid) else ""
 
 
-def _hazard_name(fluid: str) -> str:
-    words = [w for w, hit in (("toxic", _TOXIC.search(fluid)), ("flammable", _FLAMMABLE.search(fluid))) if hit]
-    return f"{', '.join(words)} {fluid}".strip()
+_INERT = re.compile(r"nitrogen|\bn2\b|argon|carbon dioxide|\bco2\b", re.I)
+_AMMONIA = re.compile(r"ammonia|\bnh3\b", re.I)
+_CORROSIVE = re.compile(r"caustic|\bacid\b(?! gas)", re.I)
+
+
+def _celsius(value: float | None, unit: str) -> float | None:
+    return (value - 32) / 1.8 if value is not None and "f" in unit.lower() else value
+
+
+def _released(fluid: str, mix: dict[str, Any] | None = None) -> str:
+    return "hydrogen-rich gas" if rich(mix or {}, fluid) else fluid
+
+
+def _harm(fluid: str, mix: dict[str, Any] | None = None, temp: float | None = None, *, flammable: bool = False) -> str:
+    """What a release of this fluid does to people. temp in °C decides whether burns are named."""
+    mix = mix or {}
+    share = lambda *names: sum(float(v or 0) for k, v in mix.items() if any(n in k.upper() for n in names))  # noqa: E731
+    toxic = bool(_TOXIC.search(fluid)) or share("SULFIDE", "SULPHIDE", "H2S") > 0.0001 or share("MONOXIDE") > 0.01
+    burns = temp is not None and temp >= 60 or bool(re.search(r"steam|exhaust|flue|hot oil", fluid, re.I))
+    if _CORROSIVE.search(fluid):
+        return "chemical burns and personnel injury"
+    if toxic:
+        also = ", fire" if _FLAMMABLE.search(fluid) and not _AMMONIA.search(fluid) else ""
+        return f"toxic exposure{also} and personnel injury"
+    if _FLAMMABLE.search(fluid) or rich(mix, fluid) or (flammable and fluid == "process fluid"):
+        return "fire, burns and personnel injury" if burns and _phase(fluid, None) == "liquid" else "fire and personnel injury"
+    if _INERT.search(fluid):
+        return "asphyxiation and personnel injury"
+    if burns:
+        return "burns and personnel injury"
+    return "personnel injury" if fluid == "process fluid" else "personnel injury from the pressure release"
+
+
+def _loss(fluid: str, harm: str) -> str:
+    return f"Loss of containment of {fluid}, with potential for {harm}."
 
 
 # --- Context of one equipment item in one node -------------------------------------------------
@@ -187,12 +219,6 @@ def _parts(value: object, unit: str) -> tuple[list[float], str]:
     if named:
         unit = "°F" if named.group(2) else named.group(1).lower()
     return [float(n) for n in re.findall(r"(?<![\w.])-?\d+(?:\.\d+)?", text)], unit
-
-
-def _show(value: float | None, unit: str) -> str:
-    if value is None:
-        return ""
-    return f"{value:.0f} {unit}" if unit.startswith("°") else f"{value:g} {unit}"
 
 
 def _letters(node: dict[str, Any], eq: dict[str, Any]) -> list[str]:
@@ -224,6 +250,21 @@ def _valve_train(node: dict[str, Any], letters: list[str], valve: str) -> list[s
     return [m.group(1)] if item is None or m.group(1) in _letters(node, item) else []
 
 
+def _burner_pass(eq: dict[str, Any], visit: dict[str, Any]) -> str:
+    """air or fuel when this pass goes through the burner side of a fired unit. Reformate can be the fuel, so the stream numbers decide."""
+    streams = [str(s) for s in visit.get("streams") or []] + ["", ""]
+    purpose = str(eq.get("purpose") or "")
+    named = lambda pattern: (re.search(pattern, purpose, re.I) or [None, None])[1]  # noqa: E731
+    if streams[0] and streams[0] == named(r"fuel on stream (\d+)"):
+        return "fuel"
+    if streams[0] and streams[0] == named(r"\bair on stream (\d+)"):
+        return "air"
+    out = str(visit.get("fluid_out") or "")
+    if (streams[1] and streams[1] == named(r"exhaust leaves on stream (\d+)")) or re.search(r"exhaust|flue", out, re.I):
+        return "air" if re.search(r"\bair\b", str(visit.get("fluid") or ""), re.I) else "fuel"
+    return ""
+
+
 class Context:
     """What the reference lines need to know about one equipment item, at one pass of the flow."""
 
@@ -244,6 +285,8 @@ class Context:
         burner = re.search(r"\bair\b|\bfuel\b", self.fluid, re.I) if self.type in ref.FIRED else None
         # A heater can also warm fuel gas in its tubes, so fuel counts as burner fuel only when the tube-side fluid is known.
         self.fire_side = burner.group().lower() if burner and (self.other or burner.group().lower() == "air") else ""
+        if self.type in ref.FIRED and not self.fire_side:
+            self.fire_side = _burner_pass(eq, self.visit)
         self._limits()
 
     # Sides of an exchanger
@@ -317,12 +360,14 @@ class Context:
             return _range(base, _letters(self.node, item))
         return str(visit.get("next") or f"the {fluid} system downstream")
 
-    def _normal_p(self, tag: str) -> str:
-        """Normal pressure at the equipment, and that of its source when it is higher."""
-        if self.op_p is None or self.source_p is None:
-            return f"The PFD shows up to {_show(self.source_p, self.unit_p)} here."
-        source = f" and its source at {_show(self.source_p, self.unit_p)}" if self.source_p - self.op_p > 0.1 else ""
-        return f"{tag} normally runs at {_show(self.op_p, self.unit_p)}{source}."
+    def _burner_in_node(self) -> bool:
+        """Causes on the air, fuel and exhaust lines belong only to a node that holds those lines."""
+        if self.fire_side or any(_burner_pass(self.eq, v) or re.search(r"\bair\b", str(v.get("fluid") or ""), re.I) for v in self.eq.get("visits") or []):
+            return True
+        # A marked node can take in the burner lines beside its process path. Unmarked nodes read every label nearby, so theirs do not count.
+        marked = self.node.get("color_node") or {}
+        labels = [f"{c.get('service') or ''} {c.get('place') or ''}" for c in [*(marked.get("connectors") or []), *(marked.get("connections") or [])] if isinstance(c, dict)]
+        return any(re.search(r"combustion|\bfuel|burner|flue|exhaust", label, re.I) for label in labels)
 
     # Conditions of the rules
 
@@ -372,6 +417,20 @@ class Context:
             return bool(re.search(r"hydrogen|\bh2\b|reformate|syngas", both, re.I))
         if word == "sulphur":
             return bool(re.search(r"sul(ph|f)ur|\bh2s\b|fuel oil|coal", f"{blob} {both}", re.I))
+        if word == "lowside":
+            return (self.p_here or 0) < (self.p_other or 0)
+        if word == "clean":
+            return clean_gas(self.fluid, self.visit.get("mix_in"))
+        if word in {"veryhot", "chill"}:
+            temps = [t for t in (_num(self.visit.get("t_in")), _num(self.visit.get("t_out"))) if t is not None] or ([self.op_t] if self.op_t is not None else [])
+            coldest = _celsius(min(temps), self.unit_t) if temps else None
+            if word == "veryhot":
+                return coldest is not None and coldest >= 200
+            # Brittle fracture needs a gas that cools when it expands, a real pressure drop and metal that is not far above ambient.
+            h2 = bool(re.search(r"hydrogen|\bh2\b|reformate|syngas", self.fluid, re.I)) or rich(self.visit.get("mix_in") or {}, self.fluid)
+            return not h2 and self.has("letdown") and (coldest is None or coldest < 150)
+        if word == "burner":
+            return self._burner_in_node()
         if word == "own":
             return self.family == "valve"
         raise ValueError(f"Unknown condition in reference_rules.py: {word}")
@@ -386,35 +445,46 @@ class Context:
         here_high = (self.p_here or 0) >= (self.p_other or 0)
         nxt, other_next = self._neighbour("next"), self._beyond(self.other_visit, other)
         hot_here = self.temp_side != "cold"
-        hazards = [f for f in (self.fluid, self.other) if f and (_FLAMMABLE.search(f) or _TOXIC.search(f))]
-        limit = f"design pressure ({_show(self.des_p, self.unit_p)})" if self.des_p is not None else "design pressure"
-        if self.estimated and self.des_p is not None:
-            limit = f"design pressure (not read on the P&ID, estimated {_show(self.des_p, self.unit_p)})"
-            over = f"If pressure exceeds the {limit},"
-        elif self.source_p is not None and self.des_p is not None and self.source_p >= self.des_p:
-            over = f"The source pressure ({_show(self.source_p, self.unit_p)}) is at or above the {limit}, so"
-        elif self.source_p is not None and self.des_p is not None:
-            over = f"{self._normal_p(tag)} If the shut-in pressure of the source exceeds the {limit},"
-        else:
-            over = f"If pressure exceeds the {limit},"
-        over_down, self.down_below = over, self.below_p
-        over_t = f"Temperature at {tag} can exceed the design temperature{f' ({_show(self.des_t, self.unit_t)})' if self.des_t is not None else ''}, and"
-        if self.below_t:
-            here = max((t for t in (self.op_t, _num(self.other_visit.get("t_in"))) if t is not None), default=self.source_t)
-            hotter = f", and the hottest stream upstream of it is at {_show(self.source_t, self.unit_t)}" if self.source_t - here >= 5 else ""
-            over_t = f"{tag} normally sees up to {_show(here, self.unit_t)}{hotter}. If an upset goes above the design temperature ({_show(self.des_t, self.unit_t)}),"
+        # The values decide which wording fits. The wording itself carries no numbers.
+        def over(below: bool, known: bool) -> str:
+            if below:
+                return "leading to potential overpressure (if shut-in pressure exceeds design) and"
+            return "leading to pressure above the design pressure and" if known else "leading to potential overpressure and"
+
+        known_p = not self.estimated and self.source_p is not None and self.des_p is not None
+        over_p = over(self.below_p, known_p)
+        over_t = "leading to potential exceedance of the design temperature and" if self.below_t else "leading to temperature above the design temperature and"
+        over_down, self.down_below = over_p, self.below_p
         if self.side == "outlet":
             after = next((e for e in self.node.get("equipment_items") or [] if e.get("base") == self.visit.get("next_base")), None)
             limits = Context(self.node, after) if after else None
-            passed = _num(self.visit.get("p_out"))
-            over_down, self.down_below = f"If this{f' ({_show(passed, self.unit_p)} in normal operation)' if passed is not None else ''} is above its design pressure,", False
-            if limits and limits.des_p is not None and not limits.estimated and self.source_p is not None and self.source_p >= limits.des_p:
-                over_down = f"The source pressure ({_show(self.source_p, self.unit_p)}) is at or above its design pressure ({_show(limits.des_p, limits.unit_p)}), so"
-            elif limits and limits.des_p is not None and not limits.estimated and self.source_p is not None:
-                over_down = f"{self._normal_p(tag)} If the shut-in pressure of the source exceeds {_show(limits.des_p, limits.unit_p)},"
-                self.down_below = True
+            known = bool(limits and limits.des_p is not None and not limits.estimated and self.source_p is not None)
+            self.down_below = known and self.source_p < limits.des_p
+            over_down = over(self.down_below, known)
         product = str(self.visit.get("fluid_out") or self.fluid)
         jacket = "jacket" in blob.lower()
+        mix_in, mix_out, mix_other = self.visit.get("mix_in") or {}, self.visit.get("mix_out") or {}, self.other_visit.get("mix_in") or {}
+        temp = _celsius(self.op_t, self.unit_t)
+        others = [t for t in (_num(self.other_visit.get("t_in")), _num(self.other_visit.get("t_out"))) if t is not None]
+        temp_other = _celsius(max(others), self.unit_t) if others else None
+        flammable = bool(self.node.get("flammable"))
+        own = (_released(self.fluid, mix_in), _harm(self.fluid, mix_in, temp, flammable=flammable))
+        second = (_released(self.other, mix_other), _harm(self.other, mix_other, temp_other)) if self.other else own
+        risky = lambda fluid: bool(_FLAMMABLE.search(fluid) or _TOXIC.search(fluid))  # noqa: E731
+        worst = second if self.other and risky(self.other) and not risky(self.fluid) else own
+        # What leaves through a burst tube is the fluid in the tubes, also when the node is the burner side.
+        tube = second if self.fire_side and self.other else own
+        high = own if here_high else second
+        out = (_released(product, mix_out), _harm(product, mix_out, temp, flammable=flammable))
+        firebox = "combustion jacket" if jacket else "firebox"
+
+        def inside(fluid: str, harm: str) -> str:
+            if self.type == ref.ELECTRIC:
+                return _loss(fluid, harm)
+            # Inside a fired enclosure even ammonia burns.
+            end = "fire and personnel injury" if _FLAMMABLE.search(fluid) or "fire" in harm else harm
+            return f"Release of {fluid} into the {firebox}, with potential for {end}."
+
         words = {
             "eq": tag,
             "fluid": self.fluid,
@@ -425,34 +495,47 @@ class Context:
             "other_next": other_next,
             "down": nxt if self.side == "outlet" else tag,
             "valve": self.valve or "the control valve",
-            "hazard": _hazard_name(hazards[0]) if hazards else self.fluid,
             "hp_fluid": self.fluid if here_high else other,
             "lp_fluid": other if here_high else self.fluid,
-            "hp_p": _show(max(self.p_here or 0, self.p_other or 0), self.unit_p),
-            "lp_p": _show(min(self.p_here or 0, self.p_other or 0), self.unit_p),
             "lp_next": other_next if here_high else nxt,
             "hot_fluid": self.fluid if hot_here else other,
             "hot_next": nxt if hot_here else other_next,
-            "des_p": f"the {limit}",
-            "des_t": f"the design temperature ({_show(self.des_t, self.unit_t)})" if self.des_t is not None else "the design temperature",
-            "op_t": f"the operating temperature ({_show(self.op_t, self.unit_t)})" if self.op_t is not None else "the operating temperature",
-            "over_p": over,
+            "cold_fluid": other if self.temp_side == "cold" and self.other and not self.series else self.fluid,
+            "cold_next": other_next if self.temp_side == "cold" and self.other and not self.series else nxt,
+            "des_p": "the design pressure",
+            "des_t": "the design temperature",
+            "op_t": "the operating temperature",
+            "over_p": over_p,
             "over_down": over_down,
             "over_t": over_t,
             "product": product,
-            "hazard_out": _hazard_name(product),
-            "own_hazard": _hazard_name(self.fluid),
+            "loc": _loss(*worst),
+            "loc_own": _loss(*own),
+            "loc_hp": _loss(*high),
+            "impact": f"with potential for {worst[1]}",
+            "impact_own": f"with potential for {own[1]}",
+            "impact_hp": f"with potential for {high[1]}",
+            "inside": inside(*tube),
+            "inside_out": inside(*out),
+            "released": own[0],
+            "worst": worst[0],
+            "harm": own[1],
             "body": {ref.PLATE: "plate pack", ref.AIR: "header box"}.get(self.type, "shell"),
-            "firebox": "combustion jacket" if jacket else "firebox",
+            "firebox": firebox,
+            "firing": "with continued heating" if self.type == ref.ELECTRIC else "with continued burner firing",
             "heat_source": "the heating elements stay on" if self.type == ref.ELECTRIC else ("the jacket burner still fires" if jacket else "the burners still fire"),
-            "conversion": "cracking" if re.search(r"crack", blob, re.I) else ("conversion" if self.type == ref.FIRED_REACTOR else "heating"),
+            "heated": "the heating elements" if self.type == ref.ELECTRIC else "the tubes",
+            "conversion": reaction(self.eq) if reacts(self) else "heating",
+            "made": f"{made(self, product)} feed" if product not in {self.fluid, "process fluid"} else "feed",
         }
-        for key in ("fluid", "hp_fluid", "lp_fluid", "hot_fluid"):
+        for key in ("fluid", "hp_fluid", "lp_fluid", "hot_fluid", "conversion"):
             words[key[:1].upper() + key[1:]] = words[key][:1].upper() + words[key][1:]
+        words.update(specifics(self, words))
         return words
 
-    def write(self, text: str, *, trains: bool = False) -> str:
-        out = text.format(**self.words(trains=trains))
+    def write(self, text: str, *, trains: bool = False, words: dict[str, str] | None = None) -> str:
+        out = text.format(**(words or self.words(trains=trains)))
+        out = re.sub(r"(?<=[a-z0-9A-Z)]\. )([a-z])", lambda m: m.group(1).upper(), out)
         return out[:1].upper() + out[1:]
 
 
@@ -489,12 +572,12 @@ def _measured(ctx: Context, prefixes: tuple[str, ...], text: str) -> tuple[bool,
     return False, train_tags(tags)
 
 
-def _recommendations(ctx: Context, rule: ref.Rule) -> list[str]:
+def _recommendations(ctx: Context, rule: ref.Rule, words: dict[str, str] | None = None) -> list[str]:
     out = []
     for text, prefixes in rule.sg:
         if prefixes and _fitted(ctx, prefixes):
             continue
-        said = text.format(**ctx.words(trains=True))
+        said = text.format(**(words or ctx.words(trains=True)))
         marked, transmitters = _measured(ctx, prefixes, text) if prefixes else (False, [])
         if marked:
             continue
@@ -516,19 +599,22 @@ def consequences(ctx: Context, deviation: str, modes: str, *, family: str = "", 
     if ctx.fire_side and family == "heater":
         happened = {m for mode in happened for m in _FIRE_SIDE[ctx.fire_side].get((deviation, mode), "" if mode in _TUBE_MODES else mode).split()}
     out: list[dict[str, Any]] = []
+    words = shared = None
     for rule in ref.RULES.get(family, {}).get(deviation, []):
         if not happened & set(rule.modes) or (rule.types and kind not in rule.types):
             continue
         if not all(ctx.has(word) for word in rule.when):
             continue
         c = rule.c
+        if words is None:
+            words = ctx.words()
+            shared = ctx.words(trains=True) if ctx.trains else words
         if rule.cc == "Safety" and c > 1:
             # Not hazardous, or a pressure or temperature the PFD shows to stay below design: one rank less severe.
-            ctx.words()
             below = {"{over_p}": ctx.below_p, "{over_down}": ctx.down_below, "{over_t}": ctx.below_t}
-            c += int(not ctx.has("own hazard" if "{own_hazard}" in rule.text else "hazard")) + int(any(mark in rule.text and known for mark, known in below.items()))
-        text = f"{ctx.write(rule.text)} {specifics(ctx, family, deviation, rule, happened, ctx.words())}".strip()
-        out.append({"text": text, "c": min(c, 5), "cc": rule.cc, "recommend": _recommendations(ctx, rule)})
+            own = family == "exchanger" and deviation == ref.MORE_P and "{loc_own}" in rule.text
+            c += int(not ctx.has("own hazard" if own else "hazard")) + int(any(mark in rule.text and known for mark, known in below.items()))
+        out.append({"text": ctx.write(rule.text, words=words), "c": min(c, 5), "cc": rule.cc, "recommend": _recommendations(ctx, rule, shared)})
     return out
 
 
@@ -640,7 +726,7 @@ def scenarios(node: dict[str, Any], eq: dict[str, Any], deviation: str) -> list[
         if ctx.has("flammable"):
             fire = consequences(ctx, ref.MORE_P, "fire") or [
                 {
-                    "text": ctx.write("Fire heats {eq} and raises its pressure. Above {des_p} it can rupture and release {hazard}, which feeds the fire."),
+                    "text": ctx.write("External heating of {eq}, leading to pressure build-up and potential rupture. Loss of containment of {worst}, with potential for escalation of the fire and personnel injury."),
                     "c": 2,
                     "cc": "Safety",
                     "recommend": [] if _fitted(ctx, ref.RELIEF) else [ctx.write("Consider a relief valve (PSV) sized for fire on {eq}. It was not identified on the P&ID.", trains=True)],
@@ -650,7 +736,7 @@ def scenarios(node: dict[str, Any], eq: dict[str, Any], deviation: str) -> list[
     elif deviation == ref.LESS_P:
         add(ctx.write("{fluid} supply pressure to {eq} falls."), consequences(ctx, ref.LESS_P, "loss"))
         release = {
-            "text": ctx.write("{own_hazard} escapes from the open vent or drain at {eq} and can expose people nearby."),
+            "text": ctx.write("Release of {released} through the open vent or drain at {eq}, with potential for {harm}."),
             "c": 3 if ctx.has("own hazard") else 5,
             "cc": "Safety",
             "recommend": [ctx.write("Confirm that the vents and drains of {eq} are plugged, capped or locked closed.", trains=True)],
@@ -671,7 +757,7 @@ def scenarios(node: dict[str, Any], eq: dict[str, Any], deviation: str) -> list[
             add(f"{here.valve} fails and overheats {here.tag}.", consequences(here, ref.MORE_T, "heat"), here.valve)
     elif deviation == ref.LESS_T:
         listed(ref.LESS_T, ref.LESS_T)
-        if ctx.phase == "gas" and ctx.has("letdown") and not ctx.has("hydrogen"):  # Hydrogen-rich gas does not cool when it is throttled.
+        if ctx.phase == "gas" and ctx.has("chill") and not ctx.has("hydrogen"):  # Hydrogen-rich gas does not cool when it is throttled.
             for name in train_tags([str(v.get("tag")) for v in controls]):
                 here = Context(node, eq, valve=name)
                 first = next(str(v.get("tag")) for v in controls if str(v.get("tag")).startswith(name.split("/")[0]))
