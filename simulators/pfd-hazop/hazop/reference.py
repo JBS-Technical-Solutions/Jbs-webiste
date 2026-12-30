@@ -541,9 +541,20 @@ class Context:
 
 # --- Rows --------------------------------------------------------------------------------------
 
+def _drawn(ctx: Context) -> list[dict[str, Any]]:
+    """Everything the P&ID shows for the node, with the protection read beside it."""
+    extra = [{"tag": r["tag"], "equipment": r["base"], "alarms": r["marks"], "duty": r.get("duty")} for r in ctx.node.get("protection") or []]
+    read = {r["tag"] for r in extra}
+    return [*(i for i in [*(ctx.node.get("instruments") or []), *(ctx.node.get("valves") or [])] if i.get("tag") not in read), *extra]
+
+
 def _fitted(ctx: Context, prefixes: tuple[str, ...]) -> bool:
     """True when the P&ID shows one of these tags on this equipment."""
-    for item in [*(ctx.node.get("instruments") or []), *(ctx.node.get("valves") or [])]:
+    if prefixes and prefixes[0] == "BSL" and any(r.get("duty") == "flame" or tag_prefix(r["tag"]) == "BI" for r in ctx.node.get("protection") or [] if r["base"] == ctx.base):
+        return True
+    for item in _drawn(ctx):
+        if item.get("duty") in {"flame", "combustion"} and prefixes == ref.ANALYSER:
+            continue
         owner = str(item.get("equipment") or "")
         if owner and not owner.startswith(ctx.base):
             continue
@@ -562,8 +573,10 @@ def _measured(ctx: Context, prefixes: tuple[str, ...], text: str) -> tuple[bool,
     names = ("PD", "DP") if variable == "PD" else (variable,)
     marks = {level * 2} if "trip" in text else {level, level * 2}
     tags = []
-    for item in ctx.node.get("instruments") or []:
+    for item in _drawn(ctx):
         owner, prefix = str(item.get("equipment") or ""), tag_prefix(item.get("tag"))
+        if item.get("duty") == "flame":
+            continue
         if owner and not owner.startswith(ctx.base) or not any(re.fullmatch(name + r"(I|T|IT|IC|ICA|E)", prefix) for name in names):
             continue
         if marks & set(item.get("alarms") or []):

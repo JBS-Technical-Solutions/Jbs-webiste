@@ -696,7 +696,7 @@ export default function HazopApp({ className = "" }: { className?: string }) {
                               } ${col.key === "safety_indication" ? "text-center" : ""}`}
                               title={col.key === "deviation" ? row.deviation : fmt(row[col.key])}
                             >
-                              <span className={col.key === "consequences" ? "whitespace-pre-line" : "line-clamp-4"}>{text}</span>
+                              <span className={col.key === "consequences" || col.key === "safeguards" ? "whitespace-pre-line" : "line-clamp-4"}>{text}</span>
                             </td>
                             );
                           })}

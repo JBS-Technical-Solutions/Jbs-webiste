@@ -18,6 +18,7 @@ from .color_nodes import color_designs, paths_from_color_nodes, read_color_nodes
 from .drawing_marks import add_drawing_marks, check_normally_closed
 from .paths import _base, _pid_design_headers, header_designs, match_pid, merge_designs, trace_pfd_nodes
 from .pdf_text import extract_pdf_items
+from .protection import read_protection
 from .spec import load_piping_spec
 from .tag_check import drop_unread_tags, tags_in, tags_on_drawing
 
@@ -223,6 +224,19 @@ def run_job(
         for path in pfd["paths"].get("nodes") or []:
             path["pid"] = {"designs": {b: designs.get(b, {}) for b in path.get("equipment_bases") or []}}
 
+    protection: dict[str, Any] = {}
+    if pid_text and not use_sample_graphs:
+        note("Reading alarm marks, interlocks and protection notes on the P&ID.")
+        try:
+            bases = {_base(str(e.get("tag") or "")) for e in pfd.get("equipment") or []}
+            bases |= {b for path in (pfd.get("paths") or {}).get("nodes") or [] for b in path.get("equipment_bases") or []}
+            if scan is not None:
+                protection = read_protection(scan.clean_pdf, marked_pages, {s.page: s.index for s in scan.sheets}, bases)
+            else:
+                protection = read_protection(pid_path, dict(enumerate(pid_text, start=1)), None, bases)
+        except Exception as exc:  # noqa: BLE001
+            note(f"Alarm marks could not be read ({type(exc).__name__}: {exc}).")
+
     sources_kg = {"pfd": pfd_path.name, "pid": pid_path.name, "spec": spec_path.name, "matrix": matrix_path.name}
     extract_path = work / "extract" / "hazop_extract.json"
     kg_path = work / "kg" / "hazop_kg.json"
@@ -304,6 +318,8 @@ def run_job(
         if mode == "agent"
         else "Building the knowledge graph from the program OCR extract."
     )
+    if protection:
+        pid = {**pid, "protection": protection}
     kg = build_kg(
         interpreter=mode,
         pfd=pfd,

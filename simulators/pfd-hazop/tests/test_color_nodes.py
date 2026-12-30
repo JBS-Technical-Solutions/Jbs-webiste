@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from hazop.color_nodes import _clean_tags, paths_from_color_nodes, read_color_nodes  # noqa: E402
 from hazop.color_sheets import scan_color_nodes  # noqa: E402
-from hazop.engine import _safeguards_for  # noqa: E402
+from hazop.safeguards import Guard, attach  # noqa: E402
 from hazop.flow_rules import order_causes  # noqa: E402
 
 RED = (1, 0, 0)
@@ -175,13 +175,16 @@ class NodeTagTest(unittest.TestCase):
             ],
         )
 
-    def test_coloured_node_names_every_instrument_without_extra_credit(self):
-        instruments = [{"tag": f"TIC-20203{c}"} for c in "ABCDE"] + [{"tag": "TI-20110"}]
-        _text, tags, credits = _safeguards_for("More Temperature", instruments, [], False, "Feed")
-        self.assertEqual(tags, "TIC-20203A, TIC-20203B, TIC-20203C")
-        _text, every, every_credits = _safeguards_for("More Temperature", instruments, [], False, "Feed", every=True)
-        self.assertEqual(every, "TIC-20203A/B/C/D/E, TI-20110")
-        self.assertEqual(every_credits, credits)
+    def test_parallel_instruments_share_one_safeguard_and_one_credit(self):
+        eq = {"tag": "R-20201", "base": "R-20201", "name": "Reactor", "kind": "reactor", "purpose": "R-20201A/B/C/D/E reactor."}
+        node = {"kind": "path", "equipment_items": [eq], "valves": [],
+                "instruments": [{"tag": f"TI-20203{c}", "equipment": "R-20201", "alarms": ["HH"]} for c in "ABCDE"] + [{"tag": "TI-20210", "equipment": "R-20201"}]}
+        attach(node, {}, [eq])
+        cons = [{"text": "High temperature in R-20201A–E.", "c": 3, "cc": "Safety"}]
+        text, tags, credits, _advice = Guard(node, [eq]).choose("More Temperature", {"cause": "R-20201A–E is overheated.", "valve_tag": "R-20201"}, cons)
+        self.assertEqual(tags, "TI-20203A–E")
+        self.assertEqual(credits, 1)
+        self.assertNotIn("TI-20210", text)
 
 
 if __name__ == "__main__":

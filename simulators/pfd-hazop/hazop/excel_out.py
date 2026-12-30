@@ -75,6 +75,21 @@ def _contents_sheet(wb: Workbook, nodes: list[dict[str, Any]], fill: PatternFill
     ws.freeze_panes = "A2"
 
 
+def _lines(text: object, width: int) -> int:
+    return sum(len(part) // width + 1 for part in str(text or "").split("\n"))
+
+
+def _fit_merged(ws, start: int, rows: list[dict[str, Any]]) -> None:
+    """Excel does not grow rows for merged cells, so make room for the safeguards of this cause."""
+    need = max(_lines(rows[0].get("safeguards"), 52), _lines(rows[0].get("causes"), 40), _lines(rows[0].get("tag"), 20))
+    have = [max(_lines(row.get("consequences"), 52), _lines(row.get("recommendation"), 34)) for row in rows]
+    if need <= sum(have):
+        return
+    extra = -(-(need - sum(have)) // len(rows))
+    for i, lines in enumerate(have):
+        ws.row_dimensions[start + i].height = min(409, 15 * (lines + extra))
+
+
 def write_workbook(
     path: Path,
     *,
@@ -196,13 +211,14 @@ def write_workbook(
                 )
                 cell.border = thin
             if span > 1:
+                _fit_merged(ws, r, node_rows[idx:idx + span])
                 for col in (2, 4, 5, 6):
                     merges.append((r, r + span - 1, col))
             r += 1
         for start, end, col in merges:
             ws.merge_cells(start_row=start, start_column=col, end_row=end, end_column=col)
         r += 1
-    widths = [22, 42, 54, 48, 22, 16, 6, 6, 10, 36]
+    widths = [22, 42, 54, 56, 22, 16, 6, 6, 10, 36]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.freeze_panes = "A6"

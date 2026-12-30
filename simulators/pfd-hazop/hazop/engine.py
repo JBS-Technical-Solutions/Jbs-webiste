@@ -6,11 +6,12 @@ import re
 from typing import Any
 
 from .flow_rules import order_causes, order_valves, review_notes
+from .indication import Fluids, safety_indication
 from .matrix import action_for_risk, lookup_risk, risk_band_label
-from .reference import named_fluid
+from .reference import Context, named_fluid
 from .reference import scenarios as reference_scenarios
-from .reference import train_tags as _train_tags
 from .repeats import merge_repeats
+from .safeguards import Guard, attach
 from .spec import lookup_spec
 from .tags import (
     area_codes,
@@ -194,202 +195,6 @@ def _line_design(pid: dict[str, Any], spec: dict[str, Any], eq_tag: str) -> dict
     return best or {}
 
 
-def _tags_with_prefix(items: list[str], prefixes: tuple[str, ...]) -> list[str]:
-    found = []
-    ordered = tuple(sorted(prefixes, key=len, reverse=True))
-    for tag in items:
-        letters = tag_prefix(tag)
-        if letters in ordered and tag not in found:
-            found.append(tag)
-    return found
-
-
-def _join_tags(tags: list[str], limit: int = 3) -> str:
-    return ", ".join(tags[:limit])
-
-
-# Instruments that show each deviation. Used for coloured nodes, where every marked item is studied.
-_FLOW_MONITORS = ("FI", "FT", "FIT", "XS", "HS")
-_PRESSURE_MONITORS = ("PI", "PT", "PIT", "PDI", "PDT", "DPI", "DPT")
-_TEMPERATURE_MONITORS = ("TI", "TT", "TIT", "TE", "TW", "TY")
-_LEVEL_MONITORS = ("LI", "LT", "LIT", "LG")
-_MONITORS = {
-    "No / Low Flow": _FLOW_MONITORS,
-    "High Flow": _FLOW_MONITORS,
-    "More Pressure": _PRESSURE_MONITORS,
-    "Less Pressure": _PRESSURE_MONITORS,
-    "More Temperature": _TEMPERATURE_MONITORS,
-    "Less Temperature": _TEMPERATURE_MONITORS,
-    "More Level": _LEVEL_MONITORS,
-    "Less Level": _LEVEL_MONITORS,
-}
-
-
-def _safeguards_for(
-    deviation: str,
-    instruments: list[dict[str, Any]],
-    valves: list[dict[str, Any]],
-    vessel: bool,
-    equipment_name: str,
-    every: bool = False,
-) -> tuple[str, str, int]:
-    """Safeguard text, tags and credits. every=True names all matching tags instead of the first three."""
-    inst_tags = [norm_tag(i.get("tag")) for i in instruments if i.get("tag")]
-    valve_tags = [norm_tag(v.get("tag")) for v in valves if v.get("tag")]
-    all_tags = inst_tags + [t for t in valve_tags if t not in inst_tags]
-    psvs = [norm_tag(v.get("tag")) for v in valves if is_psv(v.get("tag"), v.get("kind"))]
-    psvs += [t for t in inst_tags if is_psv(t) and t not in psvs]
-    notes: list[str] = []
-    tags: list[str] = []
-    credits = 0
-
-    def add(found: list[str], sentence: str, credit: int) -> None:
-        nonlocal credits
-        if not found:
-            return
-        shown = found if every else found[:3]
-        tags.extend(shown)
-        notes.append(sentence.format(tags=", ".join(_train_tags(shown)) if every else _join_tags(found), name=equipment_name))
-        credits += credit
-
-    p_alarm = _tags_with_prefix(all_tags, ("PAHH", "PAH", "PALL", "PAL", "PSHH", "PSH", "PSLL", "PSL"))
-    p_ctrl = _tags_with_prefix(all_tags, ("PIC", "PCV", "PV"))
-    p_ind = _tags_with_prefix(all_tags, ("PI", "PT", "PIT", "PDI"))
-    f_alarm = _tags_with_prefix(all_tags, ("FALL", "FAL", "FAHH", "FSLL", "FSL", "FSHH"))
-    f_ctrl = _tags_with_prefix(all_tags, ("FIC", "FCV", "FV"))
-    f_ind = _tags_with_prefix(all_tags, ("FI", "FT", "FIT"))
-    t_alarm = _tags_with_prefix(all_tags, ("TAHH", "TAH", "TALL", "TAL"))
-    t_ctrl = _tags_with_prefix(all_tags, ("TIC", "TCV", "TV"))
-    t_ind = _tags_with_prefix(all_tags, ("TI", "TT", "TIT", "TE", "TW"))
-    l_alarm = _tags_with_prefix(all_tags, ("LAHH", "LAH", "LALL", "LAL", "LSHH", "LSLL"))
-    l_ctrl = _tags_with_prefix(all_tags, ("LIC", "LCV", "LV"))
-    l_ind = _tags_with_prefix(all_tags, ("LI", "LT", "LIT", "LG"))
-    xv = _tags_with_prefix(all_tags, ("XV", "SDV", "BDV"))
-    checks = _tags_with_prefix(all_tags, ("CK", "NRV"))
-    analyzers = _tags_with_prefix(all_tags, ("AIC", "AI", "AT", "AY"))
-
-    if deviation == "More Pressure":
-        add(psvs, "Overpressure on {name} is relieved by {tags}.", 2)
-        add(p_alarm, "High-pressure alarm / trip {tags} is provided on {name}.", 2)
-        add(p_ctrl, "Pressure on {name} is controlled by {tags}.", 1)
-        if not notes:
-            add(p_ind, "Pressure on {name} is indicated by {tags}. Confirm whether a high-pressure trip or PSV is also fitted.", 0)
-        if not notes:
-            notes.append(f"No PSV, high-pressure trip, or pressure control loop was identified on the P&ID for {equipment_name}. Confirm overpressure protection.")
-    elif deviation == "Less Pressure":
-        add(p_alarm, "Low-pressure alarm {tags} is provided on {name}.", 1)
-        add(p_ctrl, "Pressure on {name} is controlled by {tags}.", 1)
-        add(xv, "Isolation / shutdown valve {tags} can stop feed or isolate {name} on low pressure.", 1)
-        if not notes:
-            add(p_ind, "Pressure on {name} is indicated by {tags}. Confirm low-pressure response.", 0)
-        if not notes:
-            notes.append(f"No low-pressure alarm or pressure control was identified on the P&ID for {equipment_name}. Confirm the low-pressure response.")
-    elif deviation == "No / Low Flow":
-        add(f_alarm, "Low-flow alarm {tags} is provided on {name}.", 1)
-        add(f_ctrl, "Flow through {name} is controlled by {tags}.", 1)
-        add(xv, "Shutdown / isolation valve {tags} is available on the {name} path.", 1)
-        if not notes:
-            add(f_ind, "Flow through {name} is indicated by {tags}. Confirm the low-flow response.", 0)
-        if not notes:
-            notes.append(f"No low-flow alarm, flow control, or shutdown valve was identified on the P&ID for {equipment_name}. Confirm the low-flow response.")
-    elif deviation == "High Flow":
-        add(f_alarm, "High-flow alarm {tags} is provided on {name}.", 1)
-        add(f_ctrl, "High flow through {name} is limited by {tags}.", 1)
-        if not notes:
-            add(f_ind, "Flow through {name} is indicated by {tags}. Confirm whether a high-flow trip is fitted.", 0)
-        if not notes:
-            notes.append(f"No flow control valve or high-flow alarm was identified on the P&ID for {equipment_name}. Confirm how high flow is limited.")
-    elif deviation == "Reverse Flow":
-        add(checks, "Check valve {tags} is installed to stop reverse flow through {name}.", 2)
-        add(xv, "Isolation valve {tags} can be closed to stop reverse flow at {name}.", 1)
-        if not notes:
-            notes.append(f"No check valve was identified on the P&ID for {equipment_name}. Confirm reverse-flow protection.")
-    elif deviation == "More Temperature":
-        add(t_alarm, "High-temperature alarm / trip {tags} is provided on {name}.", 2)
-        add(t_ctrl, "Temperature on {name} is controlled by {tags}.", 1)
-        if not notes:
-            add(t_ind, "Temperature on {name} is indicated by {tags}. Confirm whether a high-temperature trip is fitted.", 0)
-        if not notes:
-            notes.append(f"No temperature control or high-temperature alarm was identified on the P&ID for {equipment_name}. Confirm high-temperature protection.")
-    elif deviation == "Less Temperature":
-        add(t_alarm, "Low-temperature alarm {tags} is provided on {name}.", 1)
-        add(t_ctrl, "Temperature on {name} is controlled by {tags}.", 1)
-        if not notes:
-            add(t_ind, "Temperature on {name} is indicated by {tags}. Confirm the low-temperature response.", 0)
-        if not notes:
-            notes.append(f"No temperature control or low-temperature alarm was identified on the P&ID for {equipment_name}. Confirm the low-temperature response.")
-    elif deviation.startswith("Composition"):
-        add(analyzers, "Composition on {name} is monitored by {tags}.", 1)
-        if not notes:
-            notes.append(f"No analyser was identified on the P&ID for {equipment_name}. Confirm composition monitoring.")
-    elif deviation == "More Level":
-        add(l_alarm, "High-level alarm {tags} is provided on {name}.", 1)
-        add(l_ctrl, "Level in {name} is controlled by {tags}.", 1)
-        if not notes:
-            add(l_ind, "Level in {name} is indicated by {tags}. Confirm the high-level response.", 0)
-        if not notes:
-            notes.append(f"No level alarm or level control was identified on the P&ID for {equipment_name}. Confirm high-level protection.")
-    elif deviation == "Less Level":
-        add(l_alarm, "Low-level alarm {tags} is provided on {name}.", 1)
-        add(l_ctrl, "Level in {name} is controlled by {tags}.", 1)
-        if not notes:
-            add(l_ind, "Level in {name} is indicated by {tags}. Confirm the low-level response.", 0)
-        if not notes:
-            notes.append(f"No level alarm or level control was identified on the P&ID for {equipment_name}. Confirm low-level protection.")
-    else:
-        notes.append(f"Review P&ID safeguards for {deviation} on {equipment_name}.")
-
-    if vessel and deviation in {"More Level", "Less Level"} and not tags:
-        add(l_ind, "Level in {name} is indicated by {tags}.", 0)
-    if every:
-        # Indication alone is not a barrier, so it is listed without credit.
-        seen = _tags_with_prefix(inst_tags, _MONITORS.get(deviation, ()))
-        add([t for t in seen if t not in tags], "Related instruments on the P&ID: {tags}.", 0)
-
-    uniq: list[str] = []
-    for t in tags:
-        if t not in uniq:
-            uniq.append(t)
-    if every:
-        uniq = _train_tags(uniq)
-    text = " ".join(notes)
-    return text, ", ".join(uniq) if uniq else "-", min(credits, 3)
-
-
-_SAFETY_ORDER = ("S", "A", "€")
-
-
-def _consequence_symbols(cons: dict[str, Any]) -> set[str]:
-    """Map one consequence to S (safety), A (asset) and/or € (environment)."""
-    cc = str(cons.get("cc") or "").strip().lower()
-    text = str(cons.get("text") or "").lower()
-    found: set[str] = set()
-    if cc in {"asset", "a"}:
-        found.add("A")
-    elif cc in {"environment", "environmental", "env"}:
-        found.add("€")
-    elif cc in {"safety", "health", "s"}:
-        found.add("S")
-
-    if "S" in found:
-        # Only a release to the surroundings also touches the environment.
-        if any(word in text.replace("release of trapped pressure", "") for word in ("loss of containment", "release of", "spill", "emission")):
-            found.add("€")
-        if any(word in text for word in ("rupture", "equipment damage", "damage to", "collapse", "overheating")):
-            found.add("A")
-    if not found:
-        found.add("S")
-    return found
-
-
-def _safety_indication(consequences: list[dict[str, Any]]) -> str:
-    """Symbols for the safeguard that answers these consequences."""
-    found: set[str] = set()
-    for cons in consequences:
-        found |= _consequence_symbols(cons)
-    return " ".join(symbol for symbol in _SAFETY_ORDER if symbol in found)
-
-
 def _fluid_flags(eq: dict[str, Any], pid: dict[str, Any]) -> dict[str, bool]:
     blob = " ".join(
         [
@@ -502,6 +307,15 @@ def _flow_visits(path: dict[str, Any], base: str, streams: dict[str, Any]) -> li
     return out
 
 
+def _mass_flow(stream: dict[str, Any]) -> float | None:
+    """Mass flow in kg/h, used only to judge the size of a release."""
+    for key, factor in (("mass_flow_kg_hr", 1.0), ("mass_flow_lb_hr", 0.4536)):
+        value = stream.get(key)
+        if isinstance(value, (int, float)) and value > 0:
+            return float(value) * factor
+    return None
+
+
 def _stream_visit(inlet_id: str, outlet_id: str, streams: dict[str, Any]) -> dict[str, Any]:
     inlet, outlet = streams.get(inlet_id) or {}, streams.get(outlet_id) or {}
     return {
@@ -515,6 +329,7 @@ def _stream_visit(inlet_id: str, outlet_id: str, streams: dict[str, Any]) -> dic
         "p_out": outlet.get("pressure_barg"),
         "mix_in": inlet.get("mole_fractions") or {},
         "mix_out": outlet.get("mole_fractions") or {},
+        "flow": _mass_flow(inlet) or _mass_flow(outlet),
     }
 
 
@@ -1849,19 +1664,15 @@ def draft_worksheet(
         )
         order_valves(node)
         node["review"] = review_notes(node)
+        items = node.get("equipment_items") or ([] if node.get("kind") == "path" else [_node_item(node)])
+        attach(node, pid, items)
+        guard = Guard(node, items)
+        fluids = Fluids(list(guard.ctx.values()))
         deviations = list(STANDARD_DEVIATIONS)
         kinds = {str(k or "").lower() for k in (node.get("kind"), *(e.get("kind") for e in node.get("equipment_items") or []))}
         if kinds & VESSEL_KINDS or "KO" in str(node.get("name") or "").upper():
             deviations.extend([("More", "Level", "More Level"), ("Less", "Level", "Less Level")])
         for guide, parameter, deviation in deviations:
-            sg_text, sg_tags, credits = _safeguards_for(
-                deviation,
-                node.get("instruments") or [],
-                node.get("valves") or [],
-                str(node.get("kind") or "").lower() in VESSEL_KINDS,
-                _equipment_label(node),
-                every=bool(node.get("color_node")),
-            )
             grouped: list[dict[str, Any]] = []
             by_cause: dict[str, dict[str, Any]] = {}
             for cause in order_causes(node, _scenarios(node, deviation, flags)):
@@ -1883,7 +1694,8 @@ def draft_worksheet(
                 if not consequences:
                     continue
                 span = len(consequences)
-                indication = _safety_indication(consequences)
+                indication = safety_indication(consequences, fluids)
+                sg_text, sg_tags, credits, shared = guard.choose(deviation, cause, consequences)
                 for cons_i, cons in enumerate(consequences):
                     text = " ".join(str(cons.get("text") or "").split())
                     cons_text = f"{cons_i + 1}. {text}" if span > 1 else text
@@ -1896,8 +1708,10 @@ def draft_worksheet(
                     advice = list(cons.get("recommend") or [])
                     if isinstance(risk, int) and risk <= 5:
                         rec = action_for_risk(matrix, risk) or "Review safeguards and reduce risk."
-                    elif sg_tags == "-" and not advice:
-                        rec = f"Confirm whether {_equipment_label(node)} has an independent safeguard for {deviation}."
+                    elif sg_tags == "-" and cons_i == 0 and not any(c.get("recommend") for c in consequences):
+                        advice.append(f"Confirm whether {_equipment_label(node)} has an independent safeguard for {deviation}.")
+                    if cons_i == 0:
+                        advice += shared
                     rows.append(
                         {
                             "node_id": node["node_id"],
@@ -1922,6 +1736,8 @@ def draft_worksheet(
                             "cause_valve": cause.get("valve_tag") or "",
                         }
                     )
+        node["review"] = [*node["review"], *guard.review()]
+        node.pop("protection", None)
     _number_rows(rows)
     _write_advice(rows)
     _refer_repeats(rows)

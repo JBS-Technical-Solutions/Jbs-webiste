@@ -75,6 +75,7 @@ def merge_repeats(node: dict[str, Any], causes: list[dict[str, Any]]) -> list[di
             joined[members[0]] = {
                 **causes[members[0]],
                 "cause": _filled_cause(text, tags, by_train),
+                "valve_tags": tags,
                 "consequences": [
                     {**old, "text": _filled(t, tags), "recommend": [_filled(r, tags) for r in recs]}
                     for old, (t, _c, _cc, recs) in zip(causes[members[0]]["consequences"], said)
