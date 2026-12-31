@@ -676,25 +676,19 @@ export default function HazopApp({ className = "" }: { className?: string }) {
                           }`}
                         >
                           {TABLE_COLS.map((col) => {
-                            const span = row.cause_span ?? 1;
-                            const shared =
-                              col.key === "causes" ||
-                              col.key === "safeguards" ||
-                              col.key === "tag" ||
-                              col.key === "safety_indication";
-                            if (shared && span === 0) return null;
+                            const referring = String(row.consequences || "").startsWith("Refer to ");
+                            const hide = referring && col.key !== "deviation" && col.key !== "causes" && col.key !== "consequences";
                             const raw = col.key === "deviation" && !showDeviation ? "" : row[col.key];
-                            const text = col.key === "deviation" && !showDeviation ? "" : fmt(raw);
+                            const text = hide || (col.key === "deviation" && !showDeviation) ? "" : fmt(raw);
                             return (
                             <td
                               key={col.key}
-                              rowSpan={shared && span > 1 ? span : undefined}
                               className={`max-w-[260px] px-4 py-3 align-top ${
                                 col.key === "tag" || col.key === "deviation" || col.key === "safety_indication"
                                   ? "font-mono text-[13px] text-accent-deep"
                                   : "text-ink"
                               } ${col.key === "safety_indication" ? "text-center" : ""}`}
-                              title={col.key === "deviation" ? row.deviation : fmt(row[col.key])}
+                              title={hide ? "" : col.key === "deviation" ? row.deviation : fmt(row[col.key])}
                             >
                               <span className={col.key === "consequences" || col.key === "safeguards" ? "whitespace-pre-line" : "line-clamp-4"}>{text}</span>
                             </td>

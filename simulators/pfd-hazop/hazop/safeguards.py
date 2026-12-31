@@ -213,6 +213,7 @@ class Guard:
         self.valves = {norm_tag(v.get("tag")): v for v in [*(node.get("valves") or []), *(node.get("pid_symbols") or [])] if v.get("tag")}
         self.loops = self._merge(node.get("protection") or [])
         self.used_outside: set[str] = set()
+        self.lines: list[dict[str, str]] = []
 
     def _merge(self, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """One record per loop: the transmitter, indicator, switch and alarm of one measurement."""
@@ -339,10 +340,15 @@ class Guard:
         if base not in self.items:
             own = _base(cause.get("valve_tag"))
             base = own if own in self.items else named[0] if named else ""
+        # The valve may sit downstream. The blocked path starts at the equipment named after "path from".
+        start = re.search(r"path from ([A-Z]{1,4}-\d{1,5})", text)
+        held = bool(start and start.group(1) in self.items and "is blocked" in low)
+        if held:
+            base, valve = start.group(1), {}
         whole = not base
         if whole:
             base = (self.path[-1] if "outlet" in low else self.path[0]) if self.path else ""
-        side = _pid_side(self.node, valve, self.items[base]) if valve and base in self.items else ""
+        side = "outlet" if held else _pid_side(self.node, valve, self.items[base]) if valve and base in self.items else ""
         ctx = self.ctx.get(base)
         together = low.startswith("all of") or "instrument air" in low
         one = bool(ctx and failed and not together and _valve_train(self.node, ctx.letters, failed[0]))
@@ -675,8 +681,10 @@ class Guard:
             chosen.append(line)
             self.used_outside |= {g["tag"] for g in group if g["outside"]}
         if not chosen:
+            self.lines = [{"text": NONE_FOUND, "tag": "-"}]
             return NONE_FOUND, "-", 0, []
         chosen.sort(key=lambda line: line[0])
+        self.lines = [{"text": line[1], "tag": _short(line[2])} for line in chosen]
         text = "\n".join(f"{i}. {line[1]}" for i, line in enumerate(chosen, 1))
         tags = ", ".join(_short(line[2]) for line in chosen)
         # Several layers on one parameter count once, and so do all operator alarms together.

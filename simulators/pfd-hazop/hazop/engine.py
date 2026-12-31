@@ -5,8 +5,10 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .flow_rules import order_causes, order_valves, review_notes
+from .flow_rules import distinguish_outlets, order_causes, order_valves, review_notes
 from .indication import Fluids, safety_indication
+from .likelihood import likelihood
+from .severity import severity
 from .matrix import action_for_risk, lookup_risk, risk_band_label
 from .reference import Context, named_fluid
 from .reference import scenarios as reference_scenarios
@@ -498,6 +500,7 @@ def build_path_nodes(pfd: dict[str, Any], pid: dict[str, Any], spec: dict[str, A
                 "pid_lines": pid_info.get("lines") or [],
                 "pid_connectors": pid_info.get("connectors") or [],
                 "side_branches": path.get("side_branches") or [],
+                "branch_valves": (path.get("color_node") or {}).get("branch_valves") or path.get("branch_valves") or [],
                 "color": path.get("color") or "",
                 "color_node": path.get("color_node") or {},
                 "matched_pid": bool(pid_info.get("equipment_pages") and any((pid_info.get("equipment_pages") or {}).values())),
@@ -1689,20 +1692,20 @@ def draft_worksheet(
                 item = {**cause, "consequences": list(cause.get("consequences") or [])}
                 by_cause[key] = item
                 grouped.append(item)
-            for cause in merge_repeats(node, grouped):
+            for cause in distinguish_outlets(node, merge_repeats(node, grouped)):
                 consequences = [c for c in (cause.get("consequences") or []) if str(c.get("text") or "").strip()]
                 if not consequences:
                     continue
                 span = len(consequences)
-                indication = safety_indication(consequences, fluids)
                 sg_text, sg_tags, credits, shared = guard.choose(deviation, cause, consequences)
+                # L is the initiating-event likelihood of the cause. Safeguard credits stay on the safeguard list.
+                found_l = likelihood(cause["cause"], matrix)
                 for cons_i, cons in enumerate(consequences):
                     text = " ".join(str(cons.get("text") or "").split())
                     cons_text = f"{cons_i + 1}. {text}" if span > 1 else text
-                    c_idx = int(cons.get("c") or 4)
+                    c_idx = severity(cons)
                     cc = str(cons.get("cc") or "Safety")
-                    base_l = _base_likelihood(deviation)
-                    final_l = min(6, base_l + credits)
+                    final_l = found_l if found_l is not None else _base_likelihood(deviation)
                     risk = lookup_risk(matrix, c_idx, final_l)
                     rec = ""
                     advice = list(cons.get("recommend") or [])
@@ -1726,7 +1729,8 @@ def draft_worksheet(
                             "cc": cc,
                             "safeguards": sg_text,
                             "tag": sg_tags,
-                            "safety_indication": indication,
+                            "sg_items": list(guard.lines),
+                            "safety_indication": safety_indication(cons, fluids),
                             "c": c_idx,
                             "l": final_l,
                             "risk": risk,
@@ -1739,8 +1743,10 @@ def draft_worksheet(
         node["review"] = [*node["review"], *guard.review()]
         node.pop("protection", None)
     _number_rows(rows)
-    _write_advice(rows)
     _refer_repeats(rows)
+    _write_advice(rows)
+    _blank_refer_rows(rows)
+    rows = _safeguard_rows(rows)
     return {"nodes": nodes, "rows": rows}
 
 
@@ -1748,7 +1754,7 @@ def _write_advice(rows: list[dict[str, Any]]) -> None:
     """Add the reference recommendations. One that repeats in a node points to the row that states it."""
     stated: dict[tuple[str, str], str] = {}
     for row in rows:
-        number = str(row["consequences"]).split(" ", 1)[0].rstrip(".")
+        number = str(row.get("serial") or str(row["consequences"]).split(" ", 1)[0]).rstrip(".")
         parts = [row["recommendation"]] if row["recommendation"] else []
         earlier: list[str] = []
         for text in row.pop("advice"):
@@ -1763,16 +1769,34 @@ def _write_advice(rows: list[dict[str, Any]]) -> None:
         row["recommendation"] = " ".join(parts)
 
 
+_REFER_BLANK = ("safeguards", "tag", "safety_indication", "c", "l", "risk", "risk_display", "recommendation")
+
+
+def _blank_refer_rows(rows: list[dict[str, Any]]) -> None:
+    """A referred consequence is already ranked on the row it points to."""
+    for row in rows:
+        if not str(row.get("consequences") or "").lower().startswith("refer to "):
+            continue
+        for key in _REFER_BLANK:
+            row[key] = ""
+        row["sg_items"] = []
+
+
 def _refer_repeats(rows: list[dict[str, Any]]) -> None:
-    """Write a consequence once in a node. The same text further down refers to its serial number and keeps its own ranking."""
+    """Write a consequence once in a node. A later row with the same text only refers to that serial number."""
     stated: dict[tuple[str, str], str] = {}
     for row in rows:
-        number = str(row["consequences"]).split(" ", 1)[0].rstrip(".")
-        key = (str(row["node_id"]), _strip_serial(row["consequences"]))
+        text = _strip_serial(row["consequences"])
+        if text.lower().startswith("refer to "):
+            continue
+        number = str(row.get("serial") or str(row["consequences"]).split(" ", 1)[0]).rstrip(".")
+        key = (str(row["node_id"]), text)
         if key in stated:
-            row["consequences"] = f"{number}. Refer to {stated[key]}."
+            row["serial"] = stated[key]
+            row["consequences"] = f"Refer to {stated[key]}"
         else:
             stated[key] = number
+            row["serial"] = number
 
 
 def _strip_serial(text: object) -> str:
@@ -1781,12 +1805,18 @@ def _strip_serial(text: object) -> str:
 
 
 def _number_rows(rows: list[dict[str, Any]]) -> None:
-    """Serial numbers per node: deviation 1, cause 1.1, consequence 1.1.1."""
+    """Serial numbers per node: deviation 1, cause 1.1, consequence 1.1.1.
+
+    A consequence is numbered only the first time its text is written in the node.
+    The same text later is left for _refer_repeats and does not take a new number.
+    """
     dev_no = 0
     cause_no = 0
     cons_no = 0
+    place_no = 0
     prev_node = None
     prev_dev = None
+    stated: set[tuple[str, str]] = set()
     for row in rows:
         node_id = row.get("node_id")
         deviation = _strip_serial(row.get("deviation"))
@@ -1794,6 +1824,7 @@ def _number_rows(rows: list[dict[str, Any]]) -> None:
             dev_no = 0
             prev_dev = None
             prev_node = node_id
+            stated = set()
         if deviation != prev_dev:
             dev_no += 1
             cause_no = 0
@@ -1802,7 +1833,35 @@ def _number_rows(rows: list[dict[str, Any]]) -> None:
         if span is None or int(span) > 0:
             cause_no += 1
             cons_no = 0
-        cons_no += 1
+            place_no = 0
+        place_no += 1
+        row["place"] = f"{dev_no}.{cause_no}.{place_no}"
+        text = _strip_serial(row.get("consequences"))
         row["deviation"] = f"{dev_no}. {deviation}"
         row["causes"] = f"{dev_no}.{cause_no}. {_strip_serial(row.get('causes'))}"
-        row["consequences"] = f"{dev_no}.{cause_no}.{cons_no}. {_strip_serial(row.get('consequences'))}"
+        key = (str(node_id), text)
+        cons_no = place_no
+        serial = row["place"]
+        row["serial"] = serial
+        if key in stated:
+            row["consequences"] = text
+            continue
+        stated.add(key)
+        row["consequences"] = f"{serial}. {text}"
+
+
+def _safeguard_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row per safeguard. The tag on that row belongs to that safeguard."""
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        if str(row.get("consequences") or "").lower().startswith("refer to "):
+            row.pop("sg_items", None)
+            out.append({**row, "safeguards": "", "tag": "", "cause_span": 1})
+            continue
+        items = row.pop("sg_items", None) or [{"text": row.get("safeguards") or "", "tag": row.get("tag") or "-"}]
+        place = str(row.get("place") or row.get("serial") or "")
+        for index, item in enumerate(items, 1):
+            text = str(item.get("text") or "").strip()
+            numbered = f"{place}.{index}. {text}" if place and text else text
+            out.append({**row, "safeguards": numbered, "tag": item.get("tag") or "-", "cause_span": 1})
+    return out

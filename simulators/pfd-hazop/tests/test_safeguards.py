@@ -18,6 +18,8 @@ from hazop.protection import _read_notes, read_protection, read_sheet  # noqa: E
 from hazop.reference import Context, library  # noqa: E402
 from hazop.repeats import merge_repeats  # noqa: E402
 from hazop.safeguards import NONE_FOUND, SHARED, Guard, attach  # noqa: E402
+from hazop.likelihood import event_of, likelihood, likelihood_value  # noqa: E402
+from hazop.severity import severity  # noqa: E402
 from test_reference import DEVIATIONS, _study  # noqa: E402
 
 
@@ -52,19 +54,43 @@ class Indication(unittest.TestCase):
         node = _study()
         self.fluids = Fluids([Context(node, e) for e in node["equipment_items"]])
 
-    def test_only_major_effects_are_shown(self):
+    def test_each_consequence_gets_one_symbol(self):
         tube = _cons("Loss of ammonia flow through R-201A–C with continued burner firing, leading to tube overheating and potential tube rupture. Release of ammonia into the combustion jacket, with potential for fire and personnel injury.", 2)
-        self.assertEqual(safety_indication([tube], self.fluids), "S A")
+        self.assertEqual(safety_indication(tube, self.fluids), "S")
         fire = _cons("External heating of E-101A–C, leading to pressure build-up and potential rupture. Loss of containment of ammonia, with potential for escalation of the fire and personnel injury.", 2)
-        self.assertEqual(safety_indication([fire], self.fluids), "S A €")
+        self.assertEqual(safety_indication(fire, self.fluids), "S")
         vent = _cons("Release of ammonia through the open vent or drain at E-101A–C, with potential for toxic exposure and personnel injury.", 3)
-        self.assertEqual(safety_indication([vent, _cons("Reduced flow, with potential for production loss.", 4, "Asset")], self.fluids), "S")
-
-    def test_without_a_major_effect_the_worst_is_shown(self):
+        self.assertEqual(safety_indication(vent, self.fluids), "S")
+        self.assertEqual(safety_indication(_cons("Reduced flow, with potential for production loss.", 4, "Asset"), self.fluids), "A")
         foul = _cons("Fouling of E-101, with potential for reduced throughput.", 4, "Asset")
-        self.assertEqual(safety_indication([foul], self.fluids), "A")
+        self.assertEqual(safety_indication(foul, self.fluids), "A")
         leak = _cons("Loss of containment of ammonia, with potential for toxic exposure and personnel injury.", 4)
-        self.assertEqual(safety_indication([foul, leak], self.fluids), "S")
+        self.assertEqual(safety_indication(leak, self.fluids), "S")
+
+    def test_severity_follows_the_matrix(self):
+        self.assertEqual(severity(_cons("A pinhole leak, with potential for minor injury and first-aid.", 4)), 6)
+        self.assertEqual(severity(_cons("Release of trapped pressure, with potential for personnel injury.", 4)), 5)
+        self.assertEqual(severity(_cons("Release of ammonia, with potential for toxic exposure and personnel injury.", 3)), 4)
+        self.assertEqual(severity(_cons("Tube rupture. Release of ammonia, with potential for fire and personnel injury.", 2)), 3)
+        self.assertEqual(severity(_cons("Potential failure of the tubes. Release of ammonia, with potential for fire and personnel injury.", 3)), 3)
+        self.assertEqual(severity(_cons("Ejection of the closure, with potential for fatal injury.", 1)), 3)
+        self.assertEqual(severity(_cons("Tube rupture, with potential for fire and personnel injury. Simultaneous occurrence in all trains increases the scale of the event.", 1)), 2)
+        self.assertEqual(severity(_cons("Fouling of E-101, with potential for reduced throughput.", 4, "Asset")), 5)
+        self.assertEqual(severity(_cons("Loss of reformate supply, leading to shutdown of the Reformer System.", 3, "Asset")), 3)
+
+    def test_likelihood_comes_from_the_reference(self):
+        six = {"likelihood": {str(i): str(i) for i in range(1, 7)}}
+        five = {"likelihood": {str(i): str(i) for i in range(1, 6)}}
+        self.assertEqual(event_of("Control valve PV-20403 opens fully because of control system malfunction."), "IEF-01")
+        self.assertEqual(likelihood("Control valve PV-20403 opens fully because of control system malfunction.", six), 1)
+        self.assertEqual(likelihood("Inadvertent closure of XV-20101 or XV-20112.", six), 1)
+        self.assertEqual(likelihood("Instrument air to PV-20403 is lost.", six), 1)
+        self.assertEqual(likelihood("Plate or gasket failure in E-20101A–F joins the high-pressure and low-pressure sides.", six), 3)
+        self.assertEqual(likelihood_value(0.001, 6), 3)
+        self.assertEqual(likelihood_value(0.001, 5), 3)
+        self.assertEqual(likelihood_value(0.1, 5), 1)
+        self.assertIsNone(likelihood("F-20103A–F plugs.", six))
+        self.assertEqual(five["likelihood"]["5"], "5")
 
     def test_environment_follows_the_fluid(self):
         self.assertEqual([pollutant(f) for f in ("ammonia", "crude oil", "fuel gas", "hydrogen", "nitrogen", "steam", "cooling water")], ["toxic", "spill", "fuel", "", "", "", ""])
@@ -122,7 +148,7 @@ class Safeguards(unittest.TestCase):
                     text, tags, credits, _ = guard.choose(deviation, cause, cause["consequences"])
                     self.assertTrue(text and 0 <= credits <= 2)
                     self.assertNotRegex(text, r"None(?! identified)|[{}]|  ")
-                    self.assertTrue(safety_indication(cause["consequences"], fluids))
+                    self.assertTrue(all(safety_indication(k, fluids) in {"S", "A", "€"} for k in cause["consequences"]))
 
     def test_one_equipment_node(self):
         pfd = {"equipment": [{"tag": "V-1001", "name": "Odd Thing", "kind": ""}]}

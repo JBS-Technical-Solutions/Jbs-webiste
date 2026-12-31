@@ -320,6 +320,10 @@ def run_job(
     )
     if protection:
         pid = {**pid, "protection": protection}
+    pictured = load_risk_matrix(matrix_path, fallback_json=SAMPLES / "risk_matrix.json")
+    if pictured.get("read_from") == "image":
+        matrix = pictured
+        note("Risk ranking read from the uploaded risk matrix.")
     kg = build_kg(
         interpreter=mode,
         pfd=pfd,

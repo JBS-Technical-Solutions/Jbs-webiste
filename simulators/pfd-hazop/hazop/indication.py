@@ -1,7 +1,7 @@
-"""Safety Indication of one cause: S (safety), A (asset) and € (environment).
+"""Safety Indication of one consequence: S (safety), A (asset) or € (environment).
 
 Each category gets its own consequence rank on the scale of the risk matrix (1 catastrophic ... 6 incidental).
-Every category ranked major or worse is shown. When none is, the most severe one is shown.
+The cell shows one symbol: the most severe category of that consequence. Equal ranks are broken S, then €, then A.
 """
 
 from __future__ import annotations
@@ -11,9 +11,7 @@ from typing import Any
 
 from .reference import Context, _phase
 
-ORDER = ("S", "A", "€")
 TIE = ("S", "€", "A")
-MAJOR = 3
 
 # --- What a release of a fluid does to the surroundings -----------------------------------------
 
@@ -143,12 +141,9 @@ def ranks(cons: dict[str, Any], fluids: Fluids | None = None) -> dict[str, int]:
     return out
 
 
-def safety_indication(consequences: list[dict[str, Any]], fluids: Fluids | None = None) -> str:
-    worst: dict[str, int] = {}
-    for cons in consequences:
-        for symbol, rank in ranks(cons, fluids).items():
-            worst[symbol] = min(rank, worst.get(symbol, 9))
-    if not worst:
+def safety_indication(cons: dict[str, Any], fluids: Fluids | None = None) -> str:
+    """One symbol for one consequence: S, A or €."""
+    found = ranks(cons, fluids)
+    if not found:
         return ""
-    major = [s for s in ORDER if worst.get(s, 9) <= MAJOR]
-    return " ".join(major) if major else min(TIE, key=lambda s: worst.get(s, 9))
+    return min(TIE, key=lambda s: (found.get(s, 9), TIE.index(s)))

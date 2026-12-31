@@ -23,6 +23,107 @@ def _cause(text: str, consequences: list[dict[str, Any]], valve_tag: str = "") -
     return {"cause": text, "valve_tag": valve_tag, "consequences": consequences}
 
 
+def _filter_plugs(node: dict[str, Any], eq: dict[str, Any]) -> dict[str, Any]:
+    """One filter of a parallel bank plugs. All of them plugging together is less likely."""
+    tag = str(eq.get("tag") or eq.get("base") or "")
+    ctx = Context(node, eq)
+    if len(ctx.letters) < 2:
+        return _cause(
+            f"{ctx.range_tag} plugs.",
+            consequences(ctx, ref.NO, "plug") or [
+                _cons(_purpose_effect(eq), 4, "Asset"),
+                _cons(f"High differential pressure across {_label(eq)}, leading to reduced flow downstream, with potential for filter element damage.", 3, "Asset"),
+            ],
+            tag,
+        )
+    letters = "/".join(ctx.letters)
+    bank = f"{ctx.base}{letters}"
+    cause = (
+        f"One of the filters {bank} plugs. Plugging of all the filters at the same time is less likely. "
+        "Of the parallel trains, only the one with the same letter is affected."
+    )
+    found: list[dict[str, Any]] = []
+    reactor = _train_unit(node, "reactor", ctx.letters)
+    exchanger = _upstream_exchanger(node, eq, ctx.letters)
+    if reactor:
+        found.extend(_one_leg(consequences(Context(node, reactor, trains=ctx.letters[:1]), ref.NO, "starve")[:1], node, letters))
+    if exchanger:
+        found.extend(_one_leg(consequences(Context(node, exchanger, trains=ctx.letters[:1]), ref.NO, "starve")[:1], node, letters))
+        found.append(_cons(
+            f"One of the exchangers {exchanger.get('base')}{letters} is pressurized, because the plugged filter blocks the outlet of that leg, "
+            "leading to potential overpressure of that exchanger.",
+            3,
+            "Asset",
+        ))
+    found.append(_plugged_leg(node, letters))
+    return _cause(cause, join(found), tag)
+
+
+def _train_unit(node: dict[str, Any], kind: str, letters: list[str]) -> dict[str, Any] | None:
+    for item in node.get("equipment_items") or []:
+        if _kind(item) != kind:
+            continue
+        own = Context(node, item).letters
+        if own and set(letters) <= set(own):
+            return item
+    return None
+
+
+def _upstream_exchanger(node: dict[str, Any], eq: dict[str, Any], letters: list[str]) -> dict[str, Any] | None:
+    items = node.get("equipment_items") or []
+    here = next((i for i, item in enumerate(items) if item.get("base") == eq.get("base")), len(items))
+    found = None
+    for item in items[:here]:
+        if _kind(item) not in {"exchanger", "heat_exchanger"}:
+            continue
+        own = Context(node, item).letters
+        if own and set(letters) <= set(own):
+            found = item
+    return found
+
+
+def _one_leg(rows: list[dict[str, Any]], node: dict[str, Any], letters: str) -> list[dict[str, Any]]:
+    kinds = {str(item.get("base") or ""): _kind(item) for item in node.get("equipment_items") or []}
+    words = {"reactor": "reactors", "exchanger": "exchangers", "heat_exchanger": "exchangers", "filter": "filters"}
+    out = []
+    for row in rows:
+        text = str(row.get("text") or "")
+
+        def name(match: re.Match[str]) -> str:
+            base = match.group(1)
+            before = text[max(0, match.start() - 24) : match.start()]
+            if "one of the " in before:
+                return match.group(0)
+            return f"one of the {words.get(kinds.get(base, ''), 'units')} {base}{letters}"
+
+        text = re.sub(r"\b([A-Z]{1,5}-\d{3,6})[A-Z]\b", name, text)
+        text = text.replace(
+            "Release of ammonia into the combustion jacket, with potential for fire and personnel injury.",
+            "Release of ammonia and hydrogen into the combustion jacket, which can raise the temperature much higher than the design temperature, with potential for external leakage to atmosphere and external fire.",
+        )
+        out.append({**row, "text": text})
+    return out
+
+
+def _plugged_leg(node: dict[str, Any], letters: str) -> dict[str, Any]:
+    tags = [str(item.get("tag") or "") for item in node.get("instruments") or []]
+    meter = next((tag for tag in tags if re.fullmatch(r"FIC-\d+", tag)), "") or "the total flow controller"
+    banks = []
+    for item in node.get("equipment_items") or []:
+        kind = _kind(item)
+        base = str(item.get("base") or "")
+        blob = " ".join(str(item.get(key) or "") for key in ("tag", "name", "purpose"))
+        if kind in {"exchanger", "reactor", "heat_exchanger"} and base and re.search(rf"{re.escape(base)}[A-Z]", blob):
+            banks.append(f"{base}{letters}")
+    path = f" through {' and '.join(banks)}" if banks else ""
+    return _cons(
+        f"Flow stops in the leg where the filter is plugged. Flow in the other legs may rise so that {meter} still passes the same total flow, "
+        f"with higher flow{path} in those legs. Otherwise the other legs keep the same flow and the effect stays in the plugged leg.",
+        4,
+        "Asset",
+    )
+
+
 def _label(eq: dict[str, Any]) -> str:
     tag = str(eq.get("tag") or "")
     name = " ".join(str(eq.get("name") or "").split())
@@ -264,14 +365,7 @@ def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, 
     for eq in equipment.values():
         kind = _kind(eq)
         if kind == "filter" or str(eq.get("base") or "").startswith("F-"):
-            rows.append(_cause(
-                f"{Context(node, eq).range_tag} plugs.",
-                consequences(Context(node, eq), ref.NO, "plug") or [
-                    _cons(_purpose_effect(eq), 4, "Asset"),
-                    _cons(f"High differential pressure across {_label(eq)}, leading to reduced flow downstream, with potential for filter element damage.", 3, "Asset"),
-                ],
-                str(eq.get("tag") or eq.get("base") or ""),
-            ))
+            rows.append(_filter_plugs(node, eq))
         if kind in {"compressor", "pump"}:
             rows.append(_cause(
                 f"{_label(eq)} trips.",
@@ -313,6 +407,122 @@ def no_low_flow(node: dict[str, Any], flags: dict[str, bool]) -> list[dict[str, 
                 _blocked(node, last, flammable, fluid),
             ))
     return _unique_causes(rows)
+
+
+def distinguish_outlets(node: dict[str, Any], causes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A valve ahead of a branch can block the whole outlet. A valve past that branch cannot."""
+    branches = list(node.get("branch_valves") or (node.get("color_node") or {}).get("branch_valves") or [])
+    if not branches:
+        return causes
+    valves = {str(v.get("tag") or ""): v for v in [*(node.get("valves") or []), *(node.get("pid_symbols") or [])]}
+    equipment = {str(e.get("base") or ""): e for e in node.get("equipment_items") or []}
+    spots = {str(e.get("base") or e.get("tag") or ""): e for e in (node.get("color_node") or {}).get("equipment") or []}
+    out = []
+    for cause in causes:
+        tag = str(cause.get("valve_tag") or "")
+        said = str(cause.get("cause") or "").lower()
+        valve = valves.get(tag) or {}
+        eq = equipment.get(str(valve.get("equipment") or ""))
+        closing = "closure" in said or "fails closed" in said or "closes" in said
+        # An upstream cause can name the valve that blocks the path. Its consequences stay on that upstream equipment.
+        if "path from" in said and "is blocked" in said:
+            out.append(cause)
+            continue
+        if not closing or not eq or _pid_side(node, valve, eq) != "outlet" or valve.get("x") is None:
+            out.append(cause)
+            continue
+        branch = _open_branch(valve, eq, spots.get(str(eq.get("base") or "")), branches)
+        if branch:
+            out.append({**cause, "consequences": [_alternate_path(node, eq, branch)]})
+            continue
+        if _branch_after(valve, eq, spots.get(str(eq.get("base") or "")), branches):
+            out.append({**cause, "consequences": _whole_outlet(node, eq, tag, cause.get("consequences") or [])})
+            continue
+        out.append(cause)
+    return out
+
+
+def _xy(item: dict[str, Any] | None) -> tuple[float, float] | None:
+    if not item or item.get("x") is None or item.get("y") is None:
+        return None
+    return float(item["x"]), float(item["y"])
+
+
+def _open_branch(valve: dict[str, Any], eq: dict[str, Any], spot: dict[str, Any] | None, branches: list[dict[str, Any]]) -> str:
+    """The first branch valve the flow can still reach when this outlet valve is closed."""
+    ahead = _branches_before(valve, eq, spot, branches)
+    return str(ahead[0].get("tag") or "") if ahead else ""
+
+
+def _branch_after(valve: dict[str, Any], eq: dict[str, Any], spot: dict[str, Any] | None, branches: list[dict[str, Any]]) -> bool:
+    here = _xy(valve)
+    origin = _xy(spot) or _xy(eq)
+    if not here or not origin:
+        return False
+    direction = 1 if here[0] >= origin[0] else -1
+    for branch in branches:
+        point = _xy(branch)
+        if not point or int(branch.get("page") or 0) != int(valve.get("page") or 0):
+            continue
+        if abs(point[1] - here[1]) < 80:
+            continue
+        if (point[0] - here[0]) * direction > 0:
+            return True
+    return False
+
+
+def _branches_before(valve: dict[str, Any], eq: dict[str, Any], spot: dict[str, Any] | None, branches: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    here = _xy(valve)
+    origin = _xy(spot) or _xy(eq)
+    if not here or not origin:
+        return []
+    direction = 1 if here[0] >= origin[0] else -1
+    found = []
+    for branch in branches:
+        point = _xy(branch)
+        if not point or int(branch.get("page") or 0) != int(valve.get("page") or 0):
+            continue
+        if abs(float(branch.get("line_y") or here[1]) - here[1]) > 25:
+            continue
+        past_equipment = (point[0] - origin[0]) * direction > 8
+        before_valve = (here[0] - point[0]) * direction > 0
+        if past_equipment and before_valve:
+            found.append(branch)
+    found.sort(key=lambda b: abs(float(b["x"]) - origin[0]))
+    return found
+
+
+def _alternate_path(node: dict[str, Any], eq: dict[str, Any], branch: str) -> dict[str, Any]:
+    fluid = Context(node, eq, side="outlet").fluid or "process"
+    reactor = _reactor_name(node)
+    trip = f" and {reactor} does not trip on high pressure" if reactor else ""
+    return _cons(
+        f"Closure of this valve stops flow on the main path from {_label(eq)}. {fluid[:1].upper() + fluid[1:]} flow can still go through {branch}, "
+        f"so the outlet is not completely blocked{trip}.",
+        4,
+        "Asset",
+    )
+
+
+def _whole_outlet(node: dict[str, Any], eq: dict[str, Any], tag: str, consequences: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    kept = [c for c in consequences if re.search(r"pressure|overpressure", str(c.get("text") or ""), re.I)]
+    fluid = Context(node, eq, side="outlet").fluid or "process"
+    reactor = _reactor_name(node)
+    trip = f" and {reactor}" if reactor else ""
+    ending = f"leading to a high-pressure trip of the reactor." if reactor else "leading to high pressure upstream."
+    kept.append(_cons(
+        f"Closure of {tag} blocks the complete {fluid} flow from {_label(eq)}. Pressure rises back through {_label(eq)}{trip}, {ending}",
+        4,
+        "Asset",
+    ))
+    return kept or consequences
+
+
+def _reactor_name(node: dict[str, Any]) -> str:
+    for item in node.get("equipment_items") or []:
+        if _kind(item) == "reactor":
+            return Context(node, item).range_tag
+    return ""
 
 
 def _high_flow_cons(node: dict[str, Any], eq: dict[str, Any], flammable: bool, utility: bool, *, own_only: bool = False) -> list[dict[str, Any]]:

@@ -13,7 +13,7 @@ from hazop import reference_rules as ref  # noqa: E402
 from hazop.detail import has_quantity, purpose_lost  # noqa: E402
 from hazop.drawing_marks import add_drawing_marks, check_normally_closed  # noqa: E402
 from hazop.engine import _clean_label, _end_place, _feed_label, _fluid_name, _refer_repeats, _start_place, _supply_text  # noqa: E402
-from hazop.flow_rules import high_flow, no_low_flow, review_notes  # noqa: E402
+from hazop.flow_rules import distinguish_outlets, high_flow, no_low_flow, review_notes  # noqa: E402
 from hazop.paths import header_designs  # noqa: E402
 from hazop.repeats import merge_repeats  # noqa: E402
 from hazop.reference import Context, causes, consequences, library, match_type, scenarios  # noqa: E402
@@ -137,6 +137,16 @@ class FlowPath(unittest.TestCase):
         self.assertFalse([c for c in causes if "air failure" in c and "FV-10117B" in c])
         self.assertTrue([c for c in causes if "air failure" in c and "PV-40103" in c])
 
+    def test_blocked_path_names_the_valve_or_the_plug(self):
+        rows = scenarios(self.node, self.node["equipment_items"][0], ref.MORE_P)
+        causes = [r["cause"] for r in rows]
+        self.assertFalse([c for c in causes if "flow path between" in c])
+        self.assertTrue([c for c in causes if c.startswith("XV-40104 closes.") and "cannot leave E-401" in c and "path from E-101" in c and "is blocked" in c])
+        self.assertTrue([c for c in causes if c.startswith("E-401 plugs.") and "is blocked" in c])
+        reactor = [r["cause"] for r in scenarios(self.node, self.node["equipment_items"][1], ref.MORE_P)]
+        self.assertFalse([c for c in reactor if "flow path between" in c])
+        self.assertTrue([c for c in reactor if "XV-40104 closes" in c and "path from R-201" in c])
+
     def test_internal_leak_reaches_the_low_pressure_system(self):
         rows = scenarios(self.node, self.node["equipment_items"][2], ref.MORE_P)
         text, _ = _texts(rows, "Plate or gasket failure")
@@ -188,10 +198,47 @@ class SameValves(unittest.TestCase):
     def test_same_cause_and_consequence_share_one_row(self):
         rows = self._merged(self._bank())
         text, _ = _texts(rows, "Any one of FV-10117A/B/C fails closed. Of the parallel trains, only the one with the same letter is affected.")
-        self.assertIn("R-201A/B/C", text)
+        self.assertIn("one of the reactors R-201A/B/C", text)
+        self.assertIn("one of the exchangers E-101A/B/C", text)
+        self.assertIn("ammonia and hydrogen into the combustion jacket", text)
+        self.assertIn("much higher than the design temperature", text)
+        self.assertIn("external leakage to atmosphere and external fire", text)
+        self.assertNotIn("through R-201A/B/C with", text)
+        self.assertNotIn("Low velocity", text)
+        self.assertIn("Flow stops in the leg where the valve is closed.", text)
+        self.assertIn("the other legs keep the same flow and the effect stays in the closed leg", text)
         self.assertFalse([r for r in rows if r["cause"].startswith("FV-10117")])
         opens = [r["cause"] for r in self._merged(self._bank(), high_flow)]
         self.assertTrue([c for c in opens if c.startswith("Any one of control valves FV-10117A/B/C opens fully")])
+        opened, _ = _texts(self._merged(self._bank(), high_flow), "Any one of control valves FV-10117A/B/C opens fully")
+        self.assertIn("higher ammonia flow to that leg", opened)
+        self.assertIn("Flow to the other legs and the other reactors R-201A–C", opened)
+        self.assertIn("control valves on the other legs open to maintain the flow", opened)
+        self.assertIn("impact on those legs is small", opened)
+        self.assertNotIn("reduced throughput", opened)
+        self.assertNotIn("reduced pressure available", opened)
+
+    def test_one_filter_plugs_and_pressurizes_the_exchanger(self):
+        node = self._bank()
+        node["equipment_items"].append({
+            "tag": "F-103", "base": "F-103", "name": "Reformate Filter", "kind": "filter",
+            "purpose": "F-103A/B/C Reformate filter.",
+        })
+        node["instruments"] = [{"tag": "FIC-114"}]
+        rows = self._merged(node)
+        cause = next(r["cause"] for r in rows if "F-103" in r["cause"] and "plug" in r["cause"])
+        self.assertIn("One of the filters F-103A/B/C plugs.", cause)
+        self.assertIn("Plugging of all the filters at the same time is less likely.", cause)
+        self.assertNotIn("F-103A–C plugs.", cause)
+        text, _ = _texts(rows, "One of the filters F-103A/B/C plugs.")
+        self.assertIn("one of the reactors R-201A/B/C", text)
+        self.assertIn("ammonia and hydrogen into the combustion jacket", text)
+        self.assertIn("one of the exchangers E-101A/B/C", text)
+        self.assertIn("One of the exchangers E-101A/B/C is pressurized", text)
+        self.assertIn("Flow stops in the leg where the filter is plugged.", text)
+        self.assertIn("FIC-114", text)
+        self.assertNotIn("one of the exchangers one of the exchangers", text)
+        self.assertNotIn("F-103A–C plugs.", " ".join(r["cause"] for r in rows))
 
     def test_all_valves_closed_is_a_separate_cause(self):
         rows = self._merged(self._bank())
@@ -218,6 +265,35 @@ class SameValves(unittest.TestCase):
         self.assertTrue([r for r in rows if r["cause"].startswith("Inadvertent closure of XV-10101.")])
         self.assertTrue([r for r in rows if r["cause"].startswith("Inadvertent closure of XV-40104 on")])
 
+    def test_different_valves_on_one_line_stay_separate(self):
+        node = _node()
+        node["valves"].extend([
+            {"tag": "XV-40105", "equipment": "E-401", "side": "outlet", "role": "isolation", "page": 1, "x": 700, "y": 200},
+            {"tag": "XV-40106", "equipment": "E-401", "side": "outlet", "role": "isolation", "page": 1, "x": 820, "y": 200},
+        ])
+        causes = [r["cause"] for r in self._merged(node)]
+        self.assertIn("Inadvertent closure of XV-40105 on the outlet of E-401", " ".join(causes))
+        self.assertIn("Inadvertent closure of XV-40106 on the outlet of E-401", " ".join(causes))
+        self.assertFalse([c for c in causes if "XV-40105" in c and "XV-40106" in c])
+
+    def test_valve_past_a_branch_does_not_trip_the_reactor(self):
+        node = _node()
+        node["equipment_items"][2]["base"] = "E-401"
+        node["color_node"] = {"equipment": [{"tag": "E-401", "base": "E-401", "page": 1, "x": 200, "y": 200}]}
+        node["valves"] = [
+            {"tag": "XV-40114", "equipment": "E-401", "side": "outlet", "role": "isolation", "page": 1, "x": 400, "y": 200},
+            {"tag": "XV-40104", "equipment": "E-401", "side": "outlet", "role": "isolation", "page": 1, "x": 620, "y": 200},
+        ]
+        node["branch_valves"] = [{"tag": "XV-40106", "page": 1, "x": 560, "y": 330, "line_y": 200}]
+        rows = distinguish_outlets(node, self._merged(node))
+        whole, _ = _texts(rows, "Inadvertent closure of XV-40114")
+        later, _ = _texts(rows, "Inadvertent closure of XV-40104")
+        self.assertIn("blocks the complete", whole)
+        self.assertIn("high-pressure trip of the reactor", whole)
+        self.assertIn("XV-40106", later)
+        self.assertIn("does not trip on high pressure", later)
+        self.assertNotIn("blocks the complete", later)
+
     def test_letters_on_a_shared_cooler_are_not_trains(self):
         rows = self._merged(self._bank("AB", equipment="E-401", stem="XV-40108"))
         text, _ = _texts(rows, "Any one of XV-40108A/B fails closed.")
@@ -230,8 +306,65 @@ class RepeatedConsequences(unittest.TestCase):
         said = [("NODE-1", "1.1.1. Flow stops."), ("NODE-1", "1.1.2. Pressure rises."), ("NODE-1", "1.2.1. Flow stops."), ("NODE-1", "2.1.1. Flow stops."), ("NODE-2", "1.1.1. Flow stops.")]
         rows = [{"node_id": n, "consequences": t, "c": 2} for n, t in said]
         _refer_repeats(rows)
-        self.assertEqual([r["consequences"] for r in rows], ["1.1.1. Flow stops.", "1.1.2. Pressure rises.", "1.2.1. Refer to 1.1.1.", "2.1.1. Refer to 1.1.1.", "1.1.1. Flow stops."])
+        self.assertEqual([r["consequences"] for r in rows], ["1.1.1. Flow stops.", "1.1.2. Pressure rises.", "Refer to 1.1.1", "Refer to 1.1.1", "1.1.1. Flow stops."])
         self.assertEqual({r["c"] for r in rows}, {2})
+
+    def test_only_a_new_consequence_gets_a_new_row_number(self):
+        from hazop.engine import _number_rows
+
+        rows = [
+            {"node_id": "NODE-1", "deviation": "No flow", "causes": "Feed stops.", "consequences": "Flow stops.", "cause_span": 1},
+            {"node_id": "NODE-1", "deviation": "No flow", "causes": "Valve closes.", "consequences": "Flow stops.", "cause_span": 2},
+            {"node_id": "NODE-1", "deviation": "No flow", "causes": "Valve closes.", "consequences": "Pump trips.", "cause_span": 0},
+        ]
+        _number_rows(rows)
+        _refer_repeats(rows)
+        self.assertEqual([r["consequences"] for r in rows], ["1.1.1. Flow stops.", "Refer to 1.1.1", "1.2.2. Pump trips."])
+
+    def test_refer_row_leaves_safeguards_and_ranking_blank(self):
+        from hazop.engine import _blank_refer_rows, _safeguard_rows
+
+        rows = [{
+            "consequences": "Refer to 1.1.1",
+            "place": "1.2.1",
+            "safeguards": "High-high pressure interlock.",
+            "tag": "PI-20437",
+            "safety_indication": "S",
+            "c": 3,
+            "l": 1,
+            "risk": 2,
+            "risk_display": "2",
+            "recommendation": "Review safeguards.",
+            "sg_items": [{"text": "High-high pressure interlock.", "tag": "PI-20437"}, {"text": "Alarm.", "tag": "PAH-1"}],
+        }]
+        _blank_refer_rows(rows)
+        split = _safeguard_rows(rows)
+        self.assertEqual(len(split), 1)
+        self.assertEqual(split[0]["consequences"], "Refer to 1.1.1")
+        self.assertEqual([split[0][key] for key in ("safeguards", "tag", "safety_indication", "c", "l", "risk", "risk_display", "recommendation")], [""] * 8)
+
+    def test_each_safeguard_is_its_own_numbered_row(self):
+        from hazop.engine import _safeguard_rows
+
+        rows = [{
+            "consequences": "1.5.1. Flow stops.",
+            "serial": "1.5.1",
+            "place": "1.5.1",
+            "safeguards": "clubbed",
+            "tag": "A, B",
+            "sg_items": [
+                {"text": "Low-flow alarm FIC-20401, with operator response.", "tag": "FIC-20401"},
+                {"text": "High-high temperature interlock TI-20201.", "tag": "TI-20201"},
+            ],
+            "c": 3,
+        }]
+        split = _safeguard_rows(rows)
+        self.assertEqual([r["safeguards"] for r in split], [
+            "1.5.1.1. Low-flow alarm FIC-20401, with operator response.",
+            "1.5.1.2. High-high temperature interlock TI-20201.",
+        ])
+        self.assertEqual([r["tag"] for r in split], ["FIC-20401", "TI-20201"])
+        self.assertEqual({r["consequences"] for r in split}, {"1.5.1. Flow stops."})
 
 
 def _study():

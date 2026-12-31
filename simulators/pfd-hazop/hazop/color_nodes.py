@@ -235,6 +235,7 @@ def read_color_nodes(scan: ColorScan, pages: dict[int, list[dict[str, Any]]], kn
             "instruments": [],
             "lines": [],
             "connectors": [],
+            "branch_valves": [],
             "review": [],
         }
         for sheet in scan.sheets:
@@ -340,9 +341,39 @@ def _read_sheet(node: dict[str, Any], sheet: Sheet, mask: Any, ink: Any, items: 
             node["lines"].append(line)
 
     node["connectors"] += _connectors(items, air, sheet, keys)
+    _note_branches(node, sheet, items)
 
 
 LOOKALIKE = {"A": "4", "B": "8", "C": "0GO(", "D": "0O", "E": "F", "F": "E"}
+
+
+def _note_branches(node: dict[str, Any], sheet: Sheet, items: list[dict[str, Any]]) -> None:
+    """Keep valves on a branch that leaves a marked line, so a later closure can still name that path."""
+    marked = [v for v in node["valves"] if v.get("page") == sheet.page and v.get("x") is not None]
+    if len(marked) < 2:
+        return
+    lines: list[list[Any]] = []
+    for valve in sorted(marked, key=lambda v: float(v["y"])):
+        if lines and abs(float(valve["y"]) - float(lines[-1][0])) < 20:
+            lines[-1][1].append(valve)
+        else:
+            lines.append([float(valve["y"]), [valve]])
+    known = {str(v.get("tag") or "") for v in node["valves"]}
+    seen = {str(v.get("tag") or "") for v in node.get("branch_valves") or []}
+    for line_y, valves in lines:
+        if len(valves) < 2:
+            continue
+        xs = [float(v["x"]) for v in valves]
+        left, right = min(xs), max(xs)
+        for tag, it in _tag_items(items):
+            if tag in known or tag in seen or tag_prefix(tag) not in VALVE_PREFIXES or tag_prefix(tag) in {"RO", "PSV", "PRV"}:
+                continue
+            x, y = _center(it)
+            gap = abs(y - line_y)
+            if not (left - 5 <= x <= right + 5) or gap < 80 or gap > 180:
+                continue
+            node["branch_valves"].append({"tag": tag, "page": sheet.page, "x": round(x, 1), "y": round(y, 1), "line_y": round(line_y, 1)})
+            seen.add(tag)
 
 
 def _fill_trains(node: dict[str, Any], sheet: Sheet, items: list[dict[str, Any]], air: Any, reach: Any) -> None:

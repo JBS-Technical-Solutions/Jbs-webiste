@@ -179,24 +179,18 @@ def write_workbook(
         ws.row_dimensions[r].height = 22
         r += 1
         prev_group = None
-        merges: list[tuple[int, int, int]] = []
         node_rows = rows_by_node.get(str(node.get("node_id") or ""), [])
-        for idx, row in enumerate(node_rows):
+        for row in node_rows:
             group = (row.get("node_id") or row.get("tag_eq") or row.get("node"), row.get("deviation"))
             deviation = row.get("deviation") if group != prev_group else ""
             prev_group = group
-            span = row.get("cause_span")
-            if span is None:
-                span = 1
-            span = int(span)
-            follow = span == 0
             values = [
                 deviation,
-                "" if follow else row.get("causes"),
+                row.get("causes"),
                 row.get("consequences"),
-                "" if follow else row.get("safeguards"),
-                "" if follow else row.get("tag"),
-                "" if follow else row.get("safety_indication"),
+                row.get("safeguards"),
+                row.get("tag"),
+                row.get("safety_indication"),
                 row.get("c"),
                 row.get("l"),
                 row.get("risk_display") or row.get("risk"),
@@ -210,13 +204,9 @@ def write_workbook(
                     horizontal="center" if c_i == 6 else "left",
                 )
                 cell.border = thin
-            if span > 1:
-                _fit_merged(ws, r, node_rows[idx:idx + span])
-                for col in (2, 4, 5, 6):
-                    merges.append((r, r + span - 1, col))
+            lines = max(_lines(row.get("consequences"), 52), _lines(row.get("safeguards"), 52), _lines(row.get("recommendation"), 34), 2)
+            ws.row_dimensions[r].height = min(409, 15 * lines + 6)
             r += 1
-        for start, end, col in merges:
-            ws.merge_cells(start_row=start, start_column=col, end_row=end, end_column=col)
         r += 1
     widths = [22, 42, 54, 56, 22, 16, 6, 6, 10, 36]
     for i, w in enumerate(widths, start=1):

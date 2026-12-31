@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .reference import train_tags
+from .reference import Context, train_tags
 
 _TRAIN_TAG = re.compile(r"\b([A-Z]{1,5}-\d{3,5})([A-Z])\b(?![–/])")
 
@@ -67,10 +67,9 @@ def merge_repeats(node: dict[str, Any], causes: list[dict[str, Any]]) -> list[di
             banks.setdefault(_split(str(causes[i]["valve_tag"]))[0], []).append(i)
         # Text that names train equipment is shared by two banks only when they serve the same trains.
         by_train = "~" in text + "".join(t + "".join(recs) for t, _c, _cc, recs in said)
-        letters = {frozenset(_split(str(causes[i]["valve_tag"]))[1] for i in bank) for bank in banks.values()}
-        for members in list(banks.values()) if by_train and len(letters) > 1 else [found]:
-            if len(members) < 2:
-                continue
+        # Only a lettered bank is one cause. Different valve numbers stay separate, even on the same line.
+        banks_to_join = [members for members in banks.values() if len(members) > 1 and all(_split(str(causes[i]["valve_tag"]))[1] for i in members)]
+        for members in banks_to_join:
             tags = [str(causes[i]["valve_tag"]) for i in members]
             joined[members[0]] = {
                 **causes[members[0]],
@@ -82,4 +81,90 @@ def merge_repeats(node: dict[str, Any], causes: list[dict[str, Any]]) -> list[di
                 ],
             }
             dropped.update(members[1:])
-    return [joined.get(i, cause) for i, cause in enumerate(causes) if i not in dropped]
+    out = [joined.get(i, cause) for i, cause in enumerate(causes) if i not in dropped]
+    for cause in out:
+        said = str(cause.get("cause") or "")
+        if "only the one with the same letter is affected." not in said:
+            continue
+        kept = []
+        for cons in cause.get("consequences") or []:
+            text = _one_train(str(cons.get("text") or ""), node)
+            # A closed valve stops that leg. Low velocity and fouling are not the consequence.
+            if said.find("fails closed") >= 0 and text.startswith("Low velocity"):
+                continue
+            # One fully open leg valve raises the flow in that leg. It does not cut the throughput.
+            if ("opens fully" in said or "beyond the desired opening" in said) and text.startswith("Increased pressure drop"):
+                text = _open_leg(node)
+            kept.append({**cons, "text": text})
+        if "fails closed" in said:
+            kept.append(_other_legs(node, said))
+        cause["consequences"] = kept
+    return out
+
+
+_BANK = re.compile(r"\b([A-Z]{1,5}-\d{3,6})([A-Z](?:/[A-Z])+)\b")
+_KIND = {"reactor": "reactors", "exchanger": "exchangers", "filter": "filters", "vessel": "vessels", "column": "columns"}
+_JACKET = "Release of ammonia into the combustion jacket, with potential for fire and personnel injury."
+_JACKET_H2 = (
+    "Release of ammonia and hydrogen into the combustion jacket, which can raise the temperature much higher than the design temperature, "
+    "with potential for external leakage to atmosphere and external fire."
+)
+
+
+def _one_train(text: str, node: dict[str, Any]) -> str:
+    """One valve of a bank stops one train, so the consequence names one unit of that bank."""
+    kinds = {str(item.get("base") or ""): str(item.get("kind") or "") for item in node.get("equipment_items") or []}
+
+    def name(match: re.Match[str]) -> str:
+        before = text[max(0, match.start() - 24) : match.start()]
+        if re.search(r"one of the \w+ $", before, re.I):
+            return match.group(0)
+        word = _KIND.get(kinds.get(match.group(1), ""), "units")
+        return f"one of the {word} {match.group(0)}"
+
+    text = _BANK.sub(name, text)
+    return text.replace(_JACKET, _JACKET_H2)
+
+
+def _open_leg(node: dict[str, Any]) -> str:
+    """One leg valve opens fully, so that leg takes more flow and the other leg valves open to hold their flow."""
+    fluid = " ".join(str(node.get("feed") or "process").split()) or "process"
+    if fluid.upper() in {"NH3 FEED", "NH3", "AMMONIA"}:
+        fluid = "ammonia"
+    reactors = []
+    for item in node.get("equipment_items") or []:
+        if str(item.get("kind") or "").lower() == "reactor":
+            reactors.append(Context(node, item).range_tag)
+    other = f" and the other reactors {', '.join(reactors)}" if reactors else " and the other reactors"
+    return (
+        f"The fully open control valve sends higher {fluid} flow to that leg. "
+        f"Flow to the other legs{other} may fall. "
+        "The control valves on the other legs open to maintain the flow, so the impact on those legs is small."
+    )
+
+
+def _other_legs(node: dict[str, Any], cause: str) -> dict[str, Any]:
+    """One closed leg does not lower the velocity in the other legs."""
+    tags = [str(item.get("tag") or "") for item in node.get("instruments") or []]
+    total = next((tag for tag in tags if re.fullmatch(r"FIC-\d+", tag)), "")
+    meter = total or "the total flow controller"
+    found = re.search(r"\b([A-Z]{1,5}-\d{3,6})([A-Z](?:/[A-Z])+)\b", cause)
+    letters = found.group(2) if found else ""
+    banks = []
+    for item in node.get("equipment_items") or []:
+        kind = str(item.get("kind") or "")
+        base = str(item.get("base") or "")
+        blob = " ".join(str(item.get(key) or "") for key in ("tag", "name", "purpose"))
+        if kind in {"exchanger", "reactor"} and base and letters and re.search(rf"{re.escape(base)}[A-Z]", blob):
+            banks.append(f"{base}{letters}")
+    path = f" through {' and '.join(banks)}" if banks else ""
+    text = (
+        f"Flow stops in the leg where the valve is closed. Flow in the other legs may rise so that {meter} still passes the same total flow, "
+        f"with higher flow{path} in those legs. Otherwise the other legs keep the same flow and the effect stays in the closed leg."
+    )
+    return {
+        "text": text,
+        "c": 4,
+        "cc": "Asset",
+        "recommend": [f"Confirm whether {meter} increases the flow in the other legs when one leg is closed."],
+    }

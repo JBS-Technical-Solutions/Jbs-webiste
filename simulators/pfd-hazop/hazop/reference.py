@@ -666,6 +666,152 @@ def join(*groups: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+_PLUG_TYPES = {ref.FILTER, ref.SAND, ref.RO, ref.EDI, ref.DRYER, ref.PLATE, ref.SHELL, ref.AIR, ref.HAIRPIN, ref.CHILLER, ref.BED_COOLER}
+
+
+def _plug_item(eq: dict[str, Any]) -> bool:
+    """Filters and exchangers can plug. A reactor tube blockage is already its own cause."""
+    kind = str(eq.get("kind") or "").lower()
+    return kind in {"filter", "exchanger", "heat_exchanger"} or match_type(eq) in _PLUG_TYPES
+
+
+def _bank_name(ctx: Context) -> str:
+    if len(ctx.letters) < 2:
+        return ctx.range_tag
+    noun = "filters" if ctx.type in {ref.FILTER, ref.SAND, ref.RO, ref.EDI, ref.DRYER} else "exchangers" if ctx.family == "exchanger" else "units"
+    return f"one of the {noun} {ctx.base}{'/'.join(ctx.letters)}"
+
+
+def _one_train(text: str, node: dict[str, Any]) -> str:
+    """A plug in one parallel unit pressurises that unit, not the whole bank."""
+    words = {"filter": "filters", "exchanger": "exchangers", "heat_exchanger": "exchangers", "reactor": "reactors"}
+    for item in node.get("equipment_items") or []:
+        ctx = Context(node, item)
+        if len(ctx.letters) < 2 or ctx.range_tag not in text:
+            continue
+        noun = words.get(str(item.get("kind") or "").lower()) or ("filters" if ctx.type in {ref.FILTER, ref.SAND} else "exchangers" if ctx.family == "exchanger" else "reactors" if ctx.family in {"reactor", "heater"} else "units")
+        text = text.replace(ctx.range_tag, f"one of the {noun} {ctx.base}{'/'.join(ctx.letters)}")
+    return text
+
+
+def _outlet_next(eq: dict[str, Any]) -> str:
+    visits = eq.get("visits") or []
+    return str((visits[-1] if visits else {}).get("next_base") or "")
+
+
+def _after(node: dict[str, Any], eq: dict[str, Any]) -> list[dict[str, Any]]:
+    items = {str(item.get("base") or ""): item for item in node.get("equipment_items") or []}
+    seen = {str(eq.get("base") or "")}
+    found: list[dict[str, Any]] = []
+    base = _outlet_next(eq)
+    while base and base not in seen and base in items:
+        seen.add(base)
+        found.append(items[base])
+        base = _outlet_next(items[base])
+    return found
+
+
+def _spot(node: dict[str, Any], base: str) -> dict[str, Any] | None:
+    for item in (node.get("color_node") or {}).get("equipment") or []:
+        tag = str(item.get("base") or item.get("tag") or "")
+        if tag == base or tag.startswith(base):
+            return item
+    return None
+
+
+def _branch_before(valve: dict[str, Any], spot: dict[str, Any] | None, branches: list[dict[str, Any]]) -> bool:
+    if not spot or valve.get("x") is None or spot.get("x") is None:
+        return False
+    here, origin = float(valve["x"]), float(spot["x"])
+    direction = 1 if here >= origin else -1
+    for branch in branches:
+        if branch.get("x") is None or int(branch.get("page") or 0) != int(valve.get("page") or 0):
+            continue
+        line = float(branch.get("line_y") or valve.get("y") or 0)
+        if abs(line - float(valve.get("y") or 0)) > 25:
+            continue
+        point = float(branch["x"])
+        if (point - origin) * direction > 8 and (here - point) * direction > 0:
+            return True
+    return False
+
+
+def _outlets_of(node: dict[str, Any], item: dict[str, Any]) -> list[dict[str, Any]]:
+    base = str(item.get("base") or "")
+    found = []
+    for valve in node.get("valves") or []:
+        owner = str(valve.get("equipment") or "")
+        if not base or not owner.startswith(base) or str(valve.get("side") or "") != "outlet":
+            continue
+        if (valve.get("role") or "process") in {"psv", "bypass", "drain", "vent"}:
+            continue
+        if valve.get("normally_closed") or tag_prefix(valve.get("tag")) in {"PSV", "PRV", "TRV"} or not re.search(r"\d", str(valve.get("tag") or "")):
+            continue
+        found.append(valve)
+    return found
+
+
+def _blocking_valves(node: dict[str, Any], item: dict[str, Any]) -> list[dict[str, Any]]:
+    """Outlet valves that stop the whole flow. A valve past an open branch does not."""
+    valves = _outlets_of(node, item)
+    if not valves:
+        return []
+    branches = list(node.get("branch_valves") or (node.get("color_node") or {}).get("branch_valves") or [])
+    spot = _spot(node, str(item.get("base") or ""))
+    if branches:
+        return [valve for valve in valves if not _branch_before(valve, spot, branches)]
+    placed = [valve for valve in valves if valve.get("x") is not None]
+    if len(valves) > 1 and placed:
+        same = [valve for valve in placed if spot and int(valve.get("page") or 0) == int(spot.get("page") or 0)] or placed
+        origin = float(spot["x"]) if spot and spot.get("x") is not None else min(float(valve["x"]) for valve in same)
+        return [min(same, key=lambda valve: abs(float(valve["x"]) - origin))]
+    return valves
+
+
+def _blocked_path(node: dict[str, Any], eq: dict[str, Any], out: Context) -> list[tuple[str, list[dict[str, Any]], str]]:
+    """Name the valve closure or plug that blocks the outlet. A path is not blocked without a cause."""
+    fluid = str(out.visit.get("fluid_out") or out.fluid or "process")
+    if fluid == "process fluid":
+        fluid = "process"
+    start, nxt = out.range_tag, out._neighbour("next")
+    tag = str(eq.get("tag") or out.base)
+    whole = consequences(out, ref.MORE_P, "blocked")
+    one = [{**row, "text": _one_train(str(row.get("text") or ""), node)} for row in whole]
+    rows: list[tuple[str, list[dict[str, Any]], str]] = []
+    seen: set[str] = set()
+
+    def add(text: str, cons: list[dict[str, Any]]) -> None:
+        if text not in seen and cons:
+            seen.add(text)
+            rows.append((text, cons, tag))
+
+    after = _after(node, eq)
+    for item in after:
+        valves = _blocking_valves(node, item)
+        if not valves:
+            continue
+        holder = Context(node, item).range_tag
+        beside = str(item.get("base") or "") == str(out.visit.get("next_base") or "")
+        for valve in valves:
+            if beside:
+                add(f"{valve.get('tag')} closes. {fluid[:1].upper() + fluid[1:]} cannot leave {holder}, so the path from {start} to {nxt} is blocked.", whole)
+            else:
+                add(f"{valve.get('tag')} closes. {fluid[:1].upper() + fluid[1:]} cannot leave {holder}, so the path from {start} is blocked.", whole)
+        break
+    if after and _plug_item(after[0]):
+        ctx = Context(node, after[0])
+        who = _bank_name(ctx)
+        less = " Plugging of all the filters at the same time is less likely." if ctx.type in {ref.FILTER, ref.SAND, ref.RO, ref.EDI, ref.DRYER} and len(ctx.letters) > 1 else ""
+        train = " on that train" if len(ctx.letters) > 1 else ""
+        add(f"{who[0].upper() + who[1:]} plugs.{less} The {fluid} path from {start} to {nxt} is blocked{train}.", one if train else whole)
+    if _plug_item(eq):
+        who = _bank_name(out)
+        less = " Plugging of all the filters at the same time is less likely." if out.type in {ref.FILTER, ref.SAND, ref.RO, ref.EDI, ref.DRYER} and len(out.letters) > 1 else ""
+        train = " on that train" if len(out.letters) > 1 else ""
+        add(f"{who[0].upper() + who[1:]} plugs.{less} The {fluid} path from {start} to {nxt} is blocked{train}.", one if train else whole)
+    return rows
+
+
 def _owned(node: dict[str, Any], ctx: Context) -> list[dict[str, Any]]:
     """Valves of this equipment. Drain, vent, bypass and relief valves do not carry the flow."""
     out = []
@@ -734,7 +880,8 @@ def scenarios(node: dict[str, Any], eq: dict[str, Any], deviation: str) -> list[
             here = at(v)
             add(f"{here.valve} closes on the outlet of {here.tag}.", consequences(here, ref.MORE_P, "blocked"), here.valve)
         if not outlets:
-            add(out.write("The flow path between {eq} and {next} is blocked."), consequences(out, ref.MORE_P, "blocked"))
+            for text, cons, cause_tag in _blocked_path(node, eq, out):
+                add(text, cons, cause_tag)
         listed(ref.MORE_P, ref.MORE_P)
         if ctx.has("flammable"):
             fire = consequences(ctx, ref.MORE_P, "fire") or [
