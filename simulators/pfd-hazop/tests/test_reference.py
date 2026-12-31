@@ -364,7 +364,48 @@ class RepeatedConsequences(unittest.TestCase):
             "1.5.1.2. High-high temperature interlock TI-20201.",
         ])
         self.assertEqual([r["tag"] for r in split], ["FIC-20401", "TI-20201"])
-        self.assertEqual({r["consequences"] for r in split}, {"1.5.1. Flow stops."})
+        self.assertEqual([r["consequences"] for r in split], ["1.5.1. Flow stops.", ""])
+        self.assertEqual([r["cons_span"] for r in split], [2, 0])
+        self.assertEqual([r["c"] for r in split], [3, None])
+
+    def test_cause_and_consequence_are_written_once(self):
+        from hazop.engine import _safeguard_rows
+
+        rows = [
+            {
+                "node_id": "NODE-1",
+                "deviation": "1. No flow",
+                "causes": "1.1. Valve closes.",
+                "consequences": "1.1.1. Flow stops.",
+                "place": "1.1.1",
+                "sg_items": [{"text": "Low-flow alarm.", "tag": "FAL-1"}, {"text": "Low-flow trip.", "tag": "FSLL-1"}],
+                "c": 3,
+                "safety_indication": "S",
+                "recommendation": "Confirm the trip.",
+            },
+            {
+                "node_id": "NODE-1",
+                "deviation": "1. No flow",
+                "causes": "1.1. Valve closes.",
+                "consequences": "1.1.2. Pump trips.",
+                "place": "1.1.2",
+                "sg_items": [{"text": "Low-flow alarm.", "tag": "FAL-1"}, {"text": "Low-flow trip.", "tag": "FSLL-1"}],
+                "c": 2,
+                "safety_indication": "S",
+                "recommendation": "Confirm the alarm.",
+            },
+        ]
+        split = _safeguard_rows(rows)
+        self.assertEqual([r["causes"] for r in split], ["1.1. Valve closes.", "", "", ""])
+        self.assertEqual([r["cause_span"] for r in split], [4, 0, 0, 0])
+        self.assertEqual([r["consequences"] for r in split], ["1.1.1. Flow stops.", "", "1.1.2. Pump trips.", ""])
+        self.assertEqual([r["cons_span"] for r in split], [2, 0, 2, 0])
+        self.assertEqual([r["safeguards"] for r in split], [
+            "1.1.1.1. Low-flow alarm.",
+            "1.1.1.2. Low-flow trip.",
+            "1.1.2.1. Low-flow alarm.",
+            "1.1.2.2. Low-flow trip.",
+        ])
 
 
 def _study():

@@ -79,6 +79,32 @@ def _lines(text: object, width: int) -> int:
     return sum(len(part) // width + 1 for part in str(text or "").split("\n"))
 
 
+def _merge_down(ws, start: int, column: int, span: int) -> None:
+    if span > 1:
+        ws.merge_cells(start_row=start, start_column=column, end_row=start + span - 1, end_column=column)
+        ws.cell(start, column).alignment = Alignment(wrap_text=True, vertical="top", horizontal="center" if column == 6 else "left")
+
+
+def _merge_worksheet(ws, start: int, rows: list[dict[str, Any]]) -> None:
+    """Cause, consequence and ranking cells span the safeguard rows that belong to them."""
+    index = 0
+    while index < len(rows):
+        deviation = rows[index].get("deviation")
+        end = index + 1
+        while end < len(rows) and rows[end].get("deviation") == deviation:
+            end += 1
+        _merge_down(ws, start + index, 1, end - index)
+        index = end
+    for index, row in enumerate(rows):
+        cause_span = int(row.get("cause_span") or 0)
+        if cause_span > 1:
+            _merge_down(ws, start + index, 2, cause_span)
+        cons_span = int(row.get("cons_span") or 0)
+        if cons_span > 1:
+            for column in (3, 6, 7, 8, 9, 10):
+                _merge_down(ws, start + index, column, cons_span)
+
+
 def _fit_merged(ws, start: int, rows: list[dict[str, Any]]) -> None:
     """Excel does not grow rows for merged cells, so make room for the safeguards of this cause."""
     need = max(_lines(rows[0].get("safeguards"), 52), _lines(rows[0].get("causes"), 40), _lines(rows[0].get("tag"), 20))
@@ -180,6 +206,7 @@ def write_workbook(
         r += 1
         prev_group = None
         node_rows = rows_by_node.get(str(node.get("node_id") or ""), [])
+        body = r
         for row in node_rows:
             group = (row.get("node_id") or row.get("tag_eq") or row.get("node"), row.get("deviation"))
             deviation = row.get("deviation") if group != prev_group else ""
@@ -207,6 +234,7 @@ def write_workbook(
             lines = max(_lines(row.get("consequences"), 52), _lines(row.get("safeguards"), 52), _lines(row.get("recommendation"), 34), 2)
             ws.row_dimensions[r].height = min(409, 15 * lines + 6)
             r += 1
+        _merge_worksheet(ws, body, node_rows)
         r += 1
     widths = [22, 42, 54, 56, 22, 16, 6, 6, 10, 36]
     for i, w in enumerate(widths, start=1):

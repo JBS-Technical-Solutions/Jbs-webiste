@@ -13,6 +13,7 @@ type HazopRow = {
   causes: string;
   consequences: string;
   cause_span?: number;
+  cons_span?: number;
   safeguards: string;
   tag: string;
   safety_indication: string;
@@ -668,6 +669,17 @@ export default function HazopApp({ className = "" }: { className?: string }) {
                         const prev = nodeRows[i - 1];
                         const showDeviation =
                           !prev || prev.node !== row.node || prev.deviation !== row.deviation;
+                        const deviationSpan = showDeviation
+                          ? nodeRows.slice(i).findIndex((next, offset) => offset > 0 && (next.node !== row.node || next.deviation !== row.deviation))
+                          : 0;
+                        const causeSpan = row.cause_span ?? 1;
+                        const consSpan = row.cons_span ?? 1;
+                        const spanOf = (key: keyof HazopRow) => {
+                          if (key === "deviation") return deviationSpan < 0 ? nodeRows.length - i : deviationSpan;
+                          if (key === "causes") return causeSpan;
+                          if (key === "safeguards" || key === "tag") return 1;
+                          return consSpan;
+                        };
                         return (
                         <tr
                           key={`${row.node}-${row.deviation}-${i}`}
@@ -676,13 +688,15 @@ export default function HazopApp({ className = "" }: { className?: string }) {
                           }`}
                         >
                           {TABLE_COLS.map((col) => {
+                            const span = spanOf(col.key);
+                            if (span === 0) return null;
                             const referring = String(row.consequences || "").startsWith("Refer to ");
                             const hide = referring && col.key !== "deviation" && col.key !== "causes" && col.key !== "consequences";
-                            const raw = col.key === "deviation" && !showDeviation ? "" : row[col.key];
-                            const text = hide || (col.key === "deviation" && !showDeviation) ? "" : fmt(raw);
+                            const text = hide ? "" : fmt(row[col.key]);
                             return (
                             <td
                               key={col.key}
+                              rowSpan={span > 1 ? span : undefined}
                               className={`max-w-[260px] px-4 py-3 align-top ${
                                 col.key === "tag" || col.key === "deviation" || col.key === "safety_indication"
                                   ? "font-mono text-[13px] text-accent-deep"
@@ -690,7 +704,7 @@ export default function HazopApp({ className = "" }: { className?: string }) {
                               } ${col.key === "safety_indication" ? "text-center" : ""}`}
                               title={hide ? "" : col.key === "deviation" ? row.deviation : fmt(row[col.key])}
                             >
-                              <span className={col.key === "consequences" || col.key === "safeguards" ? "whitespace-pre-line" : "line-clamp-4"}>{text}</span>
+                              <span className={col.key === "consequences" || col.key === "safeguards" || col.key === "causes" ? "whitespace-pre-line" : "line-clamp-4"}>{text}</span>
                             </td>
                             );
                           })}

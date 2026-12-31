@@ -1850,18 +1850,41 @@ def _number_rows(rows: list[dict[str, Any]]) -> None:
         row["consequences"] = f"{serial}. {text}"
 
 
+_CONS_CELLS = ("consequences", "safety_indication", "c", "l", "risk", "risk_display", "recommendation")
+
+
 def _safeguard_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """One row per safeguard. The tag on that row belongs to that safeguard."""
+    """One row per safeguard. The cause and the consequence are written once and span those rows."""
     out: list[dict[str, Any]] = []
     for row in rows:
         if str(row.get("consequences") or "").lower().startswith("refer to "):
             row.pop("sg_items", None)
-            out.append({**row, "safeguards": "", "tag": "", "cause_span": 1})
+            out.append({**row, "safeguards": "", "tag": "", "cons_span": 1})
             continue
         items = row.pop("sg_items", None) or [{"text": row.get("safeguards") or "", "tag": row.get("tag") or "-"}]
         place = str(row.get("place") or row.get("serial") or "")
+        span = max(len(items), 1)
         for index, item in enumerate(items, 1):
             text = str(item.get("text") or "").strip()
             numbered = f"{place}.{index}. {text}" if place and text else text
-            out.append({**row, "safeguards": numbered, "tag": item.get("tag") or "-", "cause_span": 1})
+            piece = {**row, "safeguards": numbered, "tag": item.get("tag") or "-", "cons_span": span if index == 1 else 0}
+            if index > 1:
+                for key in _CONS_CELLS:
+                    piece[key] = None if key in {"c", "l", "risk"} else ""
+            out.append(piece)
+    start = 0
+    while start < len(out):
+        end = start + 1
+        while (
+            end < len(out)
+            and out[end].get("node_id") == out[start].get("node_id")
+            and out[end].get("deviation") == out[start].get("deviation")
+            and out[end].get("causes") == out[start].get("causes")
+        ):
+            end += 1
+        out[start]["cause_span"] = end - start
+        for index in range(start + 1, end):
+            out[index]["cause_span"] = 0
+            out[index]["causes"] = ""
+        start = end
     return out
