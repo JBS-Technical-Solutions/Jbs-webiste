@@ -76,7 +76,17 @@ class Indication(unittest.TestCase):
         self.assertEqual(severity(_cons("Ejection of the closure, with potential for fatal injury.", 1)), 3)
         self.assertEqual(severity(_cons("Tube rupture, with potential for fire and personnel injury. Simultaneous occurrence in all trains increases the scale of the event.", 1)), 2)
         self.assertEqual(severity(_cons("Fouling of E-101, with potential for reduced throughput.", 4, "Asset")), 5)
-        self.assertEqual(severity(_cons("Loss of reformate supply, leading to shutdown of the Reformer System.", 3, "Asset")), 3)
+        self.assertEqual(severity(_cons("Loss of reformate supply, leading to shutdown of the Reformer System.", 3, "Asset")), 4)
+        self.assertEqual(
+            severity(_cons(
+                "Loss of reformate supply to the engine/vent gas header, leading to shutdown of the Reformer System. "
+                "Interruption of production, with loss of the function of this area, which preheats and converts ammonia into reformate as the main product, then cools the product.",
+                3,
+                "Asset",
+            )),
+            4,
+        )
+        self.assertEqual(severity(_cons("Major asset loss from damage to the facility.", 3, "Asset")), 3)
 
     def test_likelihood_comes_from_the_reference(self):
         six = {"likelihood": {str(i): str(i) for i in range(1, 7)}}

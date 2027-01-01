@@ -259,7 +259,7 @@ def _node_stops(node: dict[str, Any]) -> list[dict[str, Any]]:
     lost = purpose_lost(node, [first.fluid, last["product"]])
     if first.fire_side or not lost:
         return []
-    return [_cons(f"Loss of {last['product']} supply to {last['next']}, leading to shutdown of {system_name(node)}. {lost}", 3, "Asset")]
+    return [_cons(f"Loss of {last['product']} supply to {last['next']}, leading to shutdown of {system_name(node)}. {lost}", 4, "Asset")]
 
 
 def _all_trains(node: dict[str, Any], eq: dict[str, Any], bank: list[dict[str, Any]], side: str, flammable: bool, fluid: str) -> dict[str, Any] | None:

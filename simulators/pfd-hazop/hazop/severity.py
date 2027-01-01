@@ -1,8 +1,8 @@
 """Consequence severity for the C column, from the consequence descriptions of the risk matrix.
 
-The scale is 1 catastrophic ... 6 incidental. Safety, Health and Environment follow the wording of those
-rows. The uploaded matrix has no Asset row, so an Asset consequence is ranked on the same index names.
-A count of fatalities is not invented: C = 1 or 2 is used only when the consequence itself states that scale.
+The scale is 1 catastrophic ... 6 incidental. Safety, Health, Environment and Assets follow the wording of those
+rows. A cost, a fatality count, or a major, severe or catastrophic asset scale is not invented: those ranks
+are used only when the consequence itself states that scale.
 """
 
 from __future__ import annotations
@@ -31,12 +31,23 @@ _ENV_LOCAL = re.compile(r"locali[sz]ed|short[- ]term|on site|within the (?:plant
 _ENV_WIDE = re.compile(r"widespread|off[- ]site|habitat|ecosystem|species", re.I)
 _ENV_LASTING = re.compile(r"irreversible|persistent|long[- ]term", re.I)
 
-# Asset, on the same index names. The matrix image does not define these.
-_ASSET_STOP = re.compile(r"shutdown|loss of the function|structural damage|collapse", re.I)
-_ASSET_DAMAGE = re.compile(r"equipment damage|rupture|burst|cracking of|element failure|plate pack|warping", re.I)
-_ASSET_DOWNSTREAM = re.compile(r"damage to downstream|overloading", re.I)
-_ASSET_LOSS = re.compile(r"production loss|reduced [\w -]*production|loss of [\w -]*production|off-spec", re.I)
-_ASSET_LIGHT = re.compile(r"reduced throughput|fouling|reduced duty|reduced cracking|reduced [\w -]*flow", re.I)
+# Assets row: facility damage, business interruption, loss of product.
+# 1 total destruction or permanent loss of production. 2 severe loss or significant downtime.
+# 3 major asset loss. 4 serious damage or downtime. 5 some loss or downtime. 6 negligible.
+_ASSET_CATASTROPHIC = re.compile(r"total destruction|permanent loss of production", re.I)
+_ASSET_SEVERE = re.compile(r"severe asset loss|significant downtime|appreciable economic", re.I)
+_ASSET_MAJOR = re.compile(r"major asset loss|major damage to (?:the )?facility", re.I)
+_ASSET_SERIOUS = re.compile(
+    r"shutdown|loss of the function|interruption of production|structural damage|collapse|"
+    r"equipment damage|damage to (?:the )?facility|rupture|burst|cracking of|element failure|plate pack|warping|buckling",
+    re.I,
+)
+_ASSET_SOME = re.compile(
+    r"production loss|reduced [\w -]*production|loss of [\w -]*production|off-spec|"
+    r"damage to downstream|overloading|reduced throughput|fouling|reduced duty|reduced cracking|reduced [\w -]*flow",
+    re.I,
+)
+_ASSET_NEGLIGIBLE = re.compile(r"negligible|minimal damage", re.I)
 
 _ALL_TRAINS = re.compile(r"simultaneous occurrence in all trains", re.I)
 
@@ -88,15 +99,19 @@ def _environment(text: str) -> int:
 
 
 def _asset(text: str) -> int:
-    if _ASSET_STOP.search(text):
+    if _ASSET_CATASTROPHIC.search(text):
+        return 1
+    if _ASSET_SEVERE.search(text):
+        return 2
+    if _ASSET_MAJOR.search(text):
         return 3
-    if _ASSET_DAMAGE.search(text):
-        return 3
-    if _ASSET_DOWNSTREAM.search(text) or _ASSET_LOSS.search(text):
+    if _ASSET_SERIOUS.search(text):
         return 4
-    if _ASSET_LIGHT.search(text):
+    if _ASSET_SOME.search(text):
         return 5
-    return 4
+    if _ASSET_NEGLIGIBLE.search(text):
+        return 6
+    return 5
 
 
 def severity(cons: dict[str, Any]) -> int:
