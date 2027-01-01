@@ -600,8 +600,10 @@ class ProcessSheets(unittest.TestCase):
             self.assertIn("Risk Matrix", wb.sheetnames)
             self.assertEqual(wb.sheetnames[-len(PROCESS_SHEETS):], list(PROCESS_SHEETS))
             self.assertEqual(wb["00 Cover"]["A21"].value, "PFD: PFD_Fuel_gas_system.pdf")
-            self.assertIn("12 Graph se HAZOP use", wb.sheetnames)
-            self.assertIn("apply_kg", str(wb["12 Graph se HAZOP use"]["C5"].value))
+            self.assertIn("12 Graph to HAZOP use", wb.sheetnames)
+            self.assertIn("apply_kg", str(wb["12 Graph to HAZOP use"]["C5"].value))
+            self.assertEqual(wb["00 Cover"]["A1"].value, "How the HAZOP sheet is built")
+            self.assertFalse(any(name.startswith("IF") or name.startswith("XL") for name in wb.sheetnames))
             self.assertEqual(wb["01 Documents"]["C4"].value, "PFD_Fuel_gas_system.pdf")
             self.assertEqual(wb["02 Intermediate file"]["B6"].value, "work/<job_id>/kg/hazop_kg.json")
 
@@ -634,15 +636,10 @@ class ProcessSheets(unittest.TestCase):
                 work=work,
             )
             wb = load_workbook(out)
-            self.assertIn("IF Index", wb.sheetnames)
-            files = [wb["IF Index"].cell(r, 1).value for r in range(5, wb["IF Index"].max_row + 1)]
-            self.assertEqual(files, ["extract/hazop_extract.json", "kg/hazop_kg.json", "nodes.json", "summary.json"])
-            kg_sheet = wb["IF Index"].cell(6, 4).value
-            values = {wb[kg_sheet].cell(r, 1).value: wb[kg_sheet].cell(r, 2).value for r in range(4, wb[kg_sheet].max_row + 1)}
-            self.assertEqual(values["schema_version"], "1.0")
-            self.assertNotIn("uploads/PFD.pdf", files)
-            self.assertNotIn("pfd/pages/overview.png", files)
-            self.assertFalse(any(name.startswith("IMG") for name in wb.sheetnames))
+            self.assertNotIn("IF Index", wb.sheetnames)
+            self.assertFalse(any(name.startswith("IF") or name.startswith("XL") or name.startswith("IMG") for name in wb.sheetnames))
+            self.assertEqual(wb.sheetnames[-1], "12 Graph to HAZOP use")
+            self.assertIn("How each section of the knowledge graph is used", str(wb["00 Cover"]["B17"].value))
 
 
 if __name__ == "__main__":

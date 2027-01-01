@@ -28,14 +28,14 @@ PROCESS_SHEETS = (
     "02 Intermediate file",
     "03 Knowledge graph",
     "04 Steps before graph",
-    "05 Graph se HAZOP",
+    "05 Graph to HAZOP",
     "06 Nodes",
     "07 Worksheet columns",
     "08 Causes consequences",
     "09 Safeguards and risk",
     "10 Numbering layout",
     "11 Excel output",
-    "12 Graph se HAZOP use",
+    "12 Graph to HAZOP use",
 )
 
 
@@ -83,35 +83,35 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     matrix = sources.get("matrix") or ""
 
     cover = wb.create_sheet("00 Cover")
-    cover["A1"] = "HAZOP sheet kaise banti hai"
+    cover["A1"] = "How the HAZOP sheet is built"
     cover["A1"].font = TITLE
     cover.merge_cells("A1:B1")
     cover["A3"] = (
-        "Yeh sheets batati hain ki user ke documents lene ke baad kaunsi intermediate file banti hai, "
-        "us file mein kya hota hai, aur us file se HAZOP sheet ke har column tak kaam kis sequence mein hota hai."
+        "These sheets explain which intermediate file is written after the uploaded documents are read, "
+        "what that file contains, and the sequence that turns the knowledge graph into each HAZOP worksheet column."
     )
     cover["A3"].alignment = WRAP
     cover.merge_cells("A3:B3")
     cover.row_dimensions[3].height = 48
     cover["A5"] = "Sheet"
-    cover["B5"] = "Is sheet mein kya hai"
+    cover["B5"] = "What this sheet contains"
     cover["A5"].fill = ACCENT
     cover["B5"].fill = ACCENT
     cover["A5"].font = HEAD
     cover["B5"].font = HEAD
     contents = [
-        ("01 Documents", "User se kaunsi 4 files li jaati hain, aur har file se kya information nikalti hai."),
-        ("02 Intermediate file", "Pehle extract, phir knowledge graph. HAZOP graph se banti hai."),
-        ("03 Knowledge graph", "hazop_kg.json ke andar kya sections, nodes aur edges hote hain."),
-        ("04 Steps before graph", "Documents padhne se knowledge graph banne tak ke sequential steps."),
-        ("05 Graph se HAZOP", "Knowledge graph padhne ke baad HAZOP rows banne tak ke sequential steps."),
-        ("06 Nodes", "Node, node description, design intent aur design conditions kaise bante hain."),
-        ("07 Worksheet columns", "HAZOP sheet ke har column mein information kahan se aati hai."),
-        ("08 Causes consequences", "Deviation, cause aur consequence kaise likhe jaate hain."),
-        ("09 Safeguards and risk", "Safeguard, Safety Indication, C, L, Risk aur Recommendation kaise aate hain."),
-        ("10 Numbering layout", "Serial number, Refer to, aur cause/consequence ko ek baar dikhane ka layout."),
-        ("11 Excel output", "Is workbook ki study sheets aur explanation sheets."),
-        ("12 Graph se HAZOP use", "Knowledge graph ki har section HAZOP sheet banane mein kaise use hoti hai."),
+        ("01 Documents", "The four files taken from the user, and the information read from each file."),
+        ("02 Intermediate file", "The extract is written first, then the knowledge graph. The HAZOP sheet is built from the graph."),
+        ("03 Knowledge graph", "The sections, nodes, and edges inside hazop_kg.json."),
+        ("04 Steps before graph", "The sequential steps from reading the documents to writing the knowledge graph."),
+        ("05 Graph to HAZOP", "The sequential steps from reading the knowledge graph to writing the HAZOP rows."),
+        ("06 Nodes", "How the node, node description, design intent, and design conditions are built."),
+        ("07 Worksheet columns", "Where the information in each HAZOP worksheet column comes from."),
+        ("08 Causes consequences", "How deviations, causes, and consequences are written."),
+        ("09 Safeguards and risk", "How safeguards, Safety Indication, C, L, Risk, and Recommendation are filled."),
+        ("10 Numbering layout", "Serial numbers, Refer to, and the layout that shows each cause and consequence once."),
+        ("11 Excel output", "The study sheets and explanation sheets in this workbook."),
+        ("12 Graph to HAZOP use", "How each section of the knowledge graph is used to build the HAZOP sheet."),
     ]
     for i, (name, text) in enumerate(contents, start=6):
         cover.cell(i, 1, name).font = BOLD
@@ -122,16 +122,16 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
         cover.cell(i, 2).alignment = WRAP
         cover.cell(i, 2).border = THIN
         cover.row_dimensions[i].height = 32
-    cover["A19"] = "Is study ki files"
+    cover["A19"] = "Files for this study"
     cover["A19"].font = BOLD
     cover["A20"] = f"Job: {job}"
     cover["A21"] = f"PFD: {pfd}"
     cover["A22"] = f"P&ID: {pid}"
     cover["A23"] = f"Piping spec: {spec}"
     cover["A24"] = f"Risk matrix: {matrix}"
-    cover["A25"] = "HAZOP banane se pehle jo file padhi jaati hai: work/<job_id>/kg/hazop_kg.json"
-    cover["A26"] = "Usse pehle padhne ka result: work/<job_id>/extract/hazop_extract.json"
-    cover["A27"] = "Engineer review zaroori hai. Yeh machine-assisted draft hai, final study record nahi."
+    cover["A25"] = "File read before the HAZOP sheet is built: work/<job_id>/kg/hazop_kg.json"
+    cover["A26"] = "Reading result written before the graph: work/<job_id>/extract/hazop_extract.json"
+    cover["A27"] = "Engineer review is required. This is a machine-assisted draft, not the final study record."
     cover.column_dimensions["A"].width = 28
     cover.column_dimensions["B"].width = 110
     cover.row_dimensions[1].height = 24
@@ -139,13 +139,13 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     _write_sheet(
         wb,
         "01 Documents",
-        ["Step", "Document", "Is study ki file", "Isse kya information li jaati hai", "HAZOP mein kahan use hoti hai"],
+        ["Step", "Document", "File in this study", "Information taken from it", "Where HAZOP uses it"],
         [
-            ["1", "PFD", pfd, "Equipment tags aur names, streams, inlet aur outlet connectors, PFD par valves, stream operating conditions jab drawing par hon.", "Node ka flow path, equipment sequence, node description, design intent, fluid."],
-            ["2", "P&ID", pid, "Equipment, valves, instruments, lines, design pressure aur design temperature, alarm marks, interlocks, colour-coded node markings agar engineer ne banaye hon.", "Causes ke valve/plug triggers, safeguards, tags, design conditions, colour nodes."],
-            ["3", "Piping specification", spec, "Har piping class: service, rating, material, design temperature, design pressure.", "Line se juda design limit, jab P&ID header par design value na mile."],
-            ["4", "Risk matrix", matrix, "Consequence C, likelihood L, aur unka risk number. Action bands agar matrix mein hon.", "C aur L se Risk. Risk kam ho to Recommendation ka action text."],
-            ["5", "Interpretation", "Agent ya Program", "Agent: Cursor agent documents padhta hai. Program: OCR aur drawing text se padhta hai.", "Dono modes ke baad same knowledge graph banti hai. HAZOP draft graph se hi chalta hai."],
+            ["1", "PFD", pfd, "Equipment tags and names, streams, inlet and outlet connectors, valves shown on the PFD, and stream operating conditions when they are written on the drawing.", "Node flow path, equipment sequence, node description, design intent, and fluid."],
+            ["2", "P&ID", pid, "Equipment, valves, instruments, lines, design pressure and design temperature, alarm marks, interlocks, and colour-coded node markings when the engineer has marked them.", "Valve or plug triggers in causes, safeguards, tags, design conditions, and colour nodes."],
+            ["3", "Piping specification", spec, "Each piping class: service, rating, material, design temperature, and design pressure.", "The design limit of a line when the P&ID header does not state a design value."],
+            ["4", "Risk matrix", matrix, "Consequence C, likelihood L, and the risk number. Action bands when the matrix includes them.", "Risk from C and L. The Recommendation action text when the risk is low."],
+            ["5", "Interpretation", "Agent or Program", "Agent: the Cursor agent reads the documents. Program: OCR and drawing text are used.", "Both modes write the same knowledge graph. The HAZOP draft runs from that graph."],
         ],
         [10, 24, 36, 70, 62],
     )
@@ -153,14 +153,14 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     _write_sheet(
         wb,
         "02 Intermediate file",
-        ["Order", "File", "Kab banti hai", "Isme kya hai", "HAZOP isse kaise padhta hai"],
+        ["Order", "File", "When it is written", "What it contains", "How HAZOP uses it"],
         [
-            ["1", "work/<job_id>/extract/hazop_extract.json", "Documents padhne ke turant baad, knowledge graph se pehle.", "interpreter, pfd, pid, spec, matrix, paths, color_nodes. Agent mode mein agent isi file ko drawing dekh kar theek karta hai.", "Yeh reading result hai. HAZOP rows seedha is file se nahi banti. Is file se knowledge graph banti hai."],
-            ["2", "work/<job_id>/pfd/Equipment_List.xlsx", "PFD graph banne ke baad, jab equipment-list builder chal sake.", "Equipment purpose, process role, operating aur design conditions, stream summary, system summary.", "Yeh knowledge graph ke equipment_list section mein chala jaata hai. Node description aur design intent isi purpose se bante hain."],
-            ["3", "work/<job_id>/kg/hazop_kg.json", "Extract, equipment list, piping spec aur risk matrix judne ke baad.", "schema_version, interpreter, documents, nodes, edges, pfd, pid, spec, matrix, equipment_list, paths.", "HAZOP draft shuru hone se pehle yeh file padhi jaati hai. apply_kg is file ko wapas study inputs mein badalta hai. Draft inhi inputs se chalta hai."],
-            ["4", "work/<job_id>/nodes.json", "HAZOP nodes banne ke baad.", "Har node ka description, design intent, design conditions, valves, instruments, review notes.", "Excel ki Node Description, Design Intent, Design Conditions aur Node Contents yahan se aati hain."],
-            ["5", "work/<job_id>/summary.json", "Job khatam hone par.", "Kitne nodes, rows, valves, instruments, node source, review points, knowledge graph path.", "Website par counts aur review notes dikhane ke liye."],
-            ["6", "Isi workbook", "Sab rows tayyar hone ke baad.", "HAZOP Worksheet, Node Summary, Node Contents, Risk Matrix, IF Index aur is job ki intermediate file sheets, aur explanation sheets.", "User yeh Excel download karta hai. IF Index par har intermediate file aur uski sheet likhi hoti hai."],
+            ["1", "work/<job_id>/extract/hazop_extract.json", "Immediately after the documents are read, before the knowledge graph.", "interpreter, pfd, pid, spec, matrix, paths, color_nodes. In Agent mode the agent corrects this file against the drawings.", "This is the reading result. HAZOP rows are not built directly from this file. The knowledge graph is built from it."],
+            ["2", "work/<job_id>/pfd/Equipment_List.xlsx", "After the PFD graph is built, when the equipment-list builder can run.", "Equipment purpose, process role, operating and design conditions, stream summary, and system summary.", "This is stored in the equipment_list section of the knowledge graph. Node description and design intent use that purpose."],
+            ["3", "work/<job_id>/kg/hazop_kg.json", "After the extract, equipment list, piping spec, and risk matrix are joined.", "schema_version, interpreter, documents, nodes, edges, pfd, pid, spec, matrix, equipment_list, paths.", "This file is read before the HAZOP draft starts. apply_kg turns it back into study inputs. The draft runs from those inputs."],
+            ["4", "work/<job_id>/nodes.json", "After the HAZOP nodes are built.", "Each node description, design intent, design conditions, valves, instruments, and review notes.", "Node Description, Design Intent, Design Conditions, and Node Contents in Excel come from here."],
+            ["5", "work/<job_id>/summary.json", "When the job finishes.", "Node, row, valve, and instrument counts, node source, review points, and the knowledge graph path.", "The website uses it to show counts and review notes."],
+            ["6", "This workbook", "After all rows are ready.", "HAZOP Worksheet, Node Summary, Node Contents, Risk Matrix, and the explanation sheets.", "The user downloads this Excel. Intermediate JSON and drawing dumps are not copied into the workbook."],
         ],
         [10, 52, 42, 70, 70],
     )
@@ -168,24 +168,24 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     _write_sheet(
         wb,
         "03 Knowledge graph",
-        ["Section", "Andar kya rakha jaata hai", "HAZOP iska use"],
+        ["Section", "What is stored", "How HAZOP uses it"],
         [
-            ["documents", "Chaaron uploaded files ke naam: pfd, pid, spec, matrix.", "Excel ke header par source file names."],
-            ["interpreter", "ocr ya agent. Sample study mein ocr.", "Batata hai ki graph kis reading mode se bani."],
-            ["pfd", "Equipment tags, names, kinds, inlet/outlet streams, stream data, drawing title.", "Flow path, equipment sequence, fluid aur operating values."],
-            ["pid", "Equipment, valves, instruments, lines. Protection loops jab P&ID se alarm/interlock padhe gaye hon.", "Valve causes, safeguards, tags, line numbers."],
-            ["spec", "Piping classes aur by_code lookup.", "Line ki piping class se design pressure/temperature, jab drawing par na ho."],
-            ["matrix", "Likelihood, consequence, numeric risk grid, action bands.", "L column, Risk number, aur low-risk recommendation."],
-            ["equipment_list", "Har equipment ka purpose, process role, operating/design values, system summary.", "Node description, design intent, design conditions."],
-            ["paths", "Har HAZOP node ka feed, outlet, equipment sequence, streams, P&ID match, designs. Colour node ho to color aur color_node.", "Node boundary. Causes path ke valves, filters aur equipment se bante hain."],
-            ["nodes", "Graph ke items: Equipment, Stream, Valve, Instrument, Line, PipingClass, RiskCell, Connector, DesignCondition, HazopNode.", "apply_kg in items ko wapas PFD/P&ID lists mein jodta hai."],
-            ["edges", "FLOWS_INTO, FLOWS_OUT, FLOWS_TO, SPECIFIED_BY, DESIGN_OF, ON_EQUIPMENT, CONTAINS.", "Kaun sa stream kis equipment mein jaata hai, line kis piping class ki hai, colour node ke andar kya hai."],
-            ["Equipment node", "id jaise pfd:HBG-5870. Tag, name, kind, inlet/outlet streams, purpose, operating aur design values.", "Node ke equipment items."],
-            ["Valve node", "P&ID valve tag, role, fail, equipment, page, side.", "Close/open/fail causes, aur safeguard ke liye valve position."],
-            ["Instrument node", "Tag, variable, pages. Alarm marks protection section se aate hain.", "Safeguard list aur Tag column."],
-            ["Line node", "Line number aur spec class.", "Piping class se design limit."],
-            ["RiskCell node", "Ek C aur L ka risk number.", "Risk lookup."],
-            ["HazopNode", "Sirf colour-coded node par. Colour, sheets, connections, aur CONTAINS edges.", "Node Contents sheet: marking ke andar equipment, valves, instruments, lines."],
+            ["documents", "The names of the four uploaded files: pfd, pid, spec, matrix.", "Source file names in the Excel header."],
+            ["interpreter", "ocr or agent. The sample study uses ocr.", "Shows which reading mode built the graph."],
+            ["pfd", "Equipment tags, names, kinds, inlet and outlet streams, stream data, and drawing title.", "Flow path, equipment sequence, fluid, and operating values."],
+            ["pid", "Equipment, valves, instruments, and lines. Protection loops when alarms and interlocks were read from the P&ID.", "Valve causes, safeguards, tags, and line numbers."],
+            ["spec", "Piping classes and the by_code lookup.", "Design pressure and temperature from the line piping class when the drawing does not state them."],
+            ["matrix", "Likelihood, consequence, numeric risk grid, and action bands.", "Risk number and the low-risk recommendation."],
+            ["equipment_list", "Purpose, process role, operating and design values, and system summary for each item of equipment.", "Node description, design intent, and design conditions."],
+            ["paths", "Feed, outlet, equipment sequence, streams, P&ID match, and designs for each HAZOP node. Colour nodes also store color and color_node.", "Node boundary. Causes are built from the path valves, filters, and equipment."],
+            ["nodes", "Graph items: Equipment, Stream, Valve, Instrument, Line, PipingClass, RiskCell, Connector, DesignCondition, HazopNode.", "apply_kg joins these items back into the PFD and P&ID lists."],
+            ["edges", "FLOWS_INTO, FLOWS_OUT, FLOWS_TO, SPECIFIED_BY, DESIGN_OF, ON_EQUIPMENT, CONTAINS.", "Which stream enters which equipment, which piping class a line uses, and what sits inside a colour node."],
+            ["Equipment node", "An id such as pfd:HBG-5870. Tag, name, kind, inlet and outlet streams, purpose, and operating and design values.", "Equipment items on the node."],
+            ["Valve node", "P&ID valve tag, role, fail position, equipment, page, and side.", "Close, open, and fail causes, and valve position used as a safeguard."],
+            ["Instrument node", "Tag, variable, and pages. Alarm marks come from the protection section.", "Safeguard list and the Tag column."],
+            ["Line node", "Line number and spec class.", "Design limit from the piping class."],
+            ["RiskCell node", "The risk number for one C and L pair.", "Risk lookup."],
+            ["HazopNode", "Only on a colour-coded node. Colour, sheets, connections, and CONTAINS edges.", "Node Contents sheet: equipment, valves, instruments, and lines inside the marking."],
         ],
         [24, 88, 70],
     )
@@ -193,47 +193,47 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     _write_sheet(
         wb,
         "04 Steps before graph",
-        ["Step", "Kaam", "Input", "Output", "Agla step kyun"],
+        ["Step", "Work", "Input", "Output", "Why the next step needs it"],
         [
-            ["1", "User PFD, P&ID, piping spec aur risk matrix upload karta hai. Job folder banta hai.", "4 uploaded files", "work/<job_id>/ mein saved files", "Bina in files ke study shuru nahi hoti."],
-            ["2", "PFD padha jaata hai. Program PFD ko image bana kar equipment aur streams nikaalta hai. Sample fuel-gas file par pehle se saved graph use hota hai.", "PFD PDF", "PFD equipment, streams, feeds", "Node ka flow path PFD se aata hai."],
-            ["3", "P&ID par colour marking dhoondhi jaati hai. Marking mile to sirf marked sheets padhi jaati hain.", "P&ID PDF", "Colour nodes, ya note ki program nodes banayega", "Engineer ke banaye nodes, program nodes se pehle aate hain."],
-            ["4", "P&ID se equipment, valves, instruments aur lines padhe jaate hain.", "P&ID PDF", "pid inventory", "Causes aur safeguards P&ID tags se bante hain."],
-            ["5", "Piping specification padhi jaati hai.", "Piping spec", "Piping classes", "Design limit ke liye."],
-            ["6", "Risk matrix padhi jaati hai. Image ho to numeric grid image se padha jaata hai.", "Risk matrix", "C, L aur risk grid", "Ranking ke liye."],
-            ["7", "PFD par inlet se outlet tak paths trace hote hain, aur P&ID par match kiye jaate hain.", "PFD path + P&ID text", "paths.nodes: feed, sequence, outlet, P&ID valves/instruments/lines/designs", "Har flow path ek HAZOP node ban sakta hai."],
-            ["8", "P&ID se alarm marks, interlocks aur protection notes padhe jaate hain, jab sample graph na ho.", "P&ID pages", "pid.protection", "Safeguard tabhi likha jaata hai jab drawing par alarm, trip, relief ya interlock dikhe."],
-            ["9", "Padhi hui saari information extract/hazop_extract.json mein likhi jaati hai.", "pfd, pid, spec, matrix, paths, color_nodes", "hazop_extract.json", "Yeh pehli intermediate file hai."],
-            ["10", "Agent mode ho to documents ki images banti hain. Agent extract file ko drawing dekh kar theek karta hai. Jo tag drawing par na dikhe, woh hata diya jaata hai. Fail-closed aur normally-closed alag rakhe jaate hain.", "Rendered pages + extract", "Updated hazop_extract.json", "HAZOP se pehle reading ko drawing ke against check karna."],
-            ["11", "Colour nodes padh liye hon aur unke andar tags mile hon, to paths un colour nodes se ban jaate hain. Marking ke bahar ka PFD equipment outside list mein jaata hai.", "color_nodes + traced paths", "paths.nodes as colour nodes", "Study wahi nodes leti hai jo drawing par marked hain."],
-            ["12", "PFD se equipment list ban sakti hai. Usse purpose, process role aur conditions padhi jaati hain.", "PFD work folder", "Equipment_List.xlsx, phir equipment_list data", "Node description equipment purpose se banti hai."],
-            ["13", "Agar risk matrix image se padhi gayi ho, to wahi matrix ranking ke liye rakhi jaati hai.", "Uploaded matrix image", "matrix with read_from image", "Risk uploaded matrix se aata hai."],
-            ["14", "build_kg extract, equipment list, spec aur matrix ko ek graph mein jodta hai aur kg/hazop_kg.json likhta hai.", "Saari padhi hui information", "hazop_kg.json", "Yeh woh intermediate file hai jisse HAZOP banti hai."],
+            ["1", "The user uploads the PFD, P&ID, piping spec, and risk matrix. A job folder is created.", "4 uploaded files", "Files saved in work/<job_id>/", "The study cannot start without these files."],
+            ["2", "The PFD is read. The program renders the PFD and extracts equipment and streams. The sample fuel-gas file uses a saved graph.", "PFD PDF", "PFD equipment, streams, feeds", "The node flow path comes from the PFD."],
+            ["3", "Colour marking is searched on the P&ID. When marking is found, only the marked sheets are read.", "P&ID PDF", "Colour nodes, or a note that the program will build nodes", "Engineer-marked nodes are used before program nodes."],
+            ["4", "Equipment, valves, instruments, and lines are read from the P&ID.", "P&ID PDF", "pid inventory", "Causes and safeguards are built from P&ID tags."],
+            ["5", "The piping specification is read.", "Piping spec", "Piping classes", "Used for the design limit."],
+            ["6", "The risk matrix is read. An image matrix is read as a numeric grid.", "Risk matrix", "C, L, and risk grid", "Used for ranking."],
+            ["7", "Paths are traced on the PFD from inlet to outlet and matched to the P&ID.", "PFD path + P&ID text", "paths.nodes: feed, sequence, outlet, P&ID valves, instruments, lines, designs", "Each flow path can become one HAZOP node."],
+            ["8", "Alarm marks, interlocks, and protection notes are read from the P&ID when a sample graph is not used.", "P&ID pages", "pid.protection", "A safeguard is written only when an alarm, trip, relief device, or interlock is on the drawing."],
+            ["9", "All information read from the documents is written to extract/hazop_extract.json.", "pfd, pid, spec, matrix, paths, color_nodes", "hazop_extract.json", "This is the first intermediate file."],
+            ["10", "In Agent mode, document images are rendered. The agent corrects the extract against the drawings. A tag that is not on the drawing is removed. Fail-closed and normally-closed are kept separate.", "Rendered pages + extract", "Updated hazop_extract.json", "The reading is checked against the drawing before HAZOP starts."],
+            ["11", "When colour nodes have been read and tags inside them were found, the paths are rebuilt from those colour nodes. PFD equipment outside the marking goes to the outside list.", "color_nodes + traced paths", "paths.nodes as colour nodes", "The study uses the nodes marked on the drawing."],
+            ["12", "An equipment list can be built from the PFD. Purpose, process role, and conditions are read from it.", "PFD work folder", "Equipment_List.xlsx, then equipment_list data", "Node description uses the equipment purpose."],
+            ["13", "When the risk matrix was read from an image, that matrix is kept for ranking.", "Uploaded matrix image", "matrix with read_from image", "Risk comes from the uploaded matrix."],
+            ["14", "build_kg joins the extract, equipment list, spec, and matrix into one graph and writes kg/hazop_kg.json.", "All information read from the documents", "hazop_kg.json", "This is the intermediate file from which the HAZOP sheet is built."],
         ],
         [10, 78, 36, 48, 52],
     )
 
     _write_sheet(
         wb,
-        "05 Graph se HAZOP",
-        ["Step", "Kaam", "Knowledge graph se kya liya jaata hai", "Result"],
+        "05 Graph to HAZOP",
+        ["Step", "Work", "What is taken from the knowledge graph", "Result"],
         [
-            ["1", "hazop_kg.json padhi jaati hai.", "Poori graph file", "Study ka ek hi source."],
-            ["2", "apply_kg graph ko wapas PFD, P&ID, spec, matrix, equipment list aur paths mein badalta hai.", "nodes, edges, pfd, pid, spec, matrix, equipment_list, paths", "Draft ko padhne layak study inputs."],
-            ["3", "build_nodes se HAZOP nodes bante hain. Path nodes hon to har flow path ek node. Path na hon to har PFD equipment ek node.", "paths.nodes, warna pfd.equipment", "NODE-1, NODE-2, ..."],
-            ["4", "Har node ke valves order hote hain, aur drawing par missing isolation/control/bypass ke review notes likhe jaate hain.", "Node ke valves aur instruments", "node.review"],
-            ["5", "Node ke equipment par P&ID protection attach hoti hai: alarms, trips, interlocks.", "pid.protection + node instruments", "Safeguard dhoondhne ke liye loops."],
-            ["6", "Har node par deviations chalte hain: No/Low Flow, High Flow, Reverse Flow, More/Less Pressure, More/Less Temperature, Composition As Well As, Composition Other Than. Vessel ya KO drum ho to More Level aur Less Level bhi.", "Node kind aur equipment kinds", "Deviation list."],
-            ["7", "Har deviation ke causes bante hain. Same cause text ek baar rakha jaata hai, uske consequences jud jaate hain.", "Node path, valves, equipment reference rules", "Cause + consequences."],
-            ["8", "Repeat causes merge hote hain. Do outlets alag consequences dete hon to woh alag rakhe jaate hain.", "Cause list", "Saaf cause list."],
-            ["9", "Har cause ke safeguards P&ID se chune jaate hain. L cause ke meaning ko Specific Initiating Event se milaakar aata hai.", "Cause, node safeguards, LOPA reference", "Safeguards, tags, L."],
-            ["10", "Har consequence ki severity C banti hai. Risk matrix se Risk nikalta hai. Safety Indication S, A ya € hota hai.", "Consequence text, fluid, matrix", "C, L, Risk, Safety Indication."],
-            ["11", "Rows number hoti hain: deviation 1, cause 1.1, consequence 1.1.1.", "Draft rows", "Serial numbers."],
-            ["12", "Node mein pehle likhi consequence dobara aaye to baad wali row sirf Refer to <serial> likhti hai.", "Consequence text", "Refer rows."],
-            ["13", "Recommendations likhi jaati hain. Jo recommendation pehle aa chuki ho, woh See the recommendation in <serial> ban jaati hai.", "Consequence advice + risk action", "Recommendation column."],
-            ["14", "Refer row par safeguards, tag, safety indication, C, L, Risk aur Recommendation khaali rehte hain.", "Refer rows", "Blank ranking on refer rows."],
-            ["15", "Har safeguard alag row banti hai. Cause ek baar, consequence ek baar. Safeguard rows par cause aur consequence repeat nahi hote.", "sg_items", "cause_span aur cons_span."],
-            ["16", "Excel workbook likhi jaati hai, explanation sheets judti hain, aur nodes.json / summary.json save hote hain.", "Nodes + rows + matrix", "HAZOP Worksheet download."],
+            ["1", "hazop_kg.json is read.", "The full graph file", "The single source for the study."],
+            ["2", "apply_kg turns the graph back into PFD, P&ID, spec, matrix, equipment list, and paths.", "nodes, edges, pfd, pid, spec, matrix, equipment_list, paths", "Study inputs the draft can use."],
+            ["3", "build_nodes creates the HAZOP nodes. When path nodes exist, each flow path is one node. When they do not, each PFD equipment item is one node.", "paths.nodes, otherwise pfd.equipment", "NODE-1, NODE-2, ..."],
+            ["4", "Valves on each node are ordered, and review notes are written for missing isolation, control, or bypass valves on the drawing.", "Node valves and instruments", "node.review"],
+            ["5", "P&ID protection is attached to the node equipment: alarms, trips, and interlocks.", "pid.protection + node instruments", "Loops used when searching for safeguards."],
+            ["6", "Deviations are applied on each node: No/Low Flow, High Flow, Reverse Flow, More/Less Pressure, More/Less Temperature, Composition As Well As, Composition Other Than. A vessel or KO drum also gets More Level and Less Level.", "Node kind and equipment kinds", "Deviation list."],
+            ["7", "Causes are built for each deviation. The same cause text is kept once, and its consequences are grouped under it.", "Node path, valves, equipment reference rules", "Cause and consequences."],
+            ["8", "Repeated causes are merged. When two outlets give different consequences, those causes stay separate.", "Cause list", "A cleaned cause list."],
+            ["9", "Safeguards for each cause are chosen from the P&ID. L is taken by matching the meaning of the cause to a Specific Initiating Event.", "Cause, node safeguards, LOPA reference", "Safeguards, tags, L."],
+            ["10", "Severity C is set for each consequence. Risk comes from the risk matrix. Safety Indication is S, A, or €.", "Consequence text, fluid, matrix", "C, L, Risk, Safety Indication."],
+            ["11", "Rows are numbered: deviation 1, cause 1.1, consequence 1.1.1.", "Draft rows", "Serial numbers."],
+            ["12", "When a consequence already written in the node appears again, the later row only writes Refer to <serial>.", "Consequence text", "Refer rows."],
+            ["13", "Recommendations are written. A recommendation that already appeared becomes See the recommendation in <serial>.", "Consequence advice + risk action", "Recommendation column."],
+            ["14", "On a Refer row, safeguards, tag, safety indication, C, L, Risk, and Recommendation stay blank.", "Refer rows", "Blank ranking on refer rows."],
+            ["15", "Each safeguard is written on its own row. The cause is written once and the consequence is written once. Safeguard rows do not repeat the cause or consequence.", "sg_items", "cause_span and cons_span."],
+            ["16", "The Excel workbook is written, the explanation sheets are added, and nodes.json and summary.json are saved.", "Nodes + rows + matrix", "HAZOP Worksheet download."],
         ],
         [10, 78, 62, 48],
     )
@@ -241,18 +241,18 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     _write_sheet(
         wb,
         "06 Nodes",
-        ["Item", "Kahan se aata hai", "Kaise banta hai", "Excel mein kahan dikhta hai"],
+        ["Item", "Where it comes from", "How it is built", "Where it appears in Excel"],
         [
-            ["Node boundary", "paths.nodes", "PFD inlet connector se outlet connector tak ka sequence. Colour marking ho to us marking ka equipment, valves, instruments aur lines.", "Har node ka heading: NODE-1 aur node name."],
-            ["Node name", "Feed label, jaise FROM GAS TRAIN", "Feed label saaf karke node name banta hai.", "Node heading."],
-            ["Equipment sequence", "Path sequence ke equipment events", "Har equipment ka tag, name, kind, purpose, operating aur design values.", "Node description aur causes."],
-            ["Node Description", "Feed, outlet, equipment names, equipment-list purpose, system summary", "Node kahan se shuru hota hai, kahan khatam hota hai, beech mein kaun sa fluid kin equipment se guzarta hai.", "Node Description row."],
-            ["Design Intent", "Equipment purpose aur feed/outlet", "Is node ka kaam kya hai: kaun sa equipment kya karta hai.", "Design Intent row."],
-            ["Design Conditions", "PFD streams ke operating values, P&ID header design values, equipment list, piping spec", "Har equipment operate kis pressure/temperature par hai, aur design kis pressure/temperature ke liye hai. Value drawing par na ho to Not stated likha jaata hai. Number invent nahi hota.", "Design Conditions row."],
-            ["Valves on the node", "Path ke P&ID valves, aur PFD path valves jinpar P&ID tag match ho", "Control, check, relief, isolation valves. Normally closed bypass/drain/vent alag rehte hain.", "Causes aur review notes."],
-            ["Instruments on the node", "Path ke P&ID instruments", "Complete loop tags, jaise PI, TI, LI, FI.", "Safeguards."],
-            ["Colour node contents", "color_node", "Marking kin sheets par hai, andar kaun se tags hain, sheet connection kahan hai, kya check karna hai.", "Node Contents on the worksheet, aur Node Contents sheet."],
-            ["Fallback node", "pfd.equipment, jab path nodes na hon", "Har equipment alag node. P&ID se related valves aur instruments jude jaate hain.", "Same worksheet columns."],
+            ["Node boundary", "paths.nodes", "The sequence from the PFD inlet connector to the outlet connector. When colour marking is present, the equipment, valves, instruments, and lines inside that marking.", "Each node heading: NODE-1 and the node name."],
+            ["Node name", "Feed label, for example FROM GAS TRAIN", "The feed label is cleaned and used as the node name.", "Node heading."],
+            ["Equipment sequence", "Equipment events in the path sequence", "Tag, name, kind, purpose, and operating and design values of each item of equipment.", "Node description and causes."],
+            ["Node Description", "Feed, outlet, equipment names, equipment-list purpose, system summary", "Where the node starts, where it ends, and which fluid passes through which equipment.", "Node Description row."],
+            ["Design Intent", "Equipment purpose and feed/outlet", "What this node does: what each item of equipment does.", "Design Intent row."],
+            ["Design Conditions", "PFD stream operating values, P&ID header design values, equipment list, piping spec", "The pressure and temperature at which each item operates, and the pressure and temperature it is designed for. A value that is not on the drawing is written as Not stated. Numbers are not invented.", "Design Conditions row."],
+            ["Valves on the node", "P&ID valves on the path, and PFD path valves that match a P&ID tag", "Control, check, relief, and isolation valves. Normally closed bypass, drain, and vent valves are kept separate.", "Causes and review notes."],
+            ["Instruments on the node", "P&ID instruments on the path", "Complete loop tags, such as PI, TI, LI, FI.", "Safeguards."],
+            ["Colour node contents", "color_node", "Which sheets carry the marking, which tags are inside it, where the sheet connection is, and what must be checked.", "Node Contents on the worksheet, and the Node Contents sheet."],
+            ["Fallback node", "pfd.equipment, when path nodes are absent", "Each item of equipment is a separate node. Related P&ID valves and instruments are attached.", "The same worksheet columns."],
         ],
         [28, 48, 78, 48],
     )
@@ -260,18 +260,18 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     _write_sheet(
         wb,
         "07 Worksheet columns",
-        ["Column", "Kahan se aata hai", "Kaise bhara jaata hai", "Example of the rule"],
+        ["Column", "Where it comes from", "How it is filled", "Example of the rule"],
         [
-            ["Deviation", "Standard HAZOP guideword + parameter", "Node ke liye tay deviation list. Vessel/KO drum par level deviations judte hain.", "1. No / Low Flow"],
-            ["Causes", "Node path, P&ID valves, filters, equipment reference rules, fluid name", "Cause ek trigger batata hai: valve close, filter plug, control valve fail, supply loss. Generic path-blocked wording tab nahi likhi jaati jab drawing par valve ya plug ho.", "1.2. Outlet of the KO drum is blocked, with the valve or plug named when known."],
-            ["Consequences", "Equipment reference workbook, filled with node tags, fluid aur downstream equipment", "Cause ke baad kya hota hai. Quantity invent nahi hoti. Consequence mein potential harm likha jaata hai.", "1.2.1. ... with potential for ..."],
-            ["Safeguards", "P&ID instruments, trips, relief valves, check valves, gas detectors jo is cause ya consequence ko rok sakte hain", "Sirf wahi safeguard jo drawing par ho, sahi direction mein kaam kare, aur failed loop se independent ho. Indication akela safeguard nahi.", "1.2.1.1. High-high level trip ..."],
-            ["Tag", "Us safeguard ka instrument ya valve tag", "Har safeguard row par usi safeguard ka tag.", "LSHH-8250C"],
-            ["Safety Indication", "Consequence text aur node fluid", "Sabse severe category: S safety, A asset, € environment. Barabar ho to S, phir €, phir A.", "S"],
-            ["C", "Consequence ki severity, risk matrix ke consequence scale par", "Consequence ke words se severity. Assets row: shutdown aur downtime bina major loss ke C = 4. Fatality count aur cost invent nahi hota.", "4"],
-            ["L", "LOPA file ki Initiating Events sheet", "Cause ka meaning Specific Initiating Event column ki row se milaya jaata hai. Cause ke shabd us column mein hone zaroori nahi. Us row ka Rule-of-Thumb, Likelihood Definitions sheet ke If equal or greater than column mein dhoondha jaata hai. Us row ka Likelihood Value L mein likha jaata hai. Meaning na mile to L khaali.", "1"],
-            ["Risk", "Uploaded risk matrix", "Risk = matrix lookup of C and L. Band label saath likha jaata hai.", "8 L"],
-            ["Recommendation", "Low risk action, missing safeguard, consequence advice", "Risk threshold ke andar ho to matrix action. Safeguard na mile to confirm karne ko kaha jaata hai. Repeat advice pehle serial ko point karti hai.", "Confirm whether ..."],
+            ["Deviation", "Standard HAZOP guideword + parameter", "The deviation list set for the node. Level deviations are added on a vessel or KO drum.", "1. No / Low Flow"],
+            ["Causes", "Node path, P&ID valves, filters, equipment reference rules, fluid name", "A cause names one trigger: valve closed, filter plugged, control valve failed, supply lost. Generic path-blocked wording is not used when a valve or plug is on the drawing.", "1.2. Outlet of the KO drum is blocked, with the valve or plug named when known."],
+            ["Consequences", "Equipment reference workbook, filled with node tags, fluid, and downstream equipment", "What happens after the cause. Quantities are not invented. The consequence states the potential harm.", "1.2.1. ... with potential for ..."],
+            ["Safeguards", "P&ID instruments, trips, relief valves, check valves, and gas detectors that can stop this cause or consequence", "Only a safeguard that is on the drawing, acts in the correct direction, and is independent of the failed loop. Indication alone is not a safeguard.", "1.2.1.1. High-high level trip ..."],
+            ["Tag", "Instrument or valve tag of that safeguard", "Each safeguard row carries the tag of that safeguard.", "LSHH-8250C"],
+            ["Safety Indication", "Consequence text and node fluid", "The most severe category: S safety, A asset, € environment. When categories are equal, S is shown, then €, then A.", "S"],
+            ["C", "Consequence severity on the risk-matrix consequence scale", "Severity from the consequence wording. Assets row: shutdown and downtime without a major loss is C = 4. Fatality counts and cost are not invented.", "4"],
+            ["L", "Initiating Events sheet of the LOPA file", "The meaning of the cause is matched to a row in the Specific Initiating Event column. The cause words do not have to appear in that column. The Rule-of-Thumb of that row is looked up in the If equal or greater than column of Likelihood Definitions. The Likelihood Value of that row is written in L. When no meaning match is found, L stays blank.", "1"],
+            ["Risk", "Uploaded risk matrix", "Risk = matrix lookup of C and L. The band label is written with it.", "8 L"],
+            ["Recommendation", "Low risk action, missing safeguard, consequence advice", "When the risk is inside the action threshold, the matrix action is used. When no safeguard is found, the recommendation asks for confirmation. Repeated advice points to the earlier serial.", "Confirm whether ..."],
         ],
         [22, 62, 78, 52],
     )
@@ -279,19 +279,19 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     _write_sheet(
         wb,
         "08 Causes consequences",
-        ["Step", "Kaam", "Information kahan se", "Rule"],
+        ["Step", "Work", "Where the information comes from", "Rule"],
         [
-            ["1", "Equipment ka reference type pehchana jaata hai: exchanger, vessel, filter, reactor, pump, compressor, heater, tank.", "Equipment name aur kind", "Reference workbook usi type ki lines use karti hai."],
-            ["2", "No/Low Flow aur High Flow path nodes par alag flow rules se bante hain.", "Path sequence, valves, filters, equipment", "Har cause ka trigger hona chahiye: valve close, valve fail, filter plug, supply loss."],
-            ["3", "Baaki deviations har equipment ke liye reference rules se aate hain. Level sirf vessel/KO drum par.", "Equipment type + deviation", "Jo line us equipment aur deviation par lagti hai, wahi cause banti hai."],
-            ["4", "Cause mein fluid ka naam aata hai, drawing label nahi.", "Feed / stream fluid", "Fuel gas, buyback gas, jaise fluid ka naam."],
-            ["5", "Burner side ke causes tabhi aate hain jab node mein air ya fuel line ho.", "Node streams aur equipment purpose", "Bina air/fuel line ke burner cause nahi."],
-            ["6", "Heat-effect causes rehte hain, jaise heating ya cooling medium ka loss.", "Exchanger / heater duty", "Duty equipment par heat causes."],
-            ["7", "Ek cause ke kai consequences ho sakte hain. Har consequence alag row group mein jaati hai.", "Reference consequence lines", "Cause ek baar, consequences alag rows."],
-            ["8", "Same cause text do baar aaye to consequences ek cause ke neeche jud jaate hain.", "Cause text", "Duplicate cause nahi."],
-            ["9", "Do outlets alag result dein to unhe alag rakha jaata hai.", "Outlet paths", "Har outlet ka consequence alag."],
-            ["10", "Consequence mein drawing par na likhi quantity nahi daali jaati.", "Consequence text", "No invented numbers."],
-            ["11", "Pehle se likhi consequence dobara aaye to Refer to serial.", "Consequence text in the same node", "Refer to 1.1.1"],
+            ["1", "The reference type of the equipment is identified: exchanger, vessel, filter, reactor, pump, compressor, heater, tank.", "Equipment name and kind", "The reference workbook uses the lines for that type."],
+            ["2", "No/Low Flow and High Flow on path nodes are built from separate flow rules.", "Path sequence, valves, filters, equipment", "Each cause must name a trigger: valve closed, valve failed, filter plugged, supply lost."],
+            ["3", "The other deviations come from the reference rules for each item of equipment. Level is used only on a vessel or KO drum.", "Equipment type + deviation", "The line that applies to that equipment and deviation becomes the cause."],
+            ["4", "The cause uses the fluid name, not the drawing label.", "Feed / stream fluid", "The fluid name, such as fuel gas or buyback gas."],
+            ["5", "Burner-side causes are written only when the node contains an air or fuel line.", "Node streams and equipment purpose", "No burner cause without an air or fuel line."],
+            ["6", "Heat-effect causes stay, such as loss of heating or cooling medium.", "Exchanger / heater duty", "Heat causes on duty equipment."],
+            ["7", "One cause can have several consequences. Each consequence is written in its own row group.", "Reference consequence lines", "The cause once, consequences on separate rows."],
+            ["8", "When the same cause text appears twice, the consequences are grouped under one cause.", "Cause text", "No duplicate cause."],
+            ["9", "When two outlets give different results, they are kept separate.", "Outlet paths", "A separate consequence for each outlet."],
+            ["10", "A quantity that is not written on the drawing is not added to the consequence.", "Consequence text", "No invented numbers."],
+            ["11", "When a consequence already written appears again, Refer to serial is used.", "Consequence text in the same node", "Refer to 1.1.1"],
         ],
         [10, 78, 48, 62],
     )
@@ -299,19 +299,19 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     _write_sheet(
         wb,
         "09 Safeguards and risk",
-        ["Item", "Source", "Kaise use hota hai", "Column"],
+        ["Item", "Source", "How it is used", "Column"],
         [
-            ["Safeguard choice", "Node instruments, P&ID protection loops, relief valves, check valves", "Cause aur consequence ke hisaab se: low flow par low alarm/trip, high pressure par high-high trip ya PSV, reverse flow par check valve. Failed control loop khud safeguard nahi.", "Safeguards"],
-            ["Independence", "P&ID note agar alarm aur control ek controller mein hon", "Aisi note ho to recommendation mein independence confirm karne ko kaha jaata hai.", "Recommendation"],
-            ["No safeguard", "Drawing par koi matching protection na mile", "Safeguard cell: None identified on the P&ID. Recommendation mein confirm karne ko kaha jaata hai.", "Safeguards / Recommendation"],
-            ["Safeguard rows", "Ek cause ke chune hue safeguards", "Har safeguard alag row. Cause aur consequence un rows par ek hi baar. Safety Indication har safeguard row par.", "Safeguards, Tag, Safety Indication"],
-            ["Safety Indication", "Consequence wording aur fluid", "Fire, injury, toxic exposure -> S. Equipment damage bina safety harm -> A. Spill ya environmental release -> €. Sabse severe dikhaya jaata hai.", "Safety Indication"],
-            ["C", "Consequence text", "Safety, Health, Environment aur Assets ki wording se C. Shutdown ya production interruption bina major asset loss ke Moderate, C = 4. Major, C = 3, tab jab consequence major asset loss kahe. Cost invent nahi hota.", "4"],
-            ["L", "reference/LOPA_Initiating_Events_IPL_Reference.xlsx", "Cause ka meaning Specific Initiating Event se milaya jaata hai. Rule-of-Thumb value Likelihood Definitions ke If equal or greater than column mein milti hai. Likelihood Value L mein jaati hai.", "L"],
-            ["L blank", "Specific Initiating Event column", "Cause ka meaning us column ki kisi row se na mile to L aur Risk khaali rehte hain. Deviation ka default L nahi lagta.", "L"],
-            ["Risk", "Uploaded risk matrix", "C aur L se matrix cell. Band label jaise L, M saath.", "Risk"],
-            ["Recommendation", "Matrix action bands, consequence recommend lines, missing safeguard", "Kam risk par action. Repeat recommendation See the recommendation in serial.", "Recommendation"],
-            ["Refer row", "Repeated consequence", "Safeguard, tag, indication, C, L, Risk, Recommendation khaali. Ranking pehli row par hai.", "Refer rows"],
+            ["Safeguard choice", "Node instruments, P&ID protection loops, relief valves, check valves", "Chosen for the cause and consequence: a low alarm or trip on low flow, a high-high trip or PSV on high pressure, a check valve on reverse flow. The failed control loop is not itself a safeguard.", "Safeguards"],
+            ["Independence", "P&ID note when the alarm and control share one controller", "When that note is present, the recommendation asks for independence to be confirmed.", "Recommendation"],
+            ["No safeguard", "No matching protection found on the drawing", "Safeguard cell: None identified on the P&ID. The recommendation asks for confirmation.", "Safeguards / Recommendation"],
+            ["Safeguard rows", "Safeguards chosen for one cause", "Each safeguard is on its own row. Cause and consequence are written once on those rows. Safety Indication is written on every safeguard row.", "Safeguards, Tag, Safety Indication"],
+            ["Safety Indication", "Consequence wording and fluid", "Fire, injury, or toxic exposure -> S. Equipment damage without safety harm -> A. Spill or environmental release -> €. The most severe category is shown.", "Safety Indication"],
+            ["C", "Consequence text", "C from Safety, Health, Environment, and Assets wording. Shutdown or production interruption without a major asset loss is Moderate, C = 4. Major, C = 3, is used when the consequence states a major asset loss. Cost is not invented.", "4"],
+            ["L", "reference/LOPA_Initiating_Events_IPL_Reference.xlsx", "The meaning of the cause is matched to Specific Initiating Event. The Rule-of-Thumb value is looked up in If equal or greater than on Likelihood Definitions. Likelihood Value is written in L.", "L"],
+            ["L blank", "Specific Initiating Event column", "When the meaning of the cause does not match any row in that column, L and Risk stay blank. A default L for the deviation is not applied.", "L"],
+            ["Risk", "Uploaded risk matrix", "The matrix cell for C and L. The band label, such as L or M, is written with it.", "Risk"],
+            ["Recommendation", "Matrix action bands, consequence recommend lines, missing safeguard", "An action when the risk is low. A repeated recommendation becomes See the recommendation in serial.", "Recommendation"],
+            ["Refer row", "Repeated consequence", "Safeguard, tag, indication, C, L, Risk, and Recommendation stay blank. Ranking is on the first row.", "Refer rows"],
         ],
         [24, 52, 88, 28],
     )
@@ -319,19 +319,19 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     _write_sheet(
         wb,
         "10 Numbering layout",
-        ["Item", "Rule", "Worksheet par kaisa dikhta hai"],
+        ["Item", "Rule", "How it appears on the worksheet"],
         [
-            ["Deviation number", "Node ke andar pehla deviation 1, agla 2.", "1. No / Low Flow"],
-            ["Cause number", "Deviation ke andar pehla cause 1.1, agla 1.2.", "1.2. Outlet ..."],
-            ["Consequence number", "Cause ke andar 1.2.1, 1.2.2.", "1.2.1. Liquid accumulation ..."],
-            ["Safeguard number", "Consequence ke andar 1.2.1.1, 1.2.1.2.", "1.2.1.1. High-high level trip ..."],
-            ["Cause once", "Ek cause ki saari consequence aur safeguard rows par cause cell merge hota hai.", "Cause ek cell, neeche uske consequences."],
-            ["Consequence once", "Ek consequence ke saare safeguards par consequence cell merge hota hai.", "Consequence ek cell, bagal mein safeguard rows."],
-            ["Safeguard rows", "Safeguards column mein har safeguard alag row.", "Ek consequence, kai safeguard rows."],
-            ["Safety Indication", "Har safeguard row par Safety Indication likha jaata hai. Yeh us consequence ka S, A ya € hota hai.", "S, A ya € har safeguard ke saamne."],
-            ["Ranking span", "C, L, Risk aur Recommendation consequence ke saath merge hote hain.", "Ranking ek baar, us consequence ke liye."],
-            ["Refer to", "Wahi consequence text node mein pehle aa chuki ho.", "Refer to 1.1.1. Ranking khaali."],
-            ["Excel merge", "Download Excel mein bhi yahi cells merge hote hain.", "Cause, consequence aur ranking merged cells."],
+            ["Deviation number", "The first deviation in the node is 1, the next is 2.", "1. No / Low Flow"],
+            ["Cause number", "The first cause in the deviation is 1.1, the next is 1.2.", "1.2. Outlet ..."],
+            ["Consequence number", "Inside the cause: 1.2.1, 1.2.2.", "1.2.1. Liquid accumulation ..."],
+            ["Safeguard number", "Inside the consequence: 1.2.1.1, 1.2.1.2.", "1.2.1.1. High-high level trip ..."],
+            ["Cause once", "The cause cell is merged across all consequence and safeguard rows of that cause.", "One cause cell, with its consequences below."],
+            ["Consequence once", "The consequence cell is merged across all safeguards of that consequence.", "One consequence cell, with safeguard rows beside it."],
+            ["Safeguard rows", "Each safeguard is on its own row in the Safeguards column.", "One consequence, several safeguard rows."],
+            ["Safety Indication", "Safety Indication is written on every safeguard row. It is the S, A, or € of that consequence.", "S, A, or € beside every safeguard."],
+            ["Ranking span", "C, L, Risk, and Recommendation are merged with the consequence.", "Ranking once for that consequence."],
+            ["Refer to", "The same consequence text already appeared in the node.", "Refer to 1.1.1. Ranking stays blank."],
+            ["Excel merge", "The downloaded Excel uses the same merged cells.", "Merged cause, consequence, and ranking cells."],
         ],
         [24, 78, 62],
     )
@@ -339,36 +339,34 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
     _write_sheet(
         wb,
         "11 Excel output",
-        ["Sheet", "Kya likha jaata hai", "Kahan se aata hai"],
+        ["Sheet", "What is written", "Where it comes from"],
         [
-            ["HAZOP Worksheet", "Job name, source files, engineer-review note. Har node ka description, design intent, design conditions. Phir Deviation, Causes, Consequences, Safeguards, Tag, Safety Indication, C, L, Risk, Recommendation.", "Built nodes + drafted rows + matrix"],
-            ["Node Summary", "Node, tag, name, kind, design intent, operating/design pressure aur temperature, P&ID match.", "Built nodes"],
-            ["Node Contents", "Colour node ho to marking, equipment, valves, instruments, lines, sheet connections, check notes. Program node ho to sirf review notes.", "node.color_node and node.review"],
-            ["Risk Matrix", "Source file, aur C/L grid jo ranking mein use hui.", "Uploaded risk matrix, as read into the knowledge graph"],
-            ["IF Index", "Is job ki har intermediate file, uska size, aur workbook mein uski sheet.", "Job folder, uploads ko chhod kar."],
-            ["IF / XL sheets", "hazop_extract.json, hazop_kg.json, nodes.json, summary.json, PFD extract, equipment list, OCR text aur design reads. Drawing images in sheets mein nahi aati.", "Isi study ki intermediate files."],
-            ["00 Cover to 12 Graph se HAZOP use", "Documents se knowledge graph, aur knowledge graph se HAZOP sheet banne ke sequential steps.", "Is study ka process. Cover par is job ki uploaded file names."],
+            ["HAZOP Worksheet", "Job name, source files, and the engineer-review note. Each node description, design intent, and design conditions. Then Deviation, Causes, Consequences, Safeguards, Tag, Safety Indication, C, L, Risk, Recommendation.", "Built nodes + drafted rows + matrix"],
+            ["Node Summary", "Node, tag, name, kind, design intent, operating and design pressure and temperature, P&ID match.", "Built nodes"],
+            ["Node Contents", "For a colour node: marking, equipment, valves, instruments, lines, sheet connections, and check notes. For a program node: review notes only.", "node.color_node and node.review"],
+            ["Risk Matrix", "Source file, and the C/L grid used for ranking.", "Uploaded risk matrix, as read into the knowledge graph"],
+            ["00 Cover to 12 Graph to HAZOP use", "Sequential steps from the documents to the knowledge graph, and from the knowledge graph to the HAZOP sheet.", "The process of this study. The cover lists the uploaded file names of this job."],
         ],
         [28, 100, 62],
     )
 
     _write_sheet(
         wb,
-        "12 Graph se HAZOP use",
-        ["Step", "Knowledge graph se kya padha jaata hai", "Usse HAZOP mein kya banta hai", "Sheet par kahan dikhta hai"],
+        "12 Graph to HAZOP use",
+        ["Step", "What is read from the knowledge graph", "What that builds in HAZOP", "Where it appears on the sheet"],
         [
-            ["1", "Poori file kg/hazop_kg.json. Draft drawings dobara nahi padhta. Study ka source yahi graph hai.", "read_kg graph ko memory mein laati hai.", "HAZOP isi graph se shuru hoti hai."],
-            ["2", "nodes aur edges. Equipment, Stream, Valve, Instrument, Line, PipingClass, DesignCondition, RiskCell, HazopNode, aur unke FLOWS_TO, ON_EQUIPMENT, CONTAINS, DESIGN_OF edges.", "apply_kg graph ko wapas pfd, pid, spec, matrix, equipment_list aur paths mein badalta hai.", "Agla kaam in study inputs par chalta hai."],
-            ["3", "paths.nodes. Har path ka feed, outlet, equipment sequence, streams, P&ID valves, instruments, lines aur designs. Colour node ho to color aur color_node.", "Har marked flow path ek HAZOP node banta hai. Path na ho to pfd.equipment se node banta hai.", "NODE-1 heading, Node Summary."],
-            ["4", "equipment_list purpose, process role, operating aur design values, aur pfd streams.", "Node description, design intent aur design conditions likhe jaate hain. Drawing par na likhi value invent nahi hoti.", "Node Description, Design Intent, Design Conditions."],
-            ["5", "Node ke valves, instruments, lines, aur pid.protection ke alarm, trip aur interlock.", "Valve order, missing isolation/control/bypass ke review notes, aur safeguard loops.", "Node Contents, review notes, Safeguards."],
-            ["6", "Node kind aur uske equipment kinds.", "Deviation list: No/Low Flow se Composition Other Than. Vessel ya KO drum par Level bhi.", "Deviation column."],
-            ["7", "Path sequence, P&ID valve tags, filters, fluid name, aur equipment purpose.", "Har deviation ke causes. Cause mein valve, plug ya supply loss jaisa trigger hota hai. Burner cause tabhi jab node mein air ya fuel line ho.", "Causes column."],
-            ["8", "Equipment reference rules, node tags, fluid, aur downstream equipment.", "Har cause ke consequences. Same cause ek baar. Do outlets alag result dein to alag rehte hain.", "Consequences column."],
-            ["9", "Node instruments, relief valves, check valves, aur protection loops.", "Har cause aur consequence ke matching safeguards. Failed loop khud safeguard nahi. Drawing par na mile to None identified on the P&ID.", "Safeguards aur Tag."],
-            ["10", "matrix section: uploaded risk matrix ka C, L aur risk grid. L cause ke meaning ko LOPA Specific Initiating Event se milta hai.", "C consequence se, L initiating event se, Risk matrix cell se. L na mile to L aur Risk khaali.", "C, L, Risk."],
-            ["11", "Consequence text aur node fluid.", "Safety Indication S, A ya €. Recommendation matrix action, missing safeguard aur consequence advice se.", "Safety Indication, Recommendation."],
-            ["12", "Draft rows aur built nodes.", "Serial numbers, Refer to, cause aur consequence ek baar, har safeguard alag row. Phir Excel likhi jaati hai.", "HAZOP Worksheet."],
+            ["1", "The full file kg/hazop_kg.json. The draft does not read the drawings again. This graph is the study source.", "read_kg loads the graph into memory.", "HAZOP starts from this graph."],
+            ["2", "nodes and edges. Equipment, Stream, Valve, Instrument, Line, PipingClass, DesignCondition, RiskCell, HazopNode, and the FLOWS_TO, ON_EQUIPMENT, CONTAINS, and DESIGN_OF edges.", "apply_kg turns the graph back into pfd, pid, spec, matrix, equipment_list, and paths.", "The next work runs on these study inputs."],
+            ["3", "paths.nodes. Feed, outlet, equipment sequence, streams, P&ID valves, instruments, lines, and designs of each path. A colour node also has color and color_node.", "Each marked flow path becomes one HAZOP node. When no path exists, a node is built from pfd.equipment.", "NODE-1 heading, Node Summary."],
+            ["4", "equipment_list purpose, process role, operating and design values, and pfd streams.", "Node description, design intent, and design conditions are written. A value that is not on the drawing is not invented.", "Node Description, Design Intent, Design Conditions."],
+            ["5", "Valves, instruments, and lines on the node, and the alarm, trip, and interlock entries in pid.protection.", "Valve order, review notes for missing isolation, control, or bypass, and safeguard loops.", "Node Contents, review notes, Safeguards."],
+            ["6", "Node kind and the equipment kinds on the node.", "Deviation list: No/Low Flow through Composition Other Than. A vessel or KO drum also gets Level.", "Deviation column."],
+            ["7", "Path sequence, P&ID valve tags, filters, fluid name, and equipment purpose.", "Causes for each deviation. A cause names a trigger such as a valve, a plug, or a supply loss. A burner cause is written only when the node has an air or fuel line.", "Causes column."],
+            ["8", "Equipment reference rules, node tags, fluid, and downstream equipment.", "Consequences of each cause. The same cause is written once. When two outlets give different results, they stay separate.", "Consequences column."],
+            ["9", "Node instruments, relief valves, check valves, and protection loops.", "Matching safeguards for each cause and consequence. The failed loop is not itself a safeguard. When none is found on the drawing: None identified on the P&ID.", "Safeguards and Tag."],
+            ["10", "The matrix section: C, L, and the risk grid of the uploaded risk matrix. L is matched from the meaning of the cause to a LOPA Specific Initiating Event.", "C from the consequence, L from the initiating event, Risk from the matrix cell. When L is not found, L and Risk stay blank.", "C, L, Risk."],
+            ["11", "Consequence text and node fluid.", "Safety Indication S, A, or €. Recommendation from the matrix action, a missing safeguard, and consequence advice.", "Safety Indication, Recommendation."],
+            ["12", "Draft rows and built nodes.", "Serial numbers, Refer to, each cause and consequence once, and each safeguard on its own row. The Excel file is then written.", "HAZOP Worksheet."],
         ],
         [10, 78, 78, 42],
     )
