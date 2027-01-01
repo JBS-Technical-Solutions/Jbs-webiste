@@ -1850,7 +1850,7 @@ def _number_rows(rows: list[dict[str, Any]]) -> None:
         row["consequences"] = f"{serial}. {text}"
 
 
-_CONS_CELLS = ("consequences", "safety_indication", "c", "l", "risk", "risk_display", "recommendation")
+_CONS_CELLS = ("consequences", "c", "l", "risk", "risk_display", "recommendation")
 
 
 def _safeguard_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

@@ -104,7 +104,7 @@ def _merge_worksheet(ws, start: int, rows: list[dict[str, Any]]) -> None:
             _merge_down(ws, start + index, 2, cause_span)
         cons_span = int(row.get("cons_span") or 0)
         if cons_span > 1:
-            for column in (3, 6, 7, 8, 9, 10):
+            for column in (3, 7, 8, 9, 10):
                 _merge_down(ws, start + index, column, cons_span)
 
 

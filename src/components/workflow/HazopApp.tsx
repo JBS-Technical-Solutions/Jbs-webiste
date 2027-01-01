@@ -677,7 +677,7 @@ export default function HazopApp({ className = "" }: { className?: string }) {
                         const spanOf = (key: keyof HazopRow) => {
                           if (key === "deviation") return deviationSpan < 0 ? nodeRows.length - i : deviationSpan;
                           if (key === "causes") return causeSpan;
-                          if (key === "safeguards" || key === "tag") return 1;
+                          if (key === "safeguards" || key === "tag" || key === "safety_indication") return 1;
                           return consSpan;
                         };
                         return (

@@ -357,6 +357,7 @@ class RepeatedConsequences(unittest.TestCase):
                 {"text": "High-high temperature interlock TI-20201.", "tag": "TI-20201"},
             ],
             "c": 3,
+            "safety_indication": "S",
         }]
         split = _safeguard_rows(rows)
         self.assertEqual([r["safeguards"] for r in split], [
@@ -367,6 +368,7 @@ class RepeatedConsequences(unittest.TestCase):
         self.assertEqual([r["consequences"] for r in split], ["1.5.1. Flow stops.", ""])
         self.assertEqual([r["cons_span"] for r in split], [2, 0])
         self.assertEqual([r["c"] for r in split], [3, None])
+        self.assertEqual([r["safety_indication"] for r in split], ["S", "S"])
 
     def test_cause_and_consequence_are_written_once(self):
         from hazop.engine import _safeguard_rows
@@ -400,6 +402,7 @@ class RepeatedConsequences(unittest.TestCase):
         self.assertEqual([r["cause_span"] for r in split], [4, 0, 0, 0])
         self.assertEqual([r["consequences"] for r in split], ["1.1.1. Flow stops.", "", "1.1.2. Pump trips.", ""])
         self.assertEqual([r["cons_span"] for r in split], [2, 0, 2, 0])
+        self.assertEqual([r["safety_indication"] for r in split], ["S", "S", "S", "S"])
         self.assertEqual([r["safeguards"] for r in split], [
             "1.1.1.1. Low-flow alarm.",
             "1.1.1.2. Low-flow trip.",
