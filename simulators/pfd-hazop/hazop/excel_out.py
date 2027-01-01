@@ -9,6 +9,9 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
 from openpyxl.utils import get_column_letter
 
+from .intermediate_sheets import add_intermediate_sheets
+from .process_sheets import add_process_sheets
+
 HEADERS = [
     "Deviation",
     "Causes",
@@ -124,6 +127,7 @@ def write_workbook(
     rows: list[dict[str, Any]],
     matrix: dict[str, Any],
     sources: dict[str, str],
+    work: Path | None = None,
 ) -> None:
     wb = Workbook()
     ws = wb.active
@@ -274,5 +278,8 @@ def write_workbook(
         for c_i, c in enumerate(c_keys, start=2):
             rm.cell(r_i, c_i, ((matrix.get("matrix") or {}).get(l) or {}).get(c))
 
+    if work is not None:
+        add_intermediate_sheets(wb, work)
+    add_process_sheets(wb, job=job, sources=sources)
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)

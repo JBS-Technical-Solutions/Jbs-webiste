@@ -351,15 +351,6 @@ def run_job(
         "spec": spec_path.name,
         "matrix": matrix_path.name,
     }
-    note("Writing the HAZOP Excel workbook.")
-    write_workbook(
-        out_xlsx,
-        job=job,
-        nodes=drafted["nodes"],
-        rows=drafted["rows"],
-        matrix=matrix,
-        sources=sources,
-    )
     summary = {
         "job": job,
         "pfd_equipment": len(pfd.get("equipment") or []),
@@ -388,6 +379,16 @@ def run_job(
     }
     (work / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (work / "nodes.json").write_text(json.dumps(drafted["nodes"], indent=2), encoding="utf-8")
+    note("Writing the HAZOP Excel workbook.")
+    write_workbook(
+        out_xlsx,
+        job=job,
+        nodes=drafted["nodes"],
+        rows=drafted["rows"],
+        matrix=matrix,
+        sources=sources,
+        work=work,
+    )
     return {
         "summary": summary,
         "nodes": drafted["nodes"],

@@ -574,5 +574,67 @@ class Drawing(unittest.TestCase):
         self.assertEqual(header_designs([page])["E-20401"], {"design_pressure": "24.5 / 24.5 barg", "design_temperature": "650 / 650 °C"})
 
 
+class ProcessSheets(unittest.TestCase):
+    def test_workbook_keeps_the_study_sheets_and_adds_the_process_sheets(self):
+        import tempfile
+        from openpyxl import load_workbook
+        from hazop.excel_out import write_workbook
+        from hazop.process_sheets import PROCESS_SHEETS
+
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "process_sheets.xlsx"
+            write_workbook(
+                out,
+                job="sheet-check",
+                nodes=[{"node_id": "NODE-1", "name": "Fuel gas", "design_intent": "Supply fuel gas.", "tag": "HBG-5870"}],
+                rows=[],
+                matrix={"source": "risk_matrix.jpg", "matrix": {"1": {"1": 1}}},
+                sources={"pfd": "PFD_Fuel_gas_system.pdf", "pid": "Merged_PIDs.pdf", "spec": "Piping_Spec.xlsx", "matrix": "risk_matrix.jpg"},
+            )
+            wb = load_workbook(out)
+            self.assertEqual(wb.sheetnames[0], "HAZOP Worksheet")
+            self.assertIn("Node Summary", wb.sheetnames)
+            self.assertIn("Risk Matrix", wb.sheetnames)
+            self.assertEqual(wb.sheetnames[-len(PROCESS_SHEETS):], list(PROCESS_SHEETS))
+            self.assertEqual(wb["00 Cover"]["A20"].value, "PFD: PFD_Fuel_gas_system.pdf")
+            self.assertEqual(wb["01 Documents"]["C4"].value, "PFD_Fuel_gas_system.pdf")
+            self.assertEqual(wb["02 Intermediate file"]["B6"].value, "work/<job_id>/kg/hazop_kg.json")
+
+    def test_workbook_includes_this_job_intermediate_files(self):
+        import json
+        import tempfile
+        from openpyxl import load_workbook
+        from hazop.excel_out import write_workbook
+
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / "job"
+            (work / "extract").mkdir(parents=True)
+            (work / "kg").mkdir()
+            (work / "uploads").mkdir()
+            (work / "extract" / "hazop_extract.json").write_text(json.dumps({"interpreter": "ocr", "pfd": {"equipment": [{"tag": "HBG-5870"}]}}), encoding="utf-8")
+            (work / "kg" / "hazop_kg.json").write_text(json.dumps({"schema_version": "1.0", "paths": {"nodes": []}}), encoding="utf-8")
+            (work / "nodes.json").write_text(json.dumps([{"node_id": "NODE-1"}]), encoding="utf-8")
+            (work / "summary.json").write_text(json.dumps({"nodes": 1, "rows": 0}), encoding="utf-8")
+            (work / "uploads" / "PFD.pdf").write_bytes(b"%PDF")
+            out = Path(folder) / "with_intermediate.xlsx"
+            write_workbook(
+                out,
+                job="sheet-check",
+                nodes=[{"node_id": "NODE-1", "name": "Fuel gas", "design_intent": "Supply fuel gas.", "tag": "HBG-5870"}],
+                rows=[],
+                matrix={"source": "risk_matrix.jpg", "matrix": {"1": {"1": 1}}},
+                sources={"pfd": "PFD.pdf", "pid": "PID.pdf", "spec": "spec.xlsx", "matrix": "matrix.jpg"},
+                work=work,
+            )
+            wb = load_workbook(out)
+            self.assertIn("IF Index", wb.sheetnames)
+            files = [wb["IF Index"].cell(r, 1).value for r in range(5, wb["IF Index"].max_row + 1)]
+            self.assertEqual(files, ["extract/hazop_extract.json", "kg/hazop_kg.json", "nodes.json", "summary.json"])
+            kg_sheet = wb["IF Index"].cell(6, 4).value
+            values = {wb[kg_sheet].cell(r, 1).value: wb[kg_sheet].cell(r, 2).value for r in range(4, wb[kg_sheet].max_row + 1)}
+            self.assertEqual(values["schema_version"], "1.0")
+            self.assertNotIn("uploads/PFD.pdf", files)
+
+
 if __name__ == "__main__":
     unittest.main()
