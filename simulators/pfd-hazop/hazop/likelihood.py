@@ -1,9 +1,9 @@
 """Likelihood of a cause, from the initiating-event reference.
 
 Only two sheets are read: "Likelihood Definitions" and "Initiating Events (IEF)".
-The cause is matched to a row in the Specific Initiating Event column. The
-Rule-of-Thumb value of that row is found in the If equal or greater than column,
-and the Likelihood Value of that row is written in the L column.
+The cause is matched by its meaning to a row in the Specific Initiating Event
+column. The Rule-of-Thumb value of that row is found in the If equal or greater
+than column, and the Likelihood Value of that row is written in the L column.
 """
 
 from __future__ import annotations
@@ -18,33 +18,6 @@ from openpyxl import load_workbook
 BOOK = Path(__file__).resolve().parents[1] / "reference" / "LOPA_Initiating_Events_IPL_Reference.xlsx"
 LIKELIHOOD_SHEET = "Likelihood Definitions"
 IEF_SHEET = "Initiating Events (IEF)"
-
-# Each check is tried in order. The needle must appear in the Specific Initiating Event column.
-# The Rule-of-Thumb value is read from that same sheet row.
-_CHECKS: tuple[tuple[str, str], ...] = (
-    (r"instrument air", "loss of instrument air"),
-    (r"cooling water", "loss of cooling water"),
-    (r"electric power|power failure|power is lost|loss of power", "loss of electric power"),
-    (r"\bsteam\b|heating medium|heat supply", "loss of steam"),
-    (r"hose rupture|loading|unloading", "hose rupture"),
-    (r"wrong manual entry|console operator|manual entry", "human error during routine operation"),
-    (r"opened for|changeout|maintenance|non-routine", "human error during non-routine operation"),
-    (r"inadvertent|by mistake|opened by", "inadvertent valve closure"),
-    (r"psv|relief valve|spurious opening", "relief valve"),
-    (r"regulator|pressure reducing|\bpcv-", "regulator failure"),
-    (r"seal leak|mechanical seal", "seal leak"),
-    (r"tube rupture|tube leak", "tube rupture"),
-    (r"gasket|small pipe leak|pinhole", "gasket blowout"),
-    (r"full-bore|pipe rupture", "full-bore rupture"),
-    (r"vessel rupture|catastrophic rupture", "pressure vessel catastrophic rupture"),
-    (r"storage tank.*rupture", "storage tank catastrophic rupture"),
-    (r"storage tank|tank leak", "storage tank leak"),
-    (r"vehicle|third-party|impact", "third-party impact"),
-    (r"lightning", "lightning strike"),
-    (r"pump|compressor|\bfan\b", "pump, compressor, or fan"),
-    (r"fails closed|fails open|opens fully|control[- ]system|control valve|controller|transmitter|temperature control|\b[plt]v-|\bfv-", "control valve fails"),
-    (r"spurious|on-off valve|solenoid|\bxv-|\bsdv-|closes on the outlet|close[s]? at the same time|\bcloses\b", "on-off valve"),
-)
 
 
 def _number(value: object) -> float | None:
@@ -122,23 +95,105 @@ def _event_row(needle: str) -> dict[str, Any] | None:
     return None
 
 
-def event_of(cause: str) -> str:
+def _equipment_text(cause: str, node: dict[str, Any] | None) -> str:
+    """Purpose and name of equipment named in the cause, when the node is known."""
+    if not node:
+        return ""
+    text = cause.lower()
+    parts: list[str] = []
+    for item in node.get("equipment_items") or []:
+        tag = str(item.get("tag") or "")
+        base = str(item.get("base") or tag.split("/")[0])
+        names = [part for part in (tag, base) if part]
+        if not any(name.lower() in text for name in names):
+            continue
+        parts.extend(str(item.get(key) or "") for key in ("purpose", "name", "service", "kind"))
+    return " ".join(parts).lower()
+
+
+def _needle_for(cause: str, node: dict[str, Any] | None = None) -> str:
+    """Specific Initiating Event wording that has the same meaning as the cause."""
+    text = " ".join(str(cause or "").split()).lower()
+    if not text:
+        return ""
+    equipment = _equipment_text(cause, node)
+
+    if re.search(r"cooling water pump|utility pump", text):
+        return "utility pump"
+    if re.search(r"instrument air", text):
+        return "loss of instrument air"
+    if re.search(r"cooling water|loss of cooling|cooling(?:-side)? flow|cooling(?: side)? (?:is )?lost|overhead cooling|cooling of \w+ is lost", text):
+        return "loss of cooling water"
+    if re.search(r"cold-side flow .{0,40} is lost", text) and "cooling water" in equipment:
+        return "loss of cooling water"
+    if re.search(r"electric power|power failure|power is lost|loss of power", text):
+        return "loss of electric power"
+    if re.search(r"\bsteam\b|heating medium|heat supply|heat tracing|heat input|reboiler heat|feed preheat|loss of heat", text):
+        return "loss of steam"
+    if re.search(r"hose rupture|loading|unloading", text):
+        return "hose rupture"
+    if re.search(r"wrong manual entry|console operator|manual entry|wrong valve lineup|wrong material|wrong feed|wrong or a dirty|feed ratio", text):
+        return "human error during routine operation"
+    if re.search(r"opened for|changeout|maintenance|non-routine|opened with pressure trapped", text):
+        return "human error during non-routine operation"
+    if re.search(r"inadvertent|by mistake|opened by|left open|left fully open|blocked in|blocked-in", text):
+        return "inadvertent valve closure"
+    if re.search(r"psv|relief valve|spurious opening|depressured quickly|blown down quickly", text):
+        return "relief valve"
+    if re.search(r"regulator|pressure reducing|\bpcv-", text):
+        return "regulator failure"
+    if re.search(r"seal leak|seal damage|mechanical seal|seal failure", text):
+        return "seal leak"
+    if re.search(r"tube rupture|tube leak|tube bursts", text):
+        return "tube rupture"
+    if re.search(r"gasket|small pipe leak|pinhole|corrosion or gasket", text):
+        return "gasket blowout"
+    if re.search(r"full-bore|pipe rupture", text):
+        return "full-bore rupture"
+    if re.search(r"vessel rupture|catastrophic rupture", text):
+        return "pressure vessel catastrophic rupture"
+    if re.search(r"storage tank.*rupture", text):
+        return "storage tank catastrophic rupture"
+    if re.search(r"storage tank|tank leak", text):
+        return "storage tank leak"
+    if re.search(r"vehicle|third-party|impact", text):
+        return "third-party impact"
+    if re.search(r"lightning", text):
+        return "lightning strike"
+    if re.search(r"too high|excess cooling|excess heat", text):
+        return "control valve fails"
+    if re.search(
+        r"pump|compressor|\bfan\b|agitator stops|\btrips\b|combustion air|"
+        r"loss of .{0,40}supply|supply .{0,40}(?:is lost|falls)|supply from the header|"
+        r"loss of feed|upstream feed|suction supply|pressure ahead of|trip or depressuring|"
+        r"cold-side flow .{0,40} is lost|hot-side flow .{0,40} is lost|hot-side flow to",
+        text,
+    ):
+        return "pump, compressor, or fan"
+    if re.search(
+        r"fails closed|fails open|opens fully|control[- ]system|control valve|controller|transmitter|"
+        r"temperature control|power controller|too high|over-fired|excess heat|excess cooling|"
+        r"above its normal temperature|is upset|\b[plt]v-|\bfv-",
+        text,
+    ):
+        return "control valve fails"
+    if re.search(r"spurious|on-off valve|solenoid|\bxv-|\bsdv-|closes on the outlet|close[s]? at the same time|\bcloses\b|closed or restricted", text):
+        return "on-off valve"
+    return ""
+
+
+def event_of(cause: str, node: dict[str, Any] | None = None) -> str:
     """Specific Initiating Event text that matches the cause, or empty when none matches."""
-    row = matched_event(cause)
+    row = matched_event(cause, node)
     return str(row["specific"]) if row else ""
 
 
-def matched_event(cause: str) -> dict[str, Any] | None:
-    """Find the cause in the Specific Initiating Event column."""
-    text = " ".join(str(cause or "").split()).lower()
-    if not text:
+def matched_event(cause: str, node: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Find the Specific Initiating Event whose meaning matches the cause."""
+    needle = _needle_for(cause, node)
+    if not needle:
         return None
-    for pattern, needle in _CHECKS:
-        if re.search(pattern, text):
-            row = _event_row(needle)
-            if row:
-                return row
-    return None
+    return _event_row(needle)
 
 
 def likelihood_value(frequency: float, size: int) -> int | None:
@@ -158,9 +213,9 @@ def likelihood_value(frequency: float, size: int) -> int | None:
     return table[-1][1] if table else None
 
 
-def likelihood(cause: str, matrix: dict[str, Any]) -> int | None:
-    """L for one cause, or None when the Specific Initiating Event column has no match."""
-    row = matched_event(cause)
+def likelihood(cause: str, matrix: dict[str, Any], node: dict[str, Any] | None = None) -> int | None:
+    """L for one cause, or None when no Specific Initiating Event has the same meaning."""
+    row = matched_event(cause, node)
     if not row:
         return None
     return likelihood_value(float(row["frequency"]), matrix_size(matrix))

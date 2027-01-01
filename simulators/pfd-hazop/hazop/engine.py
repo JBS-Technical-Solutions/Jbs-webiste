@@ -1690,8 +1690,8 @@ def draft_worksheet(
                     continue
                 span = len(consequences)
                 sg_text, sg_tags, credits, shared = guard.choose(deviation, cause, consequences)
-                # L comes from the Specific Initiating Event row and the Likelihood Definitions sheet.
-                found_l = likelihood(cause["cause"], matrix)
+                # L comes from the Specific Initiating Event whose meaning matches the cause.
+                found_l = likelihood(cause["cause"], matrix, node)
                 for cons_i, cons in enumerate(consequences):
                     text = " ".join(str(cons.get("text") or "").split())
                     cons_text = f"{cons_i + 1}. {text}" if span > 1 else text

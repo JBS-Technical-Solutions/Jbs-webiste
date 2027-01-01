@@ -100,8 +100,18 @@ class Indication(unittest.TestCase):
         self.assertEqual(likelihood_value(0.001, 6), 3)
         self.assertEqual(likelihood_value(0.001, 5), 3)
         self.assertEqual(likelihood_value(0.1, 5), 1)
+        self.assertEqual(likelihood("Loss of NH3 FEED supply from the header.", six), 1)
+        self.assertIn("pump, compressor, or fan", event_of("Loss of NH3 FEED supply from the header.").lower())
+        self.assertEqual(likelihood("Ammonia supply pressure to E-20101A–F falls.", six), 1)
+        self.assertEqual(likelihood("Low ambient temperature or loss of heat tracing at E-20401.", six), 1)
+        self.assertEqual(likelihood("E-20101A–F is depressured quickly.", six), 2)
+        self.assertEqual(likelihood("Ammonia is blocked in at E-20101A–F while the other side stays hot.", six), 1)
+        cooler = {"equipment_items": [{"tag": "E-20401", "base": "E-20401", "purpose": "cold side (cooling water)"}]}
+        self.assertEqual(likelihood("Cold-side flow to E-20401 is lost, or its surface is fouled.", six, cooler), 1)
+        self.assertIn("cooling water", event_of("Cold-side flow to E-20401 is lost, or its surface is fouled.", cooler).lower())
         self.assertIsNone(likelihood("F-20103A–F plugs.", six))
-        self.assertIsNone(likelihood("Loss of NH3 FEED supply from the header.", six))
+        self.assertIsNone(likelihood("External fire at E-20101A–F.", six))
+        self.assertIsNone(likelihood("The surface of E-20101A–F is fouled, so the reformate is not cooled enough.", six))
         self.assertEqual(five["likelihood"]["5"], "5")
 
     def test_environment_follows_the_fluid(self):
