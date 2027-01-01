@@ -91,15 +91,17 @@ class Indication(unittest.TestCase):
     def test_likelihood_comes_from_the_reference(self):
         six = {"likelihood": {str(i): str(i) for i in range(1, 7)}}
         five = {"likelihood": {str(i): str(i) for i in range(1, 6)}}
-        self.assertEqual(event_of("Control valve PV-20403 opens fully because of control system malfunction."), "IEF-01")
+        self.assertIn("control valve fails", event_of("Control valve PV-20403 opens fully because of control system malfunction.").lower())
         self.assertEqual(likelihood("Control valve PV-20403 opens fully because of control system malfunction.", six), 1)
         self.assertEqual(likelihood("Inadvertent closure of XV-20101 or XV-20112.", six), 1)
         self.assertEqual(likelihood("Instrument air to PV-20403 is lost.", six), 1)
         self.assertEqual(likelihood("Plate or gasket failure in E-20101A–F joins the high-pressure and low-pressure sides.", six), 3)
+        self.assertEqual(likelihood("A vent or drain on E-20401 is opened by mistake.", six), 1)
         self.assertEqual(likelihood_value(0.001, 6), 3)
         self.assertEqual(likelihood_value(0.001, 5), 3)
         self.assertEqual(likelihood_value(0.1, 5), 1)
         self.assertIsNone(likelihood("F-20103A–F plugs.", six))
+        self.assertIsNone(likelihood("Loss of NH3 FEED supply from the header.", six))
         self.assertEqual(five["likelihood"]["5"], "5")
 
     def test_environment_follows_the_fluid(self):

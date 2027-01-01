@@ -1643,14 +1643,6 @@ def _equipment_scenarios(node: dict[str, Any], deviation: str, flags: dict[str, 
     ]
 
 
-def _base_likelihood(deviation: str) -> int:
-    if deviation == "High Flow":
-        return 2  # occasional for CV full open
-    if deviation in {"No / Low Flow", "Reverse Flow"}:
-        return 4  # unlikely
-    return 4
-
-
 def draft_worksheet(
     *,
     pfd: dict[str, Any],
@@ -1698,15 +1690,14 @@ def draft_worksheet(
                     continue
                 span = len(consequences)
                 sg_text, sg_tags, credits, shared = guard.choose(deviation, cause, consequences)
-                # L is the initiating-event likelihood of the cause. Safeguard credits stay on the safeguard list.
+                # L comes from the Specific Initiating Event row and the Likelihood Definitions sheet.
                 found_l = likelihood(cause["cause"], matrix)
                 for cons_i, cons in enumerate(consequences):
                     text = " ".join(str(cons.get("text") or "").split())
                     cons_text = f"{cons_i + 1}. {text}" if span > 1 else text
                     c_idx = severity(cons)
                     cc = str(cons.get("cc") or "Safety")
-                    final_l = found_l if found_l is not None else _base_likelihood(deviation)
-                    risk = lookup_risk(matrix, c_idx, final_l)
+                    risk = lookup_risk(matrix, c_idx, found_l)
                     rec = ""
                     advice = list(cons.get("recommend") or [])
                     if isinstance(risk, int) and risk <= 5:
@@ -1732,7 +1723,7 @@ def draft_worksheet(
                             "sg_items": list(guard.lines),
                             "safety_indication": safety_indication(cons, fluids),
                             "c": c_idx,
-                            "l": final_l,
+                            "l": found_l,
                             "risk": risk,
                             "risk_display": f"{risk} {risk_band_label(risk)}".strip() if risk is not None else "",
                             "recommendation": rec,
