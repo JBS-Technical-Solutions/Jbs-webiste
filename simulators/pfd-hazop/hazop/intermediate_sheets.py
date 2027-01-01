@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from openpyxl import load_workbook
-from openpyxl.drawing.image import Image as XLImage
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
@@ -19,7 +18,6 @@ WRAP = Alignment(wrap_text=True, vertical="top")
 CELL_LIMIT = 32000
 SKIP_DIRS = {"uploads", "__pycache__"}
 DATA_SUFFIXES = {".json", ".txt", ".md", ".xlsx", ".xlsm"}
-IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 PDF_SUFFIXES = {".pdf"}
 
 
@@ -29,7 +27,7 @@ def add_intermediate_sheets(wb: Workbook, work: Path) -> None:
     index = wb.create_sheet("IF Index")
     index["A1"] = "Intermediate files of this HAZOP"
     index["A1"].font = TITLE
-    index["A2"] = "Har file jo is study ke dauran bani, uska content neeche ki sheets mein hai."
+    index["A2"] = "Is study ki data files neeche ki sheets mein hain. Drawing images workbook mein nahi daali jaati."
     headers = ["File", "Kind", "Bytes", "Sheet", "Note"]
     for col, header in enumerate(headers, start=1):
         cell = index.cell(4, col, header)
@@ -46,10 +44,6 @@ def add_intermediate_sheets(wb: Workbook, work: Path) -> None:
         sheet_name = ""
         if suffix in PDF_SUFFIXES or "uploads" in path.relative_to(work).parts:
             note = "Drawing or upload copy. The file stays in the job folder; it is not a data sheet."
-        elif suffix in IMAGE_SUFFIXES:
-            sheet_name = _unique(used, f"IMG{number:02d} {_label(path, work)}")
-            _image_sheet(wb, sheet_name, rel, path)
-            note = "Image embedded on the sheet."
         elif suffix in {".xlsx", ".xlsm"}:
             sheet_name = _unique(used, f"XL{number:02d} {_label(path, work)}")
             copied = _workbook_sheets(wb, used, sheet_name, rel, path)
@@ -83,7 +77,7 @@ def _collect(work: Path) -> list[Path]:
         rel = path.relative_to(work)
         if any(part in SKIP_DIRS for part in rel.parts):
             continue
-        if path.suffix.lower() in DATA_SUFFIXES | IMAGE_SUFFIXES | PDF_SUFFIXES:
+        if path.suffix.lower() in DATA_SUFFIXES | PDF_SUFFIXES:
             found.append(path)
     return found
 
@@ -95,8 +89,6 @@ def _kind(suffix: str) -> str:
         return "Text"
     if suffix in {".xlsx", ".xlsm"}:
         return "Workbook"
-    if suffix in IMAGE_SUFFIXES:
-        return "Image"
     if suffix == ".pdf":
         return "PDF"
     return suffix
@@ -177,18 +169,6 @@ def _text_sheet(wb: Workbook, name: str, rel: str, path: Path) -> None:
         ws.cell(i + 3, 2, line[:CELL_LIMIT]).alignment = WRAP
     ws.column_dimensions["A"].width = 10
     ws.column_dimensions["B"].width = 120
-
-
-def _image_sheet(wb: Workbook, name: str, rel: str, path: Path) -> None:
-    ws = wb.create_sheet(name)
-    _header(ws, name, rel)
-    try:
-        image = XLImage(str(path))
-        image.width = min(image.width, 900)
-        image.height = min(image.height, 1200)
-        ws.add_image(image, "A4")
-    except Exception as exc:  # noqa: BLE001
-        ws["A4"] = f"Image could not be embedded: {exc}"
 
 
 def _workbook_sheets(wb: Workbook, used: set[str], prefix: str, rel: str, path: Path) -> list[str]:

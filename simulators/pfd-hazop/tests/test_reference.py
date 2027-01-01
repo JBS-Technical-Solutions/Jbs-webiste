@@ -599,7 +599,9 @@ class ProcessSheets(unittest.TestCase):
             self.assertIn("Node Summary", wb.sheetnames)
             self.assertIn("Risk Matrix", wb.sheetnames)
             self.assertEqual(wb.sheetnames[-len(PROCESS_SHEETS):], list(PROCESS_SHEETS))
-            self.assertEqual(wb["00 Cover"]["A20"].value, "PFD: PFD_Fuel_gas_system.pdf")
+            self.assertEqual(wb["00 Cover"]["A21"].value, "PFD: PFD_Fuel_gas_system.pdf")
+            self.assertIn("12 Graph se HAZOP use", wb.sheetnames)
+            self.assertIn("apply_kg", str(wb["12 Graph se HAZOP use"]["C5"].value))
             self.assertEqual(wb["01 Documents"]["C4"].value, "PFD_Fuel_gas_system.pdf")
             self.assertEqual(wb["02 Intermediate file"]["B6"].value, "work/<job_id>/kg/hazop_kg.json")
 
@@ -619,6 +621,8 @@ class ProcessSheets(unittest.TestCase):
             (work / "nodes.json").write_text(json.dumps([{"node_id": "NODE-1"}]), encoding="utf-8")
             (work / "summary.json").write_text(json.dumps({"nodes": 1, "rows": 0}), encoding="utf-8")
             (work / "uploads" / "PFD.pdf").write_bytes(b"%PDF")
+            (work / "pfd" / "pages").mkdir(parents=True)
+            (work / "pfd" / "pages" / "overview.png").write_bytes(b"\x89PNG\r\n\x1a\n")
             out = Path(folder) / "with_intermediate.xlsx"
             write_workbook(
                 out,
@@ -637,6 +641,8 @@ class ProcessSheets(unittest.TestCase):
             values = {wb[kg_sheet].cell(r, 1).value: wb[kg_sheet].cell(r, 2).value for r in range(4, wb[kg_sheet].max_row + 1)}
             self.assertEqual(values["schema_version"], "1.0")
             self.assertNotIn("uploads/PFD.pdf", files)
+            self.assertNotIn("pfd/pages/overview.png", files)
+            self.assertFalse(any(name.startswith("IMG") for name in wb.sheetnames))
 
 
 if __name__ == "__main__":

@@ -35,6 +35,7 @@ PROCESS_SHEETS = (
     "09 Safeguards and risk",
     "10 Numbering layout",
     "11 Excel output",
+    "12 Graph se HAZOP use",
 )
 
 
@@ -110,6 +111,7 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
         ("09 Safeguards and risk", "Safeguard, Safety Indication, C, L, Risk aur Recommendation kaise aate hain."),
         ("10 Numbering layout", "Serial number, Refer to, aur cause/consequence ko ek baar dikhane ka layout."),
         ("11 Excel output", "Is workbook ki study sheets aur explanation sheets."),
+        ("12 Graph se HAZOP use", "Knowledge graph ki har section HAZOP sheet banane mein kaise use hoti hai."),
     ]
     for i, (name, text) in enumerate(contents, start=6):
         cover.cell(i, 1, name).font = BOLD
@@ -120,16 +122,16 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
         cover.cell(i, 2).alignment = WRAP
         cover.cell(i, 2).border = THIN
         cover.row_dimensions[i].height = 32
-    cover["A18"] = "Is study ki files"
-    cover["A18"].font = BOLD
-    cover["A19"] = f"Job: {job}"
-    cover["A20"] = f"PFD: {pfd}"
-    cover["A21"] = f"P&ID: {pid}"
-    cover["A22"] = f"Piping spec: {spec}"
-    cover["A23"] = f"Risk matrix: {matrix}"
-    cover["A24"] = "HAZOP banane se pehle jo file padhi jaati hai: work/<job_id>/kg/hazop_kg.json"
-    cover["A25"] = "Usse pehle padhne ka result: work/<job_id>/extract/hazop_extract.json"
-    cover["A26"] = "Engineer review zaroori hai. Yeh machine-assisted draft hai, final study record nahi."
+    cover["A19"] = "Is study ki files"
+    cover["A19"].font = BOLD
+    cover["A20"] = f"Job: {job}"
+    cover["A21"] = f"PFD: {pfd}"
+    cover["A22"] = f"P&ID: {pid}"
+    cover["A23"] = f"Piping spec: {spec}"
+    cover["A24"] = f"Risk matrix: {matrix}"
+    cover["A25"] = "HAZOP banane se pehle jo file padhi jaati hai: work/<job_id>/kg/hazop_kg.json"
+    cover["A26"] = "Usse pehle padhne ka result: work/<job_id>/extract/hazop_extract.json"
+    cover["A27"] = "Engineer review zaroori hai. Yeh machine-assisted draft hai, final study record nahi."
     cover.column_dimensions["A"].width = 28
     cover.column_dimensions["B"].width = 110
     cover.row_dimensions[1].height = 24
@@ -344,8 +346,29 @@ def add_process_sheets(wb: Workbook, *, job: str, sources: dict[str, str]) -> No
             ["Node Contents", "Colour node ho to marking, equipment, valves, instruments, lines, sheet connections, check notes. Program node ho to sirf review notes.", "node.color_node and node.review"],
             ["Risk Matrix", "Source file, aur C/L grid jo ranking mein use hui.", "Uploaded risk matrix, as read into the knowledge graph"],
             ["IF Index", "Is job ki har intermediate file, uska size, aur workbook mein uski sheet.", "Job folder, uploads ko chhod kar."],
-            ["IF / IMG / XL sheets", "hazop_extract.json, hazop_kg.json, nodes.json, summary.json, PFD extract, equipment list, OCR text, design reads, aur drawing images.", "Isi study ki intermediate files."],
-            ["00 Cover to 11 Excel output", "Documents se knowledge graph, aur knowledge graph se HAZOP sheet banne ke sequential steps.", "Is study ka process. Cover par is job ki uploaded file names."],
+            ["IF / XL sheets", "hazop_extract.json, hazop_kg.json, nodes.json, summary.json, PFD extract, equipment list, OCR text aur design reads. Drawing images in sheets mein nahi aati.", "Isi study ki intermediate files."],
+            ["00 Cover to 12 Graph se HAZOP use", "Documents se knowledge graph, aur knowledge graph se HAZOP sheet banne ke sequential steps.", "Is study ka process. Cover par is job ki uploaded file names."],
         ],
         [28, 100, 62],
+    )
+
+    _write_sheet(
+        wb,
+        "12 Graph se HAZOP use",
+        ["Step", "Knowledge graph se kya padha jaata hai", "Usse HAZOP mein kya banta hai", "Sheet par kahan dikhta hai"],
+        [
+            ["1", "Poori file kg/hazop_kg.json. Draft drawings dobara nahi padhta. Study ka source yahi graph hai.", "read_kg graph ko memory mein laati hai.", "HAZOP isi graph se shuru hoti hai."],
+            ["2", "nodes aur edges. Equipment, Stream, Valve, Instrument, Line, PipingClass, DesignCondition, RiskCell, HazopNode, aur unke FLOWS_TO, ON_EQUIPMENT, CONTAINS, DESIGN_OF edges.", "apply_kg graph ko wapas pfd, pid, spec, matrix, equipment_list aur paths mein badalta hai.", "Agla kaam in study inputs par chalta hai."],
+            ["3", "paths.nodes. Har path ka feed, outlet, equipment sequence, streams, P&ID valves, instruments, lines aur designs. Colour node ho to color aur color_node.", "Har marked flow path ek HAZOP node banta hai. Path na ho to pfd.equipment se node banta hai.", "NODE-1 heading, Node Summary."],
+            ["4", "equipment_list purpose, process role, operating aur design values, aur pfd streams.", "Node description, design intent aur design conditions likhe jaate hain. Drawing par na likhi value invent nahi hoti.", "Node Description, Design Intent, Design Conditions."],
+            ["5", "Node ke valves, instruments, lines, aur pid.protection ke alarm, trip aur interlock.", "Valve order, missing isolation/control/bypass ke review notes, aur safeguard loops.", "Node Contents, review notes, Safeguards."],
+            ["6", "Node kind aur uske equipment kinds.", "Deviation list: No/Low Flow se Composition Other Than. Vessel ya KO drum par Level bhi.", "Deviation column."],
+            ["7", "Path sequence, P&ID valve tags, filters, fluid name, aur equipment purpose.", "Har deviation ke causes. Cause mein valve, plug ya supply loss jaisa trigger hota hai. Burner cause tabhi jab node mein air ya fuel line ho.", "Causes column."],
+            ["8", "Equipment reference rules, node tags, fluid, aur downstream equipment.", "Har cause ke consequences. Same cause ek baar. Do outlets alag result dein to alag rehte hain.", "Consequences column."],
+            ["9", "Node instruments, relief valves, check valves, aur protection loops.", "Har cause aur consequence ke matching safeguards. Failed loop khud safeguard nahi. Drawing par na mile to None identified on the P&ID.", "Safeguards aur Tag."],
+            ["10", "matrix section: uploaded risk matrix ka C, L aur risk grid. L cause ke meaning ko LOPA Specific Initiating Event se milta hai.", "C consequence se, L initiating event se, Risk matrix cell se. L na mile to L aur Risk khaali.", "C, L, Risk."],
+            ["11", "Consequence text aur node fluid.", "Safety Indication S, A ya €. Recommendation matrix action, missing safeguard aur consequence advice se.", "Safety Indication, Recommendation."],
+            ["12", "Draft rows aur built nodes.", "Serial numbers, Refer to, cause aur consequence ek baar, har safeguard alag row. Phir Excel likhi jaati hai.", "HAZOP Worksheet."],
+        ],
+        [10, 78, 78, 42],
     )
